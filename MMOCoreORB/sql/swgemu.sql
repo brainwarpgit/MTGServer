@@ -21,6 +21,9 @@
 CREATE DATABASE IF NOT EXISTS swgemu;
 USE swgemu;
 
+-- Start new databases at the base schema version before Core3 runs its migrations.
+CREATE TABLE IF NOT EXISTS `db_metadata` AS SELECT 1000 AS `schema_version`;
+
 --
 -- Definition of table `swgemu`.`account_bans`
 --

@@ -17,7 +17,7 @@ DataArchiveStore::~DataArchiveStore() {
 	treeDirectory = nullptr;
 }
 
-byte* DataArchiveStore::getData(const String& path, int& size) const {
+byte* DataArchiveStore::getData(const String& path, int& size, FileRequirement requirement) const {
 	//read from local dir else from tres
 	File file(path);
 	byte* data = nullptr;
@@ -43,7 +43,7 @@ byte* DataArchiveStore::getData(const String& path, int& size) const {
 	if (treeDirectory == nullptr)
 		return nullptr;
 
-	data = treeDirectory->getBytes(path, size);
+	data = treeDirectory->getBytes(path, size, requirement == FileRequirement::Required);
 
 	if (size == 0) {
 		delete [] data;
@@ -87,7 +87,7 @@ int DataArchiveStore::loadTres(const String& path, const Vector<String>& treFile
 	return 0;
 }
 
-IffStream* DataArchiveStore::openIffFile(const String& fileName) const {
+IffStream* DataArchiveStore::openIffFile(const String& fileName, FileRequirement requirement) const {
 	if (fileName.isEmpty())
 		return nullptr;
 
@@ -97,7 +97,7 @@ IffStream* DataArchiveStore::openIffFile(const String& fileName) const {
 
 	int size = 0;
 
-	byte* data = getData(fileName, size);
+	byte* data = getData(fileName, size, requirement);
 
 	if (size == 0) {
 		E3_ASSERT(!data);

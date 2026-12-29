@@ -42,7 +42,8 @@
 
 
 object_ship_player_player_corvette = object_ship_player_shared_player_corvette:new {
-
+	-- The legacy corellian_corvette_pob layout is missing from the client archives.
+	portalLayoutFilename = "appearance/corellian_corvette_player.pob",
 	name = "player_corvette",
 	slideFactor = 1.76,
 	chassisHitpoints = 60000,

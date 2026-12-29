@@ -414,7 +414,7 @@ void TemplateManager::loadLuaTemplates() {
 	}
 
 	System::out << endl;
-	info("Finished loading object templates", true);
+	info(true) << "Finished loading " << loadedTemplatesCount.get() << " object templates";
 
 	info() << portalLayoutMap->size() << " portal layouts loaded";
 	info() << floorMeshMap->size() << " floor meshes loaded";
@@ -875,6 +875,10 @@ FloorMesh* TemplateManager::getFloorMesh(const String& fileName) {
 }
 
 AppearanceTemplate* TemplateManager::getAppearanceTemplate(const String& fileName) {
+	// Particle effects are client-only and have no collision geometry.
+	if (fileName.endsWith(".prt"))
+		return nullptr;
+
 	AppearanceTemplate* meshAppearance = nullptr;
 
 	Locker locker(&appearanceMapLock);
@@ -1071,16 +1075,10 @@ int TemplateManager::addTemplateCRC(lua_State* L) {
 
 	TemplateManager::instance()->addTemplate(crc, ascii, &obj);
 
-//	uint64 seconds = Logger::getElapsedTime();
-
-	int val = loadedTemplatesCount.increment();
-
-	if (ConfigManager::instance()->isProgressMonitorActivated()) {
-		if (val % 159 == 0)
-			printf("\r\tLoading templates: [%d%%]\t", (int) (float(val) / 15998.f * 100.f));
-	}
-
-	//System::out << str;
+	// Lua registers templates dynamically, so the final total is unknown until it returns.
+	const uint32 count = loadedTemplatesCount.increment();
+	if (count % 250 == 0 && ConfigManager::instance()->isProgressMonitorActivated())
+		printf("\r\tLoading templates: [%u]\t", count);
 
 	return 0;
 }

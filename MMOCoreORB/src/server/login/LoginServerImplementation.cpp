@@ -77,9 +77,9 @@ void LoginServerImplementation::start(int p, int mconn) {
 }
 
 void LoginServerImplementation::stop() {
-	shutdown();
-
+	// The UDP worker uses the login handler. Join it before releasing the handler and managers.
 	datagramService->stop();
+	shutdown();
 	datagramService = nullptr;
 }
 

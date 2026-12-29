@@ -42,6 +42,8 @@ tags
 utils/gtest-1.6.0/*
 ../*
 bin/conf/*
+!bin/conf/engine3.lua
+!bin/conf/core3engine.lua
 .*.swp
 .ycm_extra_conf.py*
 sql/insert_strings.sql

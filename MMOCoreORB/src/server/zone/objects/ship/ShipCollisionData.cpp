@@ -59,9 +59,15 @@ void ShipCollisionData::setClientData(SharedShipObjectTemplate* shipTemplate) {
 		return;
 	}
 
-	IffStream* iffStream = DataArchiveStore::instance()->openIffFile(clientDataPath.toLowerCase());
+	// Client data can supply extra hardpoint attachments in addition to the chassis collision mesh.
+	UniqueReference<IffStream*> iffStream(DataArchiveStore::instance()->openIffFile(clientDataPath.toLowerCase(), DataArchiveStore::FileRequirement::Optional));
 
-	if (iffStream == nullptr || iffStream->getNextFormType() != 'CLDF') {
+	if (iffStream == nullptr) {
+		return;
+	}
+
+	if (iffStream->getNextFormType() != 'CLDF') {
+		warning() << "Expected CLDF in " << clientDataPath;
 		return;
 	}
 
@@ -99,7 +105,6 @@ void ShipCollisionData::setClientData(SharedShipObjectTemplate* shipTemplate) {
 	}
 
 	iffStream->closeForm('CLDF');
-	delete iffStream;
 }
 
 void ShipCollisionData::setComponentData(SharedShipObjectTemplate* templateData, const ShipChassisData* chassisData) {

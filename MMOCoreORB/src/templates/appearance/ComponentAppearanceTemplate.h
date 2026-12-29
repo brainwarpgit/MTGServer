@@ -71,12 +71,17 @@ public:
 
 		int subChunks = iffStream->getRemainingSubChunksNumber();// dataChunk->getChunksSize();
 
-		// load *all* components
+		// Only components with geometry contribute to the server mesh.
 		for (int i = 0; i < subChunks; ++i) {
 			iffStream->openChunk('PART');
 
 			String meshFile;
 			iffStream->getString(meshFile);
+
+			if (meshFile.endsWith(".prt")) {
+				iffStream->closeChunk('PART');
+				continue;
+			}
 
 			if (!meshFile.beginsWith("appearance/")) {
 				meshFile = "appearance/" + meshFile;

@@ -42,6 +42,8 @@
 
 
 object_ship_corvette_interior = object_ship_shared_corvette_interior:new {
+	-- Use the same available layout as the player Corvette.
+	portalLayoutFilename = "appearance/corellian_corvette_player.pob",
 	objectName = "@space/space_mobile_type:corvette_interior",
 
 	name = "corvette_interior",

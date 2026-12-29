@@ -36,7 +36,9 @@ ShipChassisData::~ShipChassisData() {
 
 void ShipChassisData::loadComponentHardpoints() {
 	String filename = "datatables/space/ship_chassis_" + name + ".iff";
-	IffStream* iffStream = DataArchiveStore::instance()->openIffFile(filename);
+	// Chassis without component slots, such as mining asteroids, may have no attachment table.
+	auto requirement = componentMap.size() == 0 ? DataArchiveStore::FileRequirement::Optional : DataArchiveStore::FileRequirement::Required;
+	IffStream* iffStream = DataArchiveStore::instance()->openIffFile(filename, requirement);
 
 	if (iffStream == nullptr) {
 		return;

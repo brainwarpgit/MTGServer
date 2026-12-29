@@ -191,7 +191,9 @@ void PlanetManagerImplementation::loadLuaConfig() {
 			error(e.getMessage());
 		}
 
-		loadSnapshotObjects();
+		if (luaObject.getBooleanField("loadSnapshot", true)) {
+			loadSnapshotObjects();
+		}
 
 		LuaObject planetObjectsTable = luaObject.getObjectField("planetObjects");
 		loadPlanetObjects(&planetObjectsTable);

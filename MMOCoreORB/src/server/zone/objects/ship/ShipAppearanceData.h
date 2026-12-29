@@ -24,7 +24,8 @@ public:
 	}
 
 	void readChassisIff() {
-		IffStream* iffStream = DataArchiveStore::instance()->openIffFile("datatables/space/ship_chassis_" + dataName + ".iff");
+		// ShipChassisData checks for required tables. Some chassis have no component appearances.
+		IffStream* iffStream = DataArchiveStore::instance()->openIffFile("datatables/space/ship_chassis_" + dataName + ".iff", DataArchiveStore::FileRequirement::Optional);
 		if (iffStream == nullptr) {
 			return;
 		}

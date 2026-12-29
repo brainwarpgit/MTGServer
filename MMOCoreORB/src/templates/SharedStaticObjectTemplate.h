@@ -18,7 +18,8 @@ protected:
 
 public:
 	SharedStaticObjectTemplate() {
-
+		// Standalone static templates such as flagpoles have no base object to inherit this from.
+		groundZoneComponent = "GroundZoneComponent";
 	}
 
 	~SharedStaticObjectTemplate() {

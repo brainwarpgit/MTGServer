@@ -22,14 +22,16 @@ class DataArchiveStore : public Singleton<DataArchiveStore>, public Logger,
 	TreeArchive* treeDirectory;
 
 public:
+	enum class FileRequirement { Required, Optional };
+
 	DataArchiveStore();
 	~DataArchiveStore();
 
-	byte* getData(const String& path, int& size) const;
+	byte* getData(const String& path, int& size, FileRequirement requirement = FileRequirement::Required) const;
 
 	int loadTres(const String& path, const Vector<String>& treFilesToLoad);
 
-	IffStream* openIffFile(const String& fileName) const;
+	IffStream* openIffFile(const String& fileName, FileRequirement requirement = FileRequirement::Required) const;
 
 	const TreeArchive* getTreeArchive() const {
 		return treeDirectory;

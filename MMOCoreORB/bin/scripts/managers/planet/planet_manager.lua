@@ -684,6 +684,7 @@ yavin4 = {
 }
 
 tutorial = {
+	loadSnapshot = false, -- Tutorial buildings are created dynamically.
 	weatherEnabled = 0,
 	gcwEnabled = 0,
 

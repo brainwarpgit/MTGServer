@@ -9,6 +9,14 @@
 
 void SharedCreatureObjectTemplate::parseVariableData(const String& varName, Chunk* data) {
 	if (varName == "gender") {
+		// The shared player base has a weighted choice. Each playable template supplies
+		// the selected gender as a scalar after loading its base.
+		const int offset = data->getOffset();
+		if (data->readByte(offset) == 2 && data->readByte(offset + 1) == 0x20 &&
+				data->getIffStream()->getFileName() == "object/creature/player/base/shared_base_player.iff") {
+			return;
+		}
+
 		gender.parse(data);
 	} else if (varName == "niche") {
 		niche.parse(data);

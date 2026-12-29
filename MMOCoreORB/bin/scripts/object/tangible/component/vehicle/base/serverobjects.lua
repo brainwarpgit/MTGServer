@@ -45,6 +45,7 @@
 --Children folder includes
 
 -- Server Objects
+includeFile("tangible/component/vehicle/base/base_vehicle.lua")
 includeFile("tangible/component/vehicle/base/base_armor_panel.lua")
 includeFile("tangible/component/vehicle/base/base_veh_hull.lua")
 includeFile("tangible/component/vehicle/base/base_veh_hull_hvy.lua")

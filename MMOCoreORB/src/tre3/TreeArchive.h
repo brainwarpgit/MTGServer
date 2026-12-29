@@ -62,7 +62,7 @@ public:
 	 * Gets a byte buffer from the specified path.
 	 * Don't forget to delete the pointer when finished.
 	 */
-	byte* getBytes(const String& recordPath, int& size) const {
+	byte* getBytes(const String& recordPath, int& size, bool warnIfMissing = true) const {
 		int pos = recordPath.lastIndexOf("/");
 
 		//Only folders are allowed at the root level of TRE directories.
@@ -82,7 +82,8 @@ public:
 		int idx = treeDir->find(fileName);
 
 		if (idx == -1) {
-			warning() << recordPath << " not found.";
+			if (warnIfMissing)
+				warning() << recordPath << " not found.";
 			return nullptr;
 		}
 

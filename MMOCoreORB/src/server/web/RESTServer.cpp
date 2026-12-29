@@ -328,10 +328,6 @@ void RESTServer::destroyProxies() {
 
 void RESTServer::start() {
 	auto logLevel = ConfigManager::instance()->getInt("Core3.RESTServer.LogLevel", (int)Logger::INFO);
-	auto numberOfThreads = ConfigManager::instance()->getInt("Core3.RESTServer.WorkerThreads", 4);
-
-	const auto static initialized = Core::getTaskManager()->initializeCustomQueue("RESTServerWorker", numberOfThreads);
-
 	setLogLevel(static_cast<Logger::LogLevel>(logLevel));
 
 	if (restListener != nullptr) {
@@ -346,6 +342,10 @@ void RESTServer::start() {
 		doRun.set(false);
 		return;
 	}
+
+	doRun.set(true);
+	auto numberOfThreads = ConfigManager::instance()->getInt("Core3.RESTServer.WorkerThreads", 4);
+	const auto static initialized = Core::getTaskManager()->initializeCustomQueue("RESTServerWorker", numberOfThreads);
 
 	auto apiAuthToken = ConfigManager::instance()->getString("Core3.RESTServer.APIToken", "");
 
@@ -412,6 +412,10 @@ void RESTServer::start() {
 }
 
 void RESTServer::stop() {
+	// Accessing the shared thread pool would create workers even when REST was disabled.
+	if (!doRun.get() && restListener == nullptr)
+		return;
+
 	doRun.set(false);
 
 	if (restListener != nullptr) {
