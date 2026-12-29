@@ -13,6 +13,7 @@
 
 class PlayerCreatureTemplate : public SharedCreatureObjectTemplate {
 	CustomizationDataMap dataMap;
+	String speciesName;
 	Vector<String> startingSkills;
 	Vector<String> startingItems;
 
@@ -37,6 +38,10 @@ public:
 
 	const Vector<CustomizationData>& getCustomizationData(const String& customizationName) const {
 		return dataMap.get(customizationName);
+	}
+
+	const String& getSpeciesName() const {
+		return speciesName;
 	}
 
 	const Vector<String>& getStartingSkills() const {

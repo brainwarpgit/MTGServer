@@ -528,6 +528,7 @@ bool PlayerCreationManager::createCharacter(ClientCreateCharacterCallback* callb
 	String firstName = playerCreature->getFirstName();
 	String lastName = playerCreature->getLastName();
 	int raceID = playerTemplate->getRace();
+	int gender = playerTemplate->getGender();
 
 #ifndef WITH_SWGREALMS_API
 	try {
@@ -537,7 +538,7 @@ bool PlayerCreationManager::createCharacter(ClientCreateCharacterCallback* callb
 				<< " VALUES (" << playerCreature->getObjectID() << ","
 				<< client->getAccountID() << "," << zoneServer.get()->getGalaxyID()
 				<< "," << "'" << firstName.escapeString() << "','"
-				<< lastName.escapeString() << "'," << raceID << "," << 0 << ",'"
+				<< lastName.escapeString() << "'," << raceID << "," << gender << ",'"
 				<< raceFile.escapeString() << "')";
 
 		ServerDatabase::instance()->executeStatement(query);
@@ -584,7 +585,7 @@ bool PlayerCreationManager::createCharacter(ClientCreateCharacterCallback* callb
 			client->getAccountID(),
 			zoneServer.get()->getGalaxyID(),
 			firstName, lastName,
-			raceID, 0, raceFile,
+			raceID, gender, raceFile,
 			reservationID,
 			errorMessage)) {
 		error("Failed to create character via API: " + errorMessage);
@@ -889,12 +890,12 @@ void PlayerCreationManager::addHair(CreatureObject* creature,
 
 void PlayerCreationManager::addCustomization(CreatureObject* creature,
 		const String& customizationString, const String& appearanceFilename) const {
-	//TODO: Validate customizationString
 	CustomizationVariables data;
 
 	data.parseFromClientString(customizationString);
 
-	if (ImageDesignManager::validateCustomizationString(&data, appearanceFilename))
+	// A scale-only model has no palette or morph data to validate.
+	if (data.size() > 0 && ImageDesignManager::validateCustomizationString(&data, appearanceFilename))
 		creature->setCustomizationString(customizationString);
 }
 

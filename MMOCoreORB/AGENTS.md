@@ -1,3 +1,7 @@
+# Core3
+
+- Leave Core3 builds, rebuilds, starts and restarts to the user unless they explicitly request the specific action. Packaging a TRE does not authorize a Core3 build or startup.
+
 # TRE updates
 
 - Keep using `treupdate/mtg_patch_024/` for every TRE change until the user explicitly asks for a different patch. Keep all current patch files unpacked here with their original game-relative paths.

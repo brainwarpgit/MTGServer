@@ -1,1 +1,2 @@
 mtg_patch_024/** -text
+mtg_patch_024/ui/*.inc whitespace=cr-at-eol

@@ -53,6 +53,13 @@ function ObjectTemplates:addTemplate(obj, file)
 			self[crc] = obj 
 		end
 	
+		-- Only expand lists defined on this template. Derived gear inherits
+		-- the allowlist of its base through the template loader.
+		local races = rawget(obj, "playerRaces")
+		if races then
+			self:includeHumanoidPlayers(races)
+		end
+
 		addTemplateCRC(file, obj)
 	end	
 end

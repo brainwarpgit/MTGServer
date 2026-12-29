@@ -64,6 +64,7 @@
 #include "server/zone/managers/planet/PlanetManager.h"
 #include "terrain/manager/TerrainManager.h"
 
+#include "templates/creature/PlayerCreatureTemplate.h"
 #include "templates/creature/SharedCreatureObjectTemplate.h"
 
 #include "variables/Skill.h"
@@ -4378,6 +4379,28 @@ int CreatureObjectImplementation::getSpecies() const {
 		return -1;
 
 	return creoData->getSpecies();
+}
+
+String CreatureObjectImplementation::getSpeciesName() const {
+	// The client species enum is shared by multiple playable appearances.
+	// Use the player template's key for creation data and species skills.
+	const auto player = templateObject.castToPointer<const PlayerCreatureTemplate*>();
+	if (player != nullptr && !player->getSpeciesName().isEmpty())
+		return player->getSpeciesName();
+
+	switch (getSpecies()) {
+	case CreatureObject::HUMAN: return "human";
+	case CreatureObject::RODIAN: return "rodian";
+	case CreatureObject::TRANDOSHAN: return "trandoshan";
+	case CreatureObject::MONCAL: return "moncal";
+	case CreatureObject::WOOKIEE: return "wookiee";
+	case CreatureObject::BOTHAN: return "bothan";
+	case CreatureObject::TWILEK: return "twilek";
+	case CreatureObject::ZABRAK: return "zabrak";
+	case CreatureObject::ITHORIAN: return "ithorian";
+	case CreatureObject::SULLUSTAN: return "sullustan";
+	default: return "";
+	}
 }
 
 int CreatureObjectImplementation::getGender() const {

@@ -9,6 +9,8 @@ void PlayerCreatureTemplate::parseVariableData(const String& varName, LuaObject*
 	lua_State* state = templateData->getLuaState();
 	if (varName == "defaultLanguage")
 		defaultLanguage = Lua::getIntParameter(state);
+	else if (varName == "speciesName")
+		speciesName = Lua::getStringParameter(state);
 	else if (varName == "startingSkills") {
 		startingSkills.removeAll();
 
