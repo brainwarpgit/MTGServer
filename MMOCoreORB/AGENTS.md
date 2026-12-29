@@ -1,0 +1,6 @@
+# TRE updates
+
+- Keep using `treupdate/mtg_patch_024/` for every TRE change until the user explicitly asks for a different patch. Keep all current patch files unpacked here with their original game-relative paths.
+- Edit existing files in this folder directly. For a new override, start with the latest applicable game asset. Preserve earlier changes when adding new files.
+- Run `python3 treupdate/build.py` from `MMOCoreORB` to rebuild the full folder into `/home/swgemu/workspace/tre/mtg_patch_024.tre`. Verify the packaged contents match the folder.
+- Keep `mtg_patch_024.tre` first in `Core3.TreFiles` and set as `Core3.TreManager.LatestTre` in both `bin/conf/config.lua` and the local `bin/conf/config-local.lua`.
