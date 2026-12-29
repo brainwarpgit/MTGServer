@@ -1,0 +1,182 @@
+# Character creation roster for patch 024
+
+The menu contains 82 organic choices and 45 droid chassis. A choice with two models can switch between them. All other choices have a locked button. The 45 droids use the male template slot and icon because the client expects a gender.
+
+All 151 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+
+The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
+
+The first two tables cover the **43 experimental choices** in the latest test batch. The menu sorts all organic choices alphabetically, then lists droids alphabetically.
+
+### What to test
+
+- Check the male Dulok’s bare hands while zooming in and out. The old shoulder pads and loincloth independently hid both hands. Their player versions now leave them visible.
+- Create an Undead character of each gender. Change the hairstyle, adjust the face and check the profession outfit. Check the saved appearance after logging out and back in.
+- Try the Ankura Gungan and heavy Mustafarian alongside the existing Gungan and Mustafarian. These are alternate body types.
+- Test walking through doors, running, holding a weapon and sitting on the larger creatures. Gorax, Graul, Rancor and Wampa use reduced body sizes with matching skeletons and animation distances. The apes run on their knuckles and can clip through held items.
+- Check whether short and hovering droids remain visible when selected and while moving. The player Training Remote is about 48 cm across at its default size. Droids without hands use a tool, barrel or chassis attachment. Some use a turn or a tool motion in combat.
+- For a broken model, record the choice, gender, profession, equipped item, action and viewing distance. The tables cover the packaged settings. Live gameplay still needs testing.
+
+## Experimental organic choices
+
+| Choice | Model | Height range | Other sliders and patterns | Colors | Styles |
+| --- | --- | --- | --- | --- | --- |
+| Ankura Gungan | Male | 0.90–1.10 | — | skin, clothing, accent | — |
+| Gorax | Male | 0.90–1.10 | — | body | — |
+| Graul | Male | 0.90–1.10 | — | skin | — |
+| Gurk | Male | 0.90–1.10 | — | skin, hair | — |
+| Hanadak | Male | 0.90–1.10 | — | fur | — |
+| Mamien | Male | 0.90–1.10 | — | fur | — |
+| Minstyngar | Male | 0.90–1.10 | — | body | — |
+| Mustafarian (Heavy) | Male | 0.90–1.10 | — | body, armor | — |
+| Purbole | Male | 0.90–1.10 | — | fur | — |
+| Rancor | Male | 0.90–1.10 | — | skin | — |
+| Shaupaut | Male | 0.90–1.10 | — | body | — |
+| Skreeg | Male | 0.90–1.10 | — | body | — |
+| Squill | Male | 0.90–1.10 | — | body | — |
+| Undead | Male | 0.90–1.10 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | hair | 20 |
+| Undead | Female | 0.90–1.10 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | hair | 15 |
+| Veermok | Male | 0.90–1.10 | — | skin | — |
+| Wampa | Male | 0.90–1.10 | — | fur | — |
+| Woolamander | Male | 0.90–1.10 | — | fur | — |
+
+## Experimental droid chassis
+
+| Choice | Model | Height range | Other sliders and patterns | Colors | Styles |
+| --- | --- | --- | --- | --- | --- |
+| ASN-121 Droid | Single | 1.12–1.45 | — | paint | — |
+| Bartender Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| Blastromech | Single | 0.92–1.08 | — | paint, accent | — |
+| B’omarr Spider Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| CLE-004 Droid | Single | 0.92–1.08 | — | — | — |
+| CLL-8 Loadlifter | Single | 0.71–0.79 | — | paint | — |
+| CWW-8 Battle Droid | Single | 0.71–0.79 | — | paint | — |
+| CWW-8A Battle Droid | Single | 0.71–0.82 | — | paint | — |
+| Droideka | Single | 0.79–0.95 | — | paint | — |
+| Dwarf Spider Droid | Single | 0.71–0.76 | — | paint | — |
+| DZ-70 Tracker Droid | Single | 0.92–1.08 | — | paint | — |
+| EG-6 Power Droid | Single | 0.92–1.08 | — | paint, stripe | — |
+| INS-444 Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| IT-O Droid | Single | 1.00–1.25 | — | — | — |
+| LIN Demolition Droid | Single | 0.92–1.08 | — | paint | — |
+| Mark IV Droid | Single | 1.16–1.48 | — | paint | — |
+| Mouse Droid | Single | 1.12–1.48 | — | paint, stripe | — |
+| Probe Droid | Single | 0.80–0.96 | — | paint | — |
+| R2 Astromech | Single | 0.92–1.08 | — | paint, accent | — |
+| R3 Astromech | Single | 0.92–1.08 | — | paint, accent | — |
+| R4 Astromech | Single | 0.92–1.08 | — | paint, accent | — |
+| R5 Astromech | Single | 0.92–1.08 | — | paint, accent | — |
+| Sith Probe Droid | Single | 1.12–1.45 | — | — | — |
+| Training Remote | Single | 0.96–1.24 | — | — | — |
+| Union Sentry Droid | Single | 0.71–0.82 | — | paint | — |
+| WED Treadwell | Single | 0.92–1.08 | — | paint | — |
+
+## Earlier organic choices
+
+| Choice | Model | Height range | Other sliders and patterns | Colors | Styles |
+| --- | --- | --- | --- | --- | --- |
+| Abyssin | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Aqualish | Male | 0.89–1.11 | muscle, weight | skin, hair | — |
+| Aqualish | Female | 0.83–1.08 | muscle, weight | skin | — |
+| Arcona | Male | 0.89–1.11 | muscle, weight | skin, eye | — |
+| Bith | Male | 0.70–0.90 | muscle, weight | skin | — |
+| Bith | Female | 0.65–0.90 | muscle, weight | skin | — |
+| Bothan | Male | 0.75–0.83 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | fur, eye, hair, hair trim | 8 |
+| Bothan | Female | 0.72–0.81 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | fur, eye, hair, hair trim | 10 |
+| Cerean | Male | 0.89–1.11 | muscle, weight | skin, hair | — |
+| Chadra-Fan | Both | 0.75–0.90 | pattern | fur, marking | — |
+| Chevin | Male | 0.90–1.10 | — | body, hair | — |
+| Chiss | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears | skin, eye, hair | 20 |
+| Chiss | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears | skin, eye, hair | 15 |
+| Dantari | Male | 0.89–1.11 | — | — | — |
+| Dantari | Female | 0.83–1.08 | — | skin, dress | — |
+| Devaronian | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Drall | Both | 0.80–0.97 | — | fur, marking | — |
+| Dug | Male | 0.90–1.10 | — | skin | — |
+| Dulok | Both | 0.90–1.10 | — | fur, marking | — |
+| Duros | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Ewok | Both | 0.75–0.90 | pattern | fur, marking | — |
+| Feeorin | Male | 0.89–1.11 | — | — | — |
+| Firrerreo | Male | 0.90–1.10 | — | — | — |
+| Gamorrean | Male | 0.89–1.11 | — | — | — |
+| Geonosian | Male | 0.90–1.10 | — | body | — |
+| Gotal | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Gran | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Gungan | Male | 0.89–1.11 | — | skin | — |
+| Human | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyebrows, facial hair | skin, eye, hair, facial hair | 20 |
+| Human | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyeshadow, eyebrows | skin, eye, eye shadow, lip, hair, eyebrow | 15 |
+| Hutt | Male | 0.89–1.11 | — | skin | — |
+| Hutt | Female | 0.83–1.08 | — | skin | — |
+| Iktotchi | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Ishi Tib | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Ithorian | Male | 0.92–1.06 | muscle, weight, trunk height, trunk length, trunk slope, trunk width, lips, mouth, head size, head shape, hump size, eye size, eye shape, eye angle, pattern, center beard, side beard | skin, pattern, center beard, side beard | — |
+| Ithorian | Female | 0.89–1.03 | muscle, weight, trunk height, trunk length, trunk slope, trunk width, lips, mouth, head size, head shape, hump size, eye size, eye shape, eye angle, pattern, hair style, eyebrows | skin, pattern, hair, eyebrow | — |
+| Jawa | Male | 0.90–1.10 | — | — | — |
+| Jenet | Male | 0.89–1.11 | muscle, weight | fur and hair | — |
+| Jinda | Both | 0.80–0.97 | pattern | fur, marking | — |
+| Kel Dor | Male | 0.89–1.11 | muscle, weight | skin | 3 masks |
+| Kitonak | Male | 0.89–1.11 | — | skin | — |
+| Klatooinian | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Kowakian Monkey-Lizard | Male | 0.95–1.20 | — | body | — |
+| Kubaz | Male | 0.89–1.11 | muscle, weight | skin, eye | — |
+| Marauder | Male | 0.89–1.11 | muscle, weight | skin, hair | — |
+| Marauder | Female | 0.83–1.08 | muscle, weight | skin, hair | — |
+| Mon Calamari | Male | 0.89–1.00 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, cheeks, jaw, gullet, head, pattern | skin, marking, eye | — |
+| Mon Calamari | Female | 0.86–0.94 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, cheeks, jaw, gullet, head, pattern, ear shape | skin, marking, eye | — |
+| Mustafarian | Male | 0.89–1.11 | — | body, armor | — |
+| Nautolan | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Neimoidian | Male | 0.89–1.11 | — | clothing | — |
+| Nightsister | Female | 0.83–1.08 | muscle, weight, eye size, eye angle, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears, pattern | skin, hair, marking | 18 |
+| Nikto | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Ortolan | Male | 0.73–0.87 | — | skin | — |
+| Palliduvan | Female | 0.90–1.10 | — | — | — |
+| Palowick | Female | 0.90–1.10 | — | primary, secondary | — |
+| Quarren | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Rodian | Male | 0.81–0.94 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, jaw, cheeks, ears, sensors | skin, eye, nose, frill tip | 9 |
+| Rodian | Female | 0.78–0.92 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, jaw, cheeks, ears, sensors | skin, eye, nose, hair, hair trim | 8 |
+| Selonian | Both | 0.90–1.10 | — | fur | — |
+| Singing Mountain Clan Witch | Female | 0.83–1.08 | muscle, weight, eye size, eye angle, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears, pattern | skin, hair, marking, eye | 18 |
+| Sullustan | Male | 0.92–1.06 | muscle, weight, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, pattern | skin, eye, pattern, hair, hair trim | 18 |
+| Sullustan | Female | 0.89–1.03 | muscle, weight, torso, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, freckles, eyeshadow, pattern, head age | skin, eye, eye shadow, lip, pattern, hair, hair trim | 18 |
+| Talz | Male | 1.10–1.30 | — | skin, fur | — |
+| Togorian | Male | 0.90–1.10 | pattern | fur, marking | — |
+| Togruta | Female | 0.83–1.08 | muscle, weight, torso | skin, marking | — |
+| Toydarian | Male | 0.90–1.10 | — | primary, secondary, eye | — |
+| Trandoshan | Male | 1.03–1.25 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, chin, jaw, cheeks | skin, eye | 5 |
+| Trandoshan | Female | 1.00–1.22 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, chin, jaw, cheeks | skin, eye | 8 |
+| Tulgah | Female | 0.90–1.10 | — | — | — |
+| Tusken Raider | Male | 0.89–1.11 | muscle, weight | clothing | — |
+| Twi'lek | Male | 0.92–1.11 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, pattern | skin, marking, eye | 4 |
+| Twi'lek | Female | 0.89–1.08 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyeshadow, eyebrows, pattern | skin, marking, eye, eye shadow, lip, eyebrow | 4 |
+| Ugnaught | Male | 0.80–0.97 | — | skin, hair | — |
+| Weequay | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Whiphid | Both | 0.90–1.10 | — | fur, skin | — |
+| Wookiee | Male | 1.11–1.28 | muscle, weight, head size, eye size, eye shape, nose length, nose width, mouth, chin, jaw, cheeks, brow, pattern, nose protrusion | fur, marking, eye | — |
+| Wookiee | Female | 1.08–1.25 | muscle, weight, head size, eye size, eye shape, nose length, nose width, mouth, chin, jaw, cheeks, brow, pattern, nose protrusion | fur, marking, eye | — |
+| Yoda’s Species | Male | 1.00–1.25 | — | — | — |
+| Zabrak | Male | 0.92–1.06 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, tattoo style, freckles | skin, eye, marking, horn | 10 |
+| Zabrak | Female | 0.89–1.03 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, tattoo style, freckles, eyeshadow | skin, eye, tattoo, eye shadow, lip, horn, hair | 12 |
+
+## Earlier droid chassis
+
+| Choice | Model | Height range | Other sliders and patterns | Colors | Styles |
+| --- | --- | --- | --- | --- | --- |
+| 2-1B Medical Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| 8D Smelter Droid | Single | 0.92–1.08 | — | paint, stripe | — |
+| 8T-Series Droid | Single | 0.92–1.08 | — | paint | — |
+| B1 Battle Droid | Single | 0.92–1.08 | pattern | paint, accent | — |
+| B2 Super Battle Droid | Single | 0.92–1.08 | pattern | paint, accent | — |
+| CZ Protocol Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| Dark Trooper II | Single | 0.92–1.08 | — | paint, accent | — |
+| Dark Trooper III | Single | 0.92–1.08 | — | paint, stripe | — |
+| EV Supervisor Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| HK-47 Series | Single | 0.92–1.08 | — | paint | — |
+| HK-77 Series | Single | 0.92–1.08 | — | paint | — |
+| IG Assassin Droid | Single | 0.92–1.08 | — | paint, light | — |
+| IG-106 Series | Single | 0.92–1.08 | — | paint | — |
+| LE Repair Droid | Single | 0.92–1.08 | — | paint | — |
+| LOM Protocol Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| NK-3 Droid | Single | 0.92–1.08 | — | stripe | — |
+| Pit Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| Protocol Droid | Single | 0.92–1.08 | — | paint, accent | — |
+| RA-7 Protocol Droid | Single | 0.92–1.08 | — | paint, accent | — |

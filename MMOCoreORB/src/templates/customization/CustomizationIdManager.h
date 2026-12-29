@@ -20,6 +20,11 @@ class CustomizationIdManager : public Object, public Logger, public Singleton<Cu
 	HashTable<String, Reference<HairAssetData*> > hairAssetSkillMods;
 	HashTable<int, bool> allowBald;
 
+	// Several species share a mesh but have separate availability and skill requirements.
+	static String hairAssetKey(const String& playerTemplate, const String& hairTemplate) {
+		return playerTemplate + "|" + hairTemplate;
+	}
+
 public:
 	CustomizationIdManager();
 
@@ -40,8 +45,8 @@ public:
 		return paletteColumns.get(palette);
 	}
 
-	HairAssetData* getHairAssetData(const String& hairServerTemplate) {
-		return hairAssetSkillMods.get(hairServerTemplate);
+	HairAssetData* getHairAssetData(const String& playerTemplate, const String& hairTemplate) {
+		return hairAssetSkillMods.get(hairAssetKey(playerTemplate, hairTemplate));
 	}
 
 	bool canBeBald(const int objectCRC) {

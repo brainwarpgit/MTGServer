@@ -52,6 +52,7 @@ object_creature_player_bith_female = object_creature_player_shared_bith_female:n
 	containerComponent = "PlayerContainerComponent",
 	pvpStatusBitmask = PLAYER,
 	templateType = PLAYERCREATURE,
+	speciesName = "bith",
 	childObjects = {
 		{templateFile = "object/player/player.iff", x = 0, z = 0, y = 0, ox = 0, oy = 0, oz = 0, ow = 0, cellid = -1, containmentType = 4},
 		{templateFile = "object/tangible/inventory/character_inventory.iff", x = 0, z = 0, y = 0, ox = 0, oy = 0, oz = 0, ow = 0, cellid = -1, containmentType = 4},

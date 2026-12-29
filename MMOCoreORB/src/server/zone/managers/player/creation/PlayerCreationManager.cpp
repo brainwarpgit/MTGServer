@@ -827,25 +827,11 @@ void PlayerCreationManager::addHair(CreatureObject* creature,
 	if (hairTemplate.isEmpty())
 		return;
 
-	HairStyleInfo* hairInfo = hairStyleInfo.get(hairTemplate);
-
-	if (hairInfo == nullptr)
-		hairInfo = hairStyleInfo.get(0);
-
-	HairAssetData* hairAssetData =
-			CustomizationIdManager::instance()->getHairAssetData(hairTemplate);
+	const String& playerTemplate = creature->getObjectTemplate()->getFullTemplateString();
+	HairAssetData* hairAssetData = CustomizationIdManager::instance()->getHairAssetData(playerTemplate, hairTemplate);
 
 	if (hairAssetData == nullptr) {
-		error("no hair asset data detected for " + hairTemplate);
-		return;
-	}
-
-	if (hairAssetData->getServerPlayerTemplate()
-			!= creature->getObjectTemplate()->getFullTemplateString()) {
-		error(
-				"hair " + hairTemplate
-						+ " is not compatible with this creature player "
-						+ creature->getObjectTemplate()->getFullTemplateString());
+		error("no hair asset data for " + hairTemplate + " on " + playerTemplate);
 		return;
 	}
 
@@ -882,7 +868,7 @@ void PlayerCreationManager::addHair(CreatureObject* creature,
 
 	data.parseFromClientString(hairCustomization);
 
-	if (ImageDesignManager::validateCustomizationString(&data, appearanceFilename))
+	if (data.size() > 0 && ImageDesignManager::validateCustomizationString(&data, appearanceFilename))
 		tanoHair->setCustomizationString(hairCustomization);
 
 	creature->transferObject(tanoHair, 4);

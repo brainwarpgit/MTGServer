@@ -46,6 +46,7 @@
 includeFile("tangible/hair/base/serverobjects.lua")
 includeFile("tangible/hair/bothan/serverobjects.lua")
 includeFile("tangible/hair/human/serverobjects.lua")
+includeFile("tangible/hair/kel_dor/serverobjects.lua")
 includeFile("tangible/hair/mon_calamari/serverobjects.lua")
 includeFile("tangible/hair/rodian/serverobjects.lua")
 includeFile("tangible/hair/singing_mountain_clan/serverobjects.lua")

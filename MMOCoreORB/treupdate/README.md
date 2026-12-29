@@ -13,7 +13,7 @@ python3 treupdate/verify_creation.py
 
 The builder packs the entire folder into `/home/swgemu/workspace/tre/mtg_patch_024.tre`. It skips hidden paths, lowercases resource names, and checks for duplicate names. An empty file in a TRE can mark a resource as deleted.
 
-The verifier compares the archive with the source folder and checks the menu's gender locks. It also checks the new humanoid registrations against their player templates, appearance references, CRC entries and loadouts.
+The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls and hairstyle availability. It also checks the player templates added by patch 024 against the server registrations, appearance references and CRC entries.
 
 Both server configurations load this archive first. Restart the server to pick up a new archive on startup. Clients also need the updated TRE to see UI changes.
 
@@ -35,34 +35,28 @@ The species list in `ui/ui_avatar_creation.inc` keeps the original button visibl
 
 To check the menu, select Human, Devaronian, Togruta and Human again. Devaronian should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Human should retain the previous choice and allow switching again. Repeat starting with the other Human gender.
 
-### Humanoid additions
+### Roster and customization
 
-The server registers 20 player templates for 18 added species in `bin/scripts/object/creature/player/humanoid_players.lua`. The template's `speciesName` links the player to the correct skills and attributes, including names like `kel_dor` and `tusken_raider`. Cerean, Iktotchi, Kel Dor, Jenet, Mustafarian and Neimoidian use the Human numeric ID in the client. All 18 species use Human starting attribute limits, Basic and the standard starter weapon certifications.
+The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 24 have both models, 52 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
 
-| Species | Models | Creation controls |
-| --- | --- | --- |
-| Marauder | Male and female | Height, weight, muscle, skin and hair color |
-| Dantari | Male | Height |
-| Dantari | Female | Height, skin and dress color |
-| Cerean | Male | Height, weight, muscle, skin and hair color |
-| Arcona and Kubaz | Male | Height, weight, muscle, skin and eye color |
-| Abyssin, Duros, Iktotchi, Kel Dor and Klatooinian | Male | Height, weight, muscle and skin color |
-| Jenet | Male | Height, weight, muscle and a shared fur and hair color |
-| Neimoidian | Male | Height and clothing color |
-| Mustafarian | Male | Height, body and armor color |
-| Gungan and Kitonak | Male | Height and skin color |
-| Gamorrean, Feeorin and Tusken Raider | Male | Height |
+The server registers 111 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
-Hair is part of the model. The hair records have no separate styles. Dantari, Neimoidian, Mustafarian, Gungan, Kitonak, Gamorrean, Feeorin and Tusken Raider have built-in outfits, so their default and profession clothing lists are empty. The other ten use the corresponding Human outfits.
+The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans have 18 styles per gender. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
-The appearance choices for Marauder male, Kel Dor, Klatooinian, Kubaz, Mustafarian and Feeorin are `marauder_m_01.sat`, `kel_dor_m_s01.sat`, `barada.sat`, `kubaz_m.sat`, `mustifarian_c.sat` and `nym.sat`.
+### Outfits and animation
 
-The `pc_` appearance files in patch 024 keep the following changes separate from the NPCs.
+The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Jenet and Neimoidian use the NGE appearance definitions with MTG meshes. The high-detail Jenet mesh now names the Human face skeleton used by its appearance.
-- The Tusken Raider uses the full Tusken King model. At the two lowest detail levels, weights for missing right-arm joints move to their nearest surviving parents.
-- The Gungan, Gamorrean and Kitonak skeletons retain both hand attachments and the standard humanoid equipment joints at every detail level.
+- The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
+- The first expansion from 44 to 84 choices added 47 player models. Firrerreo uses the normal profession wardrobe. The other 46 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
+- The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
+- The male Dulok uses player-only loincloth and shoulder meshes. Both original garments hide the hand regions, even though neither garment contains replacement hand geometry. Their player copies no longer hide the hands or the front of the torso.
+- Gorax, Graul, Rancor and Wampa have smaller player meshes, skeletons and animation clips. Keep the matching player `.ans` files under `appearance/animation/` when packaging this group.
+- Each new model has both weapon attachment points. Some grips are mirrored or approximate. Most of the specialist rigs have fewer actions than Human. Tulgah and Palowick use walking motion at running speed. Palowick, Tulgah, Chevin, Kowakian Monkey-Lizard and Yoda’s Species have particularly limited attack or incapacitation poses. Some models use fallback poses for swimming, sitting and weapon actions.
+- Jenet and Neimoidian use NGE appearance definitions with MTG meshes. Gungan, Gamorrean and Kitonak retain the standard equipment joints at every detail level.
 
-For an in-game check, switch from female Marauder to Kel Dor and back. Confirm the locked male icon on Kel Dor and the restored female selection on Marauder. Try both Dantari models, change height and colors, and confirm that the changes survive creation and a logout. Check armor and helmet fit on the new body shapes.
+### In-game checks
 
-For the second group, check the Tusken Raider at several camera distances, try a two-handed weapon on Kitonak, Gungan and Gamorrean, and verify that Jenet fur and hair change color together.
+1. Try an Ewok of each gender and change pattern, fur and height. Switch to a droid and back. Check the locked icon, restored gender and camera framing.
+2. Check both Sullustans, a shared Human and Chiss style, the three Kel Dor masks and both Togruta tints. Create a character and confirm the settings survive a logout.
+3. Try the Tusken with and without armor at several camera distances. Check a two-handed weapon, posture changes and equipped gear on a short species and a droid. Check that the outfit stays fitted and armor bonuses still apply.

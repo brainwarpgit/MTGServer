@@ -20,12 +20,12 @@ void CustomizationIdManager::loadHairAssetsSkillMods(IffStream* iffStream) {
 		HairAssetData* data = new HairAssetData();
 		data->readObject(dataTable.getRow(i));
 
-		hairAssetSkillMods.put(data->getServerTemplate(), data);
+		hairAssetSkillMods.put(hairAssetKey(data->getServerPlayerTemplate(), data->getServerTemplate()), data);
 
 		debug() << "adding " << data->getServerTemplate();
 	}
 
-	info() << "loaded " << paletteColumns.size() << " hair assets";
+	info() << "loaded " << hairAssetSkillMods.size() << " hair assets";
 }
 
 void CustomizationIdManager::loadAllowBald(IffStream* iffStream) {
