@@ -43,6 +43,8 @@ The server registers 111 player templates for 101 choices in `bin/scripts/object
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans have 18 styles per gender. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
+Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. Undead and Sullustan models start with their respective `s01` styles and still allow baldness.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.

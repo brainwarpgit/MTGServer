@@ -137,8 +137,16 @@ def check_customization(models):
     for tag, body in chunks(read("creation/default_pc_hairstyles.iff"), 24):
         if tag != b"FORM" or body[:4] != b"PTMP":
             raise ValueError("Unexpected hairstyle record")
-        fields = dict(chunks(body, 4))
+        parts = list(chunks(body, 4))
+        fields = dict(parts)
         owner = fields[b"NAME"].rstrip(b"\0").decode()
+        key = Path(owner).stem.removeprefix("shared_")
+        # When initial randomization replaces an empty bald preview, the client
+        # can retain a null hair object and crash while preloading the styles.
+        if key in styled and bald[key] and b"DEFA" not in fields:
+            raise ValueError(f"{key} offers hairstyles and a bald option but lacks a default hairstyle")
+        if b"DEFA" in fields and [tag for tag, _ in parts] != [b"NAME", b"DEFA", b"ITMS"]:
+            raise ValueError(f"Expected NAME, DEFA, ITMS in that order for {key}")
         listed.update((owner, item.decode()) for item in fields.get(b"ITMS", b"").split(b"\0") if item)
         if b"DEFA" in fields and (owner, fields[b"DEFA"].rstrip(b"\0").decode()) not in available:
             raise ValueError(f"Unavailable default hairstyle for {owner}")
