@@ -81,8 +81,8 @@ The first two tables cover the **43 experimental choices** in the latest test ba
 | Aqualish | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye spacing, brow height, cheek width, muzzle width, muzzle protrusion, tusk width, tusk length, skin pattern | skin, eye | — |
 | Arcona | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye spacing, eye tilt, brow height, nose width, nose protrusion, crest width, crest height, cheek width, jaw width, chin, mouth width, lip fullness | skin, skin accent, eye | — |
 | Arcona | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye spacing, eye tilt, brow height, nose width, nose protrusion, crest width, crest height, cheek width, jaw width, chin, mouth width, lip fullness | skin, skin accent, eye | — |
-| Bith | Male | 0.70–0.90 | muscle, weight | skin | — |
-| Bith | Female | 0.65–0.90 | muscle, weight | skin | — |
+| Bith | Male | 0.70–0.90 | muscle, weight, complexion, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, dome width, dome height, dome depth, cheek width, fold depth, mouth width, jaw width | skin, skin accent, eye | — |
+| Bith | Female | 0.65–0.90 | muscle, weight, torso, complexion, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, dome width, dome height, dome depth, cheek width, fold depth, mouth width, jaw width | skin, skin accent, eye | — |
 | Bothan | Male | 0.75–0.83 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | fur, eye, hair, hair trim | 8 |
 | Bothan | Female | 0.72–0.81 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | fur, eye, hair, hair trim | 10 |
 | Cerean | Male | 0.89–1.11 | muscle, weight | skin, hair | — |

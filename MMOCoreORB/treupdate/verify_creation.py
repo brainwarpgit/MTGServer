@@ -466,19 +466,8 @@ def check_arcona_shader(stem, part, suffix):
         raise ValueError(f"Incorrect Arcona color bindings in {path}")
 
 
-def check_arcona(gender, appearance):
-    key = f"arcona_{gender}"
-    stem = f"pc_arcona_{gender[0]}"
-    if appearance != f"appearance/{stem}.sat":
-        raise ValueError(f"Incorrect Arcona player appearance for {key}")
-    # Each panel in both client screens can show seven horizontal sliders.
-    panels = {
-        "eyes_nose": {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
-                      "eye_tilt": "sensor", "brow_height": "brow", "nose_width": "nosewidth",
-                      "nose_protrusion": "nosedepth"},
-        "face": {"crest_width": "headsize", "crest_height": "ears", "cheek_width": "cheeks",
-                 "jaw_width": "jaw", "chin": "chinsize", "mouth_width": "lipwidth", "lip_volume": "lipfullness"},
-    }
+def check_face_controls(key, appearance, panels, palettes, *, complexion=False):
+    """Check the shared slider layout and the three owner color pickers in both menus."""
     controls = {
         "muscle": ("body", "hslider", "blend_muscle"),
         "height": ("body", "hslider", ""),
@@ -487,10 +476,14 @@ def check_arcona(gender, appearance):
         "color_skin_secondary": ("body", "color", "index_color_pattern"),
         "color_eyes": ("eyes_nose", "color", "index_color_1"),
     }
-    if gender == "female":
+    if key.endswith("_female"):
         controls["chest"] = ("body", "hslider", "blend_flat_chest")
+    if complexion:
+        controls["complexion"] = ("body", "hslider", "index_texture_1")
     facial = set()
     for panel, labels in panels.items():
+        if len(labels) > 7:
+            raise ValueError(f"Too many slider rows for {key}/{panel}")
         for label, name in labels.items():
             pair = [f"blend_{name}_{side}" for side in (0, 1)]
             facial.update(pair)
@@ -499,27 +492,46 @@ def check_arcona(gender, appearance):
     if len(rows) != len(controls) or {r[3]: (r[1], r[2], r[4]) for r in rows} != controls:
         raise ValueError(f"Incorrect creation or Image Designer controls for {key}")
     for row in rows:
-        if row[5] != (row[3] == "height") or row[6] != (row[3] == "chest") or row[11] or row[14]:
+        if (row[5] != (row[3] == "height") or row[6] != (row[3] == "chest")
+                or row[11] != (row[3] == "complexion") or row[14]):
             raise ValueError(f"Incorrect slider or hair setting for {key}/{row[3]}")
 
     bindings = direct_asset_variables(appearance)
     names = {"/shared_owner/" + v for row in rows for v in row[4].split(",") if v}
     if set(bindings) != names:
-        raise ValueError(f"Arcona appearance variables differ from the controls for {key}")
-    for variable, palette, default, columns, size in (
-        ("index_color_skin", "npc_skin_arcona", 19, 8, 64),
-        ("index_color_pattern", "pc_arcona_accent", 0, 4, 32),
-        ("index_color_1", "pc_eye_arcona", 0, 16, 256),
-    ):
+        raise ValueError(f"Appearance variables differ from the controls for {key}")
+    if complexion and bindings["/shared_owner/index_texture_1"] != (None, 0):
+        raise ValueError(f"Incorrect default complexion for {key}")
+    for variable, palette, default, columns, size in palettes:
         path = f"palette/{palette}.pal"
         settings = [r[1:] for r in table_rows("customization/palette_columns") if r[0] == palette]
         if bindings["/shared_owner/" + variable] != (path, default) or settings != [[columns, size] * 7]:
-            raise ValueError(f"Incorrect Arcona palette or swatch count for {key}/{variable}")
+            raise ValueError(f"Incorrect palette or swatch count for {key}/{variable}")
         if palette.startswith("pc_"):
             data = read(path)
             header = struct.pack("<4sI8sIHH", b"RIFF", 16 + size * 4, b"PAL data", 4 + size * 4, 0x300, size)
             if len(data) != 24 + size * 4 or not data.startswith(header):
-                raise ValueError(f"Incorrect Arcona palette file {path}")
+                raise ValueError(f"Incorrect palette file {path}")
+    return facial
+
+
+def check_arcona(gender, appearance):
+    key = f"arcona_{gender}"
+    stem = f"pc_arcona_{gender[0]}"
+    if appearance != f"appearance/{stem}.sat":
+        raise ValueError(f"Incorrect Arcona player appearance for {key}")
+    panels = {
+        "eyes_nose": {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+                      "eye_tilt": "sensor", "brow_height": "brow", "nose_width": "nosewidth",
+                      "nose_protrusion": "nosedepth"},
+        "face": {"crest_width": "headsize", "crest_height": "ears", "cheek_width": "cheeks",
+                 "jaw_width": "jaw", "chin": "chinsize", "mouth_width": "lipwidth", "lip_volume": "lipfullness"},
+    }
+    facial = check_face_controls(key, appearance, panels, (
+        ("index_color_skin", "npc_skin_arcona", 19, 8, 64),
+        ("index_color_pattern", "pc_arcona_accent", 0, 4, 32),
+        ("index_color_1", "pc_eye_arcona", 0, 16, 256),
+    ))
 
     for part, level, suffix, mesh, materials, blends in player_meshes(appearance):
         parts = {"head", "eye", "hand"} if part == "head" else {"body"}
@@ -537,6 +549,72 @@ def check_arcona(gender, appearance):
             expected = body if gender == "male" and level == 0 else set()
         if blends != expected:
             raise ValueError(f"Incorrect Arcona morphs in {mesh}: {blends ^ expected}")
+
+
+def check_bith_shader(stem, part, suffix):
+    path = f"shader/{stem}_{part}{suffix}.sht"
+    forms = {v[:4]: v[4:] for tag, v in chunks(read(path), 24) if tag == b"FORM"}
+    # The eye triangles retain their own original head texture. Only the face
+    # switches between the two Bith diffuse maps, with the native map first.
+    sex = stem[-1]
+    source = "head" if part == "eye" else part
+    texture = "bith_body" if sex == "m" and source == "body" else f"bith_{sex}_{source}"
+    if f"texture/{texture}_hue{suffix}.dds\0".encode() not in forms[b"SSHT"]:
+        raise ValueError(f"Incorrect Bith texture in {path}")
+    if (b"TXTR" in forms) != (part == "head"):
+        raise ValueError(f"Incorrect Bith complexion material in {path}")
+    if part == "head":
+        textures = dict(chunks(forms[b"TXTR"]))
+        order = "mf" if sex == "m" else "fm"
+        maps = [f"texture/bith_{s}_head_hue{suffix}.dds\0".encode() for s in order]
+        selector = b"NIAM" + struct.pack("<hh", 0, 2) + b"index_texture_1\0\0\0\0"
+        if (textures[b"DATA"] != struct.pack("<h", 2) + b"".join(maps)
+                or list(chunks(textures[b"FORM"], 4)) != [(b"TX1D", selector)]):
+            raise ValueError(f"Incorrect Bith complexion selector in {path}")
+    secondary = (b"index_color_1\0\0BEUHpalette/hologram_rim.pal\0" + struct.pack("<I", 10)
+                 if part == "eye" else
+                 b"index_color_pattern\0\0BEUHpalette/npc_dark_trooper_phase2.pal\0" + struct.pack("<I", 0))
+    skin = b"index_color_skin\0\0NIAMpalette/npc_species_bith.pal\0" + struct.pack("<I", 0)
+    if {v for tag, v in chunks(forms[b"TFAC"]) if tag == b"PAL "} != {skin, secondary}:
+        raise ValueError(f"Incorrect Bith color bindings in {path}")
+
+
+def check_bith(gender, appearance):
+    key = f"bith_{gender}"
+    stem = f"pc_bith_{gender[0]}"
+    if appearance != f"appearance/{stem}.sat":
+        raise ValueError(f"Incorrect Bith player appearance for {key}")
+    panels = {
+        "eyes_nose": {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+                      "eye_tilt": "sensor", "eye_depth": "nosedepth", "brow_height": "brow",
+                      "bridge_width": "nosewidth"},
+        "face": {"dome_width": "headsize", "dome_height": "ears", "dome_depth": "chinsize",
+                 "cheek_width": "cheeks", "fold_depth": "lipfullness", "mouth_width": "lipwidth",
+                 "jaw_width": "jaw"},
+    }
+    facial = check_face_controls(key, appearance, panels, (
+        ("index_color_skin", "npc_species_bith", 0, 8, 32),
+        ("index_color_pattern", "npc_dark_trooper_phase2", 0, 8, 64),
+        ("index_color_1", "hologram_rim", 10, 4, 16),
+    ), complexion=True)
+    for part, level, suffix, mesh, materials, blends in player_meshes(appearance):
+        parts = {"head", "eye", "hand"} if part == "head" else {"body"}
+        if materials != {f"shader/{stem}_{p}{suffix}.sht" for p in parts}:
+            raise ValueError(f"Incorrect Bith materials in {mesh}")
+        if level in (0, 2) and part != "arms":
+            for material in parts:
+                check_bith_shader(stem, material, suffix)
+        expected = set()
+        if part == "head":
+            expected.update(facial)
+        if part != "arms" and level < 3:
+            expected.update(("blend_muscle", "blend_skinny", "blend_fat"))
+        if part == "body":
+            expected.add("blend_fat")
+            if gender == "female" and level < 3:
+                expected.add("blend_flat_chest")
+        if blends != expected:
+            raise ValueError(f"Incorrect Bith morphs in {mesh}: {blends ^ expected}")
 
 
 def check_dulok_outfit(data):
@@ -592,17 +670,16 @@ def check_player_assets(appearances):
 def check_templates(models):
     lua = SOURCE.parents[1] / "bin/scripts/object/creature/player/humanoid_players.lua"
     players = re.findall(r'^addAppearance\("([a-z0-9_]+)", "(male|female)"\)', lua.read_text(), re.M)
-    # Aqualish predates the bulk registration helper. Its two existing Lua
-    # templates now have player-specific client overrides in this patch.
+    # These species predate the bulk helper and have their own Lua templates.
     includes = (lua.parent / "serverobjects.lua").read_text()
-    for gender in ("male", "female"):
-        key = f"aqualish_{gender}"
-        registration = (lua.parent / f"{key}.lua").read_text()
-        if (includes.count(f'includeFile("creature/player/{key}.lua")') != 1
-                or f'ObjectTemplates:addTemplate(object_creature_player_{key}, "object/creature/player/{key}.iff")'
-                not in registration):
-            raise ValueError(f"Missing Lua registration for {key}")
-        players.append(("aqualish", gender))
+    for species in ("aqualish", "bith"):
+        for gender in ("male", "female"):
+            key = f"{species}_{gender}"
+            registration = (lua.parent / f"{key}.lua").read_text()
+            template = f'ObjectTemplates:addTemplate(object_creature_player_{key}, "object/creature/player/{key}.iff")'
+            if includes.count(f'includeFile("creature/player/{key}.lua")') != 1 or template not in registration:
+                raise ValueError(f"Missing Lua registration for {key}")
+            players.append((species, gender))
     if not players or len(players) != len(set(players)):
         raise ValueError("Missing or duplicate Lua player registrations")
     expected = {(name, gender) for name, _ in players for gender in models[name]}
@@ -658,6 +735,8 @@ def check_templates(models):
             check_aqualish(gender, appearance.decode())
         elif name == "arcona":
             check_arcona(gender, appearance.decode())
+        elif name == "bith":
+            check_bith(gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

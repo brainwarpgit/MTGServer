@@ -90,6 +90,22 @@ Character creation and Image Designer share 20 controls on the male and 21 on th
 
 **Skin Accent Color** offers 32 swatches for the highlights and ridges. Index 0 preserves the original neutral tint. **Eye Color** has 256 swatches and keeps the original Arcona eye indices. Both palettes are specific to Arcona players. The original 64 skin colors remain available. All 14 facial sliders work at all four detail levels. As on the base bodies, the most distant mesh omits the muscle, skinny and female torso adjustments.
 
+### Bith
+
+The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 21 controls on the male and 22 on the female.
+
+| Panel | Both models | Female only |
+| --- | --- | --- |
+| Body | Height, muscle, weight, complexion, skin color and skin accent color | Torso |
+| Eyes and Nose | Eye size, shape, spacing, tilt, depth and color, brow height and bridge width | — |
+| Face | Dome width, height and depth, cheek width, fold depth, mouth width and jaw width | — |
+
+**Complexion** switches the face between the two native Bith textures. Position 0 keeps the original appearance, weathered on the male and smooth on the female. Position 1 selects the other texture. The eye triangles have their own material at all four detail levels, so the eye reflections keep their tint when the face changes.
+
+The skin picker uses one 32-color entry for `npc_species_bith`. The 64 skin accents use `npc_dark_trooper_phase2` and the 16 eye colors use `hologram_rim`. Their neutral swatches are 0 and 10 respectively. These palettes affect only color. The models retain the original Bith textures on the body, hands, eyes and exposed skin on clothing.
+
+The male neck and wrists follow the adjoining meshes at all weights. The female torso uses the Human female adjustment fitted to the Bith body. The most distant body omits that adjustment. The female Entertainer shirt `s38` drops it one detail level earlier.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
@@ -111,3 +127,4 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 5. With a master Image Designer, change an Abyssin's native hair color under **Body**. Check the eye and teeth, then adjust the face, height, weight and female torso. Verify the recipient preview and check the saved appearance after logging back in.
 6. On each Aqualish model, try the three skin patterns with each eye color. Change the facial sliders, male fur length and female torso. Check the starter clothes, exposed skin, gloves and helmets at several distances. Repeat with a master Image Designer and compare the recipient preview with the appearance after relogging.
 7. Switch between both Arcona models, click **Next** and try **Random All**. Check the crest at both extremes, especially with headgear. Change the skin accent and eye colors independently, try the female torso and inspect the uncovered neck, hands and feet. Repeat with a master Image Designer and check the saved appearance after relogging.
+8. On each Bith, pick an eye color and switch complexion and skin accent. Check that the eyes retain their color. Try extreme weight and muscle settings, inspect the neck and wrists at several distances and check headgear with the largest dome. Test the female torso in the starter dress. Repeat with a master Image Designer and compare the saved appearance after relogging.
