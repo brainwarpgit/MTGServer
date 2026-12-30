@@ -23,6 +23,7 @@ bin/*.xml
 bin/*sh
 bin/*out
 *test*
+!src/tests/
 *.sh
 build_temp
 *_includes

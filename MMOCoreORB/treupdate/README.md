@@ -13,7 +13,7 @@ python3 treupdate/verify_creation.py
 
 The builder packs the entire folder into `/home/swgemu/workspace/tre/mtg_patch_024.tre`. It skips hidden paths, lowercases resource names, and checks for duplicate names. An empty file in a TRE can mark a resource as deleted.
 
-The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls and hairstyle availability. It also checks the player templates added by patch 024 against the server registrations, appearance references and CRC entries.
+The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls, hairstyle availability and Image Designer skill requirements. It also checks the player templates added by patch 024 against the server registrations, appearance references and CRC entries.
 
 Both server configurations load this archive first. Restart the server to pick up a new archive on startup. Clients also need the updated TRE to see UI changes.
 
@@ -37,13 +37,28 @@ To check the menu, select Human, Devaronian, Togruta and Human again. Devaronian
 
 ### Roster and customization
 
-The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 24 have both models, 52 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
+The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 25 have both models, 51 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
 
-The server registers 111 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 112 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans have 18 styles per gender. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
 Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. Undead and Sullustan models start with their respective `s01` styles and still allow baldness.
+
+### Abyssin
+
+Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. Both models have 11 facial sliders shaped for the single eye and muzzle.
+
+Both models use the NGE Abyssin head texture at `texture/pc_abyssin_head.dds` through `shader/pc_abyssin_head.sht` and `shader/pc_abyssin_head_sm.sht`. These player-only paths preserve the original NPC appearance. The existing small texture and normal map already match NGE.
+
+The client derives the skin shader for clothing from the wearer's appearance name. Keep both `_body.sht` and `_body_sm.sht` for each `pc_abyssin_` appearance. These copies of the original Abyssin shaders use the existing skin palette. The male starts in the Human outfit with shirt `s04`. Only the female has `blend_flat_chest` in the creation table, appearance variables and body meshes. This keeps the male torso out of initial randomization, Random, Random All and Image Designer. Profession outfits are unchanged.
+
+Character creation and Image Designer share the following controls.
+
+- The eye has its own material at all four detail levels. Its `/private/index_color_2` uses `pc_eye_hum` with amber at index 7 as the default. The eye tint leaves the vertical pupil and surrounding skin intact.
+- **Body → Hair Color** appears below **Skin Color** and tints the native scalp and nape on both models and the male sideburns. Keep the two Body colors in that order in `customization_data.iff`. The female head omits the sideburn strands and samples adjacent Abyssin skin for the jaw at each detail level. The separate fur shaders preserve the NGE texture and leave the mouth, teeth and eye independent.
+- Both models use the creature variable `/private/index_color_hair` with `IS_VAR_HAIR_COLOR` set to 0. Keep the hairstyle loadouts empty and `allow_bald` enabled so neither model needs a hair object. The default off-white is index 7 in `pc_skin_wke`.
+- Creation offers 32 eye colors and 20 native hair colors. Image Designer uses the existing skill and palette tables. The hair tint requires hair 1, the eye tint requires face 2 and the female torso requires body 9. The server applies the client slider ranges and saves signed torso values separately from the color values.
 
 ### Outfits and animation
 
@@ -62,3 +77,5 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 1. Try an Ewok of each gender and change pattern, fur and height. Switch to a droid and back. Check the locked icon, restored gender and camera framing.
 2. Check both Sullustans, a shared Human and Chiss style, the three Kel Dor masks and both Togruta tints. Create a character and confirm the settings survive a logout.
 3. Try the Tusken with and without armor at several camera distances. Check a two-handed weapon, posture changes and equipped gear on a short species and a droid. Check that the outfit stays fitted and armor bonuses still apply.
+4. On each Abyssin model, select **Body** and click a **Hair Color** swatch below **Skin Color**. Confirm the two colors change independently and the eye tint stays fixed. Try **Random** and **Random All**. Check that only the female has a torso slider and neither model has a hairstyle picker.
+5. With a master Image Designer, change an Abyssin's native hair color under **Body**. Check the eye and teeth, then adjust the face, height, weight and female torso. Verify the recipient preview and check the saved appearance after logging back in.

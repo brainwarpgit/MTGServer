@@ -2,7 +2,7 @@
 
 The menu contains 82 organic choices and 45 droid chassis. A choice with two models can switch between them. All other choices have a locked button. The 45 droids use the male template slot and icon because the client expects a gender.
 
-All 151 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 152 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
@@ -75,7 +75,8 @@ The first two tables cover the **43 experimental choices** in the latest test ba
 
 | Choice | Model | Height range | Other sliders and patterns | Colors | Styles |
 | --- | --- | --- | --- | --- | --- |
-| Abyssin | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Abyssin | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lip fullness, mouth width, chin, jaw, cheeks, ears | skin, eye, native hair | — |
+| Abyssin | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lip fullness, mouth width, chin, jaw, cheeks, ears | skin, eye, native hair | — |
 | Aqualish | Male | 0.89–1.11 | muscle, weight | skin, hair | — |
 | Aqualish | Female | 0.83–1.08 | muscle, weight | skin | — |
 | Arcona | Male | 0.89–1.11 | muscle, weight | skin, eye | — |

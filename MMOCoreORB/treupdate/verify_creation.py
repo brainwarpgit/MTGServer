@@ -106,6 +106,13 @@ def table_rows(name):
 def check_customization(models):
     keys = {f"{name}_{gender}" for name, genders in models.items() for gender in genders}
     groups = {(key, group) for key, group, *_ in table_rows("customization/customization_group_instance")}
+    # Image Designer skill modifiers accumulate through the Entertainer and
+    # Image Designer trees. A creation control must be reachable at mastery.
+    skill_limits = Counter()
+    for row in table_rows("skill/skills"):
+        if row[0].startswith(("social_entertainer_", "social_imagedesigner_")):
+            for skill, value in re.findall(r"\b(body|face|hair|markings)=(\d+)", row[22]):
+                skill_limits[skill] += int(value)
     scales = Counter()
     controls = set()
     for row in table_rows("customization/customization_data"):
@@ -113,6 +120,10 @@ def check_customization(models):
         control = (key, group, variables, row[14])  # Hair and body can use the same variable name.
         if key not in keys or (key, group) not in groups or control in controls:
             raise ValueError(f"Invalid or duplicate {label} in {key}/{group}")
+        skill, level, kind = row[15:18]
+        if (skill not in skill_limits or not 0 <= level <= skill_limits[skill]
+                or kind not in ("physical", "cosmetic")):
+            raise ValueError(f"Invalid Image Designer requirement for {key}/{label}")
         controls.add(control)
         if is_scale:
             scales[key] += 1
@@ -121,12 +132,14 @@ def check_customization(models):
 
     styles = set()
     available = set()
-    for shared, owner, _, enabled, server, player in table_rows("customization/hair_assets_skill_mods"):
+    for shared, owner, level, enabled, server, player in table_rows("customization/hair_assets_skill_mods"):
         pair = (owner, shared)
         if (pair in styles or shared.replace("shared_", "") != server
                 or owner.replace("shared_", "") != player or Path(player).stem not in keys):
             raise ValueError(f"Invalid or duplicate hairstyle {pair}")
         styles.add(pair)
+        if not 0 <= level <= skill_limits["hair"]:
+            raise ValueError(f"Unreachable Image Designer hairstyle {pair}")
         if enabled:
             available.add(pair)
     bald = dict(table_rows("customization/allow_bald"))
@@ -152,7 +165,8 @@ def check_customization(models):
             raise ValueError(f"Unavailable default hairstyle for {owner}")
     if not available <= listed <= styles:
         raise ValueError("Hair loadouts and style permissions differ")
-    print(f"{len(controls)} customization controls and {len(available)} selectable styles verified")
+    print(f"{len(controls)} customization controls, {len(available)} creation styles "
+          f"and {len(styles)} Image Designer style permissions verified")
 
 
 def check_starting_data(models):
@@ -170,6 +184,141 @@ def check_starting_data(models):
     if skills != Counter((f"species_{name}", name) for name in models):
         raise ValueError("Menu and species skill requirements differ")
     print(f"Attribute limits, racial modifiers and starting skills verified for {len(models)} species")
+
+
+def direct_asset_variables(appearance):
+    # These player SATs register their own variables directly. All the table
+    # references below are one-based except the list and string offsets.
+    fields = dict(chunks(read("customization/asset_customization_manager.iff"), 24))
+    asset = dict(struct.iter_unpack("<IH", fields[b"CIDX"]))[filename_crc(appearance.encode())]
+    start, count = next((pos, size) for key, pos, size in struct.iter_unpack("<HHB", fields[b"UIDX"])
+                        if key == asset)
+    names = set()
+    for index in range(start, start + count):
+        ref, = struct.unpack_from("<H", fields[b"ULST"], index * 2)
+        variable = fields[b"UCMP"][(ref - 1) * 3]
+        offset, = struct.unpack_from("<H", fields[b"VNOF"], (variable - 1) * 2)
+        names.add(fields[b"NAME"][offset:fields[b"NAME"].index(0, offset)].decode())
+    return names
+
+
+def check_abyssin(gender, appearance):
+    # Wearables with exposed skin build these shader paths from the wearer's
+    # SAT name. They are not referenced explicitly by the body meshes.
+    stem = f"pc_abyssin_{gender[0]}"
+    if appearance != f"appearance/{stem}.sat":
+        raise ValueError(f"Wrong player appearance for {stem}")
+    for suffix in ("body", "body_sm"):
+        shader = read(f"shader/{stem}_{suffix}.sht")
+        if (f"texture/abyssin_{suffix}.dds\0".encode() not in shader
+                or b"palette/npc_abyssin.pal\0" not in shader):
+            raise ValueError(f"Incorrect clothing skin shader for {stem}_{suffix}")
+
+    # The two player head shaders share the NGE color map. The distant
+    # shader also samples the original small map, already identical to NGE.
+    head_texture = "texture/pc_abyssin_head.dds"
+    if not read(head_texture).startswith(b"DDS "):
+        raise ValueError("Invalid Abyssin player head texture")
+    head_shaders = ("shader/pc_abyssin_head.sht", "shader/pc_abyssin_head_sm.sht")
+    for path in head_shaders:
+        shader = read(path)
+        if (head_texture.encode() + b"\0" not in shader
+                or b"palette/npc_abyssin.pal\0" not in shader):
+            raise ValueError(f"Incorrect Abyssin head material in {path}")
+    eye_shaders = ("shader/pc_abyssin_eye.sht", "shader/pc_abyssin_eye_sm.sht")
+    for path in eye_shaders:
+        shader = read(path)
+        if (head_texture.encode() + b"\0" not in shader
+                or b"index_color_2\0\x01NIAMpalette/pc_eye_hum.pal\0" not in shader):
+            raise ValueError(f"Incorrect Abyssin eye material in {path}")
+    fur_shaders = ("shader/pc_abyssin_fur.sht", "shader/pc_abyssin_fur_sm.sht")
+    strands = "shader/pc_abyssin_hair_ha7.sht"
+    for path in fur_shaders + (strands,):
+        shader = read(path)
+        factor = b"NIAM" if path == strands else b"BEUH"
+        texture = "texture/abyssin_hair.dds" if path == strands else head_texture
+        if (texture.encode() + b"\0" not in shader
+                or b"index_color_hair\0\x01" + factor + b"palette/pc_skin_wke.pal\0" not in shader):
+            raise ValueError(f"Missing native Abyssin hair tint in {path}")
+
+    key = f"abyssin_{gender}"
+    controls = [row for row in table_rows("customization/customization_data") if row[0] == key]
+    # Creation and Image Designer assign picker0 and picker1 in group row order.
+    # Both Body colors must target the creature even when no hair is equipped.
+    colors = {}
+    for row in controls:
+        if row[2] == "color":
+            colors.setdefault(row[1], []).append((row[3], row[4], row[14]))
+    if colors != {
+        "body": [("color_skin", "index_color_skin", 0), ("color_hair", "index_color_hair", 0)],
+        "eyes_nose": [("color_eyes", "index_color_2", 0)],
+    }:
+        raise ValueError(f"Incorrect creation or Image Designer color pickers for {key}")
+    # Native hair lives on the head. There is no hair object or style picker.
+    if (any(Path(row[5]).stem == key for row in table_rows("customization/hair_assets_skill_mods"))
+            or any(row[:2] == [key, "hair"] for row in table_rows("customization/customization_group_instance"))
+            or not dict(table_rows("customization/allow_bald"))[key]):
+        raise ValueError(f"Expected native hair only for {key}")
+    for _, body in chunks(read("creation/default_pc_hairstyles.iff"), 24):
+        parts = dict(chunks(body, 4))
+        if parts[b"NAME"] == f"object/creature/player/shared_{key}.iff\0".encode() and len(parts) != 1:
+            raise ValueError(f"Unexpected starting hair object for {key}")
+    if gender == "male":
+        outfits = {}
+        for _, body in chunks(read("creation/default_pc_equipment.iff"), 24):
+            parts = list(chunks(body, 4))
+            outfits[Path(parts[0][1][:-1].decode()).stem] = parts[1:]
+        outfit = outfits["shared_abyssin_male"]
+        if (outfit != outfits["shared_human_male"]
+                or not any(b"shared_shirt_s04.iff\0" in item for _, item in outfit)):
+            raise ValueError("Abyssin male is missing the Human starter outfit")
+
+    sat = dict(chunks(read(appearance), 24))
+    if f"appearance/skeleton/hum_{gender[0]}_face.skt\0".encode() not in sat[b"SKTI"]:
+        raise ValueError(f"Incorrect face skeleton for {stem}")
+    expected = {name.encode() for row in controls for name in row[4].split(",") if name.startswith("blend_")}
+    if (b"blend_flat_chest" in expected) != (gender == "female"):
+        raise ValueError(f"Torso customization must be female only for {stem}")
+    required = {"/shared_owner/" + name.decode() for name in expected}
+    required.update(("/private/index_color_skin", "/private/index_color_2", "/private/index_color_hair"))
+    if direct_asset_variables(appearance) != required:
+        raise ValueError(f"Registered appearance variables differ from the controls for {stem}")
+    by_level = [set() for _ in range(4)]
+    for path in sat[b"MSGN"].rstrip(b"\0").split(b"\0"):
+        levels = [value.rstrip(b"\0").decode() for tag, value in chunks(read(path.decode()), 24)
+                  if tag == b"NAME"]
+        if len(levels) != len(by_level):
+            raise ValueError(f"Missing mesh detail level in {path!r}")
+        for level, mesh in enumerate(levels):
+            found = by_level[level]
+            materials = set()
+            for tag, body in chunks(read(mesh), 24):
+                if tag != b"FORM":
+                    continue
+                if body[:4] == b"PSDT":
+                    shader = dict(chunks(body, 4))[b"NAME"].rstrip(b"\0").decode()
+                    materials.add(shader)
+                    if shader == strands:
+                        # The female keeps the rear strands only. The lowest level uses the scalp alone.
+                        triangles = (120, 72, 36, 0) if gender == "female" else (232, 136, 54, 0)
+                        primitives = next(v for t, v in chunks(body, 4) if t == b"FORM" and v[:4] == b"PRIM")
+                        indices = dict(chunks(primitives, 4))[b"ITL "]
+                        if struct.unpack_from("<I", indices)[0] != triangles[level]:
+                            raise ValueError(f"Incorrect Abyssin hair geometry in {mesh}")
+                    elif shader not in head_shaders + eye_shaders + fur_shaders and not shader.startswith("shader/abyssin_body"):
+                        raise ValueError(f"Unexpected skin material in {mesh}: {shader!r}")
+                elif body[:4] == b"BLTS":
+                    for _, target in chunks(body, 4):
+                        parts = dict(chunks(target, 4))
+                        if parts.get(b"POSN"):
+                            found.add(parts[b"INFO"][8:-1])
+            if path.endswith(b"_head.lmg"):
+                required_materials = {pair[level // 2] for pair in (head_shaders, eye_shaders, fur_shaders)}
+                if not required_materials <= materials or (strands in materials) != (level < 3):
+                    raise ValueError(f"Incorrect Abyssin head, eye or hair shaders in {mesh}")
+    for level, found in enumerate(by_level):
+        if found != expected:
+            raise ValueError(f"{stem} detail level {level} has mismatched controls: {found ^ expected}")
 
 
 def check_dulok_outfit(data):
@@ -274,6 +423,8 @@ def check_templates(models):
         if appearance in appearances or gender_field not in template:
             raise ValueError(f"Duplicate appearance or incorrect gender for {key}")
         appearances.add(appearance)
+        if name == "abyssin":
+            check_abyssin(gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

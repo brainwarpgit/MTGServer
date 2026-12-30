@@ -14,6 +14,13 @@
 
 // #define DEBUG_ID
 
+// Match the client's exact variable lookup. A partial name can also match
+// another control (e.g. index_color_eye and index_color_eyeshadow).
+static String customizationPath(const VectorMap<String, Reference<CustomizationVariable*> >& limits, const String& name) {
+	const String shared = "/shared_owner/" + name;
+	return limits.contains(shared) ? shared : "/private/" + name;
+}
+
 ImageDesignManager::ImageDesignManager() {
 	setLoggingName("ImageDesignManager");
 
@@ -24,7 +31,7 @@ ImageDesignManager::~ImageDesignManager() {
 }
 
 void ImageDesignManager::updateCustomization(CreatureObject* imageDesigner, CustomizationData* customData, float value, CreatureObject* creo) {
-	if (creo == nullptr || value < 0 || value > 1)
+	if (creo == nullptr || !(value >= 0.f && value <= 1.f))
 		return;
 
 	ManagedReference<CreatureObject*> creatureObject = creo;
@@ -66,62 +73,40 @@ void ImageDesignManager::updateCustomization(CreatureObject* imageDesigner, Cust
 	String appearanceFilename = creo->getObjectTemplate()->getAppearanceFilename();
 
 	VectorMap<String, Reference<CustomizationVariable*> > variableLimits;
+	variableLimits.setNullValue(nullptr);
 
 	AssetCustomizationManagerTemplate::instance()->getCustomizationVariables(appearanceFilename.hashCode(), variableLimits, false);
 
+	// The client reverses the slider before splitting a paired morph at its midpoint.
+	const float slider = customData->getReverse() ? 1.f - value : value;
 	for (int i = 0; i < fullVariables.size(); ++i) {
-		String var = fullVariables.get(i);
+		const String path = customizationPath(variableLimits, fullVariables.get(i));
+		auto* ranged = dynamic_cast<BasicRangedIntCustomizationVariable*>(variableLimits.get(path).get());
+		if (ranged == nullptr) {
+			error("Missing ranged customization variable " + path);
+			continue;
+		}
 
-		for (int j = 0; j < variableLimits.size(); ++j) {
-			String fullVariableNameLimit = variableLimits.elementAt(j).getKey();
+		float normalized = slider;
+		if (fullVariables.size() == 2) {
+			normalized = Math::max(0.f, (i == 0 ? 0.5f - slider : slider - 0.5f) * 2.f);
+		}
 
-			if (fullVariableNameLimit.contains(var)) {
-				BasicRangedIntCustomizationVariable* ranged = dynamic_cast<BasicRangedIntCustomizationVariable*>(variableLimits.elementAt(j).getValue().get());
-
-				if (ranged == nullptr) {
-					error("variable " + fullVariableNameLimit + " is not ranged");
-
-					continue;
-				}
-
-				int min = ranged->getMinValueInclusive();
-				int max = ranged->getMaxValueExclusive();
-
-				int count = max - min;
-
-				int setVal;
-
-				float currentValue = value;
-
-				if (fullVariables.size() > 1) {
-					// examples for var count = 2
-					// ex: received value 0 is for i == 0 -> 1.0, i == 1 -> 0.0
-					// ex: received value 0.5 is for i == 0 -> 0.0, i == 1 -> 0.0
-					// ex: received value 1 is for i == 0 -> 0.0, i == 1 -> 1.0
-
-					// pre: i � [0, 1] && value � [0, 1]
-					// post f � [0, 1]
-					currentValue = Math::max(0.f, ((value - 0.5f) * 2.f) * (-1.f + (i * 2.f)));
-				}
-
-				if (customData->getReverse()) {
-					setVal = float(max - 1) - currentValue * (float(count) - 1);
-				} else {
-					setVal = float(min) + currentValue * (float(count) - 1);
-				}
-
-				creatureObject->setCustomizationVariable(fullVariableNameLimit, setVal, true);
+		// Match RangedIntCustomizationVariable::setNormalizedFloatValue, including
+		// signed ranges such as blend_flat_chest. Only the upper bound is exclusive.
+		const int low = ranged->getMinValueInclusive();
+		const int high = ranged->getMaxValueExclusive();
+		const int setVal = Math::min(low + static_cast<int>(normalized * (high - low)), high - 1);
+		creatureObject->setCustomizationVariable(path, setVal, true);
 
 #ifdef DEBUG_ID
-				info(true) << "setting variable limit: " << fullVariableNameLimit << " to " << setVal;
+		info(true) << "setting variable limit: " << path << " to " << setVal;
 #endif
-			}
-		}
 	}
 }
 
 void ImageDesignManager::updateCustomization(CreatureObject* imageDesigner, const String& customizationName, float value, int& modificationType, CreatureObject* creo) {
-	if (creo == nullptr || value < 0 || value > 1) {
+	if (creo == nullptr || !(value >= 0.f && value <= 1.f)) {
 		return;
 	}
 
@@ -166,50 +151,30 @@ void ImageDesignManager::updateColorVariable(const Vector<String>& fullVariables
 	String appearanceFilename = shot->getAppearanceFilename();
 
 	VectorMap<String, Reference<CustomizationVariable*> > variableLimits;
+	variableLimits.setNullValue(nullptr);
 
 	AssetCustomizationManagerTemplate::instance()->getCustomizationVariables(appearanceFilename.hashCode(), variableLimits, false);
 
 	for (int i = 0; i < fullVariables.size(); ++i) {
-		String var = fullVariables.get(i);
+		const String path = customizationPath(variableLimits, fullVariables.get(i));
+		auto* variable = variableLimits.get(path).get();
+		if (variable == nullptr)
+			continue;
 
-		for (int j = 0; j < variableLimits.size(); ++j) {
-			String fullVariableNameLimit = variableLimits.elementAt(j).getKey();
-
-#ifdef DEBUG_ID
-			info(true) << "updateColorVariable - checking customization variable " << fullVariableNameLimit << " for " << var;
-#endif
-
-			if (fullVariableNameLimit.contains(var)) {
-				BasicRangedIntCustomizationVariable* ranged = dynamic_cast<BasicRangedIntCustomizationVariable*>(variableLimits.elementAt(j).getValue().get());
-				PaletteColorCustomizationVariable* palette = nullptr;
-				uint32 currentVal = value;
-
-				if (ranged != nullptr) {
-					int min = ranged->getMinValueInclusive();
-					int max = ranged->getMaxValueExclusive();
-
-					if (value < min)
-						currentVal = min;
-
-					if (value >= max)
-						currentVal = max - 1;
-				} else {
-					palette = dynamic_cast<PaletteColorCustomizationVariable*>(variableLimits.elementAt(j).getValue().get());
-
-					if (palette != nullptr) {
-						if (!validatePalette(palette, currentVal))
-							currentVal = palette->getDefaultValue();
-					}
-				}
-
-				Locker locker(tano);
-				tano->setCustomizationVariable(fullVariableNameLimit, currentVal, true);
-
-#ifdef DEBUG_ID
-				info(true) << "updateColorVariable - setting " << fullVariableNameLimit << " to " << currentVal;
-#endif
-			}
+		int currentVal = value;
+		if (auto* ranged = dynamic_cast<BasicRangedIntCustomizationVariable*>(variable)) {
+			currentVal = Math::max(ranged->getMinValueInclusive(), Math::min(currentVal, ranged->getMaxValueExclusive() - 1));
+		} else if (auto* palette = dynamic_cast<PaletteColorCustomizationVariable*>(variable)) {
+			if (!validatePalette(palette, currentVal))
+				currentVal = palette->getDefaultValue();
 		}
+
+		Locker locker(tano);
+		tano->setCustomizationVariable(path, currentVal, true);
+
+#ifdef DEBUG_ID
+		info(true) << "updateColorVariable - setting " << path << " to " << currentVal;
+#endif
 	}
 #ifdef DEBUG_ID
 	info(true) << "END updateColorVariable called";
@@ -386,7 +351,7 @@ const Vector<CustomizationData>* ImageDesignManager::getCustomizationData(uint32
 
 	PlayerCreatureTemplate* tmpl = cast<PlayerCreatureTemplate*>(templateManager->getTemplate(objectCRC));
 
-	if (tmpl == nullptr) {
+	if (tmpl == nullptr || !tmpl->getCustomizationDataMap().contains(customizationName)) {
 		return nullptr;
 	}
 

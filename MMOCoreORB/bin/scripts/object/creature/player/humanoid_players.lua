@@ -17,6 +17,7 @@ local function addAppearance(species, gender)
 	})
 end
 
+addAppearance("abyssin", "female")
 addAppearance("abyssin", "male")
 addAppearance("arcona", "male")
 addAppearance("battle_droid", "male")

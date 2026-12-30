@@ -86,31 +86,28 @@ void CustomizationVariables::getData(String& ascii) const {
 
 	StringBuffer buf;
 
+	auto appendByte = [&buf](uint8 value) {
+		if (value == 0 || value == 0xFF) {
+			buf.append((char)0xFF);
+			buf.append((char)(value == 0 ? 0x01 : 0x02));
+		} else {
+			buf.append((char)value);
+		}
+	};
+
 	buf.append((char)unknown);
 	buf.append((char)size());
 
 	for (int i = 0; i < keyIndex.size(); ++i) {
-		uint8 key = keyIndex.get(i);
-		int16 val = get(key);
+		const uint8 key = keyIndex.get(i);
+		const uint16 value = static_cast<uint16>(get(key));
+		const bool twoBytes = value > 0xFF;
 
-		if (val >= 0) {
-			buf.append((char)key);
-
-			if (val == 0x00)	{
-				buf.append((char)0xFF);
-				buf.append((char)0x01);
-			} else if (val == 0xFF) {
-				buf.append((char)0xFF);
-				buf.append((char)0x02);
-			} else
-				buf.append((char)val);
-		} else {
-			buf.append((char)(key | 0x80));
-
-			buf.append((char)val);
-			buf.append((char)0xFF);
-			buf.append((char)0x02);
-		}
+		// The high bit marks a signed little-endian value. Escape each byte independently.
+		appendByte(twoBytes ? key | 0x80 : key);
+		appendByte(value & 0xFF);
+		if (twoBytes)
+			appendByte(value >> 8);
 	}
 
 	buf.append((char)0xFF);
@@ -219,6 +216,7 @@ void CustomizationVariables::parseFromClientString(const String& custString) {
 		}
 	} catch (Exception& e) {
 		removeAll();
+		keyIndex.removeAll();
 		StackTrace::printStackTrace();
 		logHexDump("Exception in " + String(__FUNCTION__) + " " + e.getMessage(), custString, 0, true);
 	}

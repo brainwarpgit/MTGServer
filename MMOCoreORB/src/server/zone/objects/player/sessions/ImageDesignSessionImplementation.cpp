@@ -276,8 +276,8 @@ void ImageDesignSessionImplementation::updateImageDesign(CreatureObject* updater
 			}
 		}
 
-		// apply hair changes
-		if (hairObject != nullptr)
+		// A color change edits the existing object in place. Only equip new hair.
+		if (hairObject != nullptr && hairObject != currentHair)
 			imageDesignManager->updateHairObject(strongReferenceTarget, hairObject);
 
 		// Add holo emote
