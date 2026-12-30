@@ -77,8 +77,8 @@ The first two tables cover the **43 experimental choices** in the latest test ba
 | --- | --- | --- | --- | --- | --- |
 | Abyssin | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lip fullness, mouth width, chin, jaw, cheeks, ears | skin, eye, native hair | — |
 | Abyssin | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lip fullness, mouth width, chin, jaw, cheeks, ears | skin, eye, native hair | — |
-| Aqualish | Male | 0.89–1.11 | muscle, weight | skin, hair | — |
-| Aqualish | Female | 0.83–1.08 | muscle, weight | skin | — |
+| Aqualish | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye spacing, brow height, cheek width, muzzle width, muzzle protrusion, tusk width, tusk length, facial fur length, skin pattern | skin, eye, native hair | — |
+| Aqualish | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye spacing, brow height, cheek width, muzzle width, muzzle protrusion, tusk width, tusk length, skin pattern | skin, eye | — |
 | Arcona | Male | 0.89–1.11 | muscle, weight | skin, eye | — |
 | Bith | Male | 0.70–0.90 | muscle, weight | skin | — |
 | Bith | Female | 0.65–0.90 | muscle, weight | skin | — |

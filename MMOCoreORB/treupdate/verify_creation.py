@@ -193,13 +193,19 @@ def direct_asset_variables(appearance):
     asset = dict(struct.iter_unpack("<IH", fields[b"CIDX"]))[filename_crc(appearance.encode())]
     start, count = next((pos, size) for key, pos, size in struct.iter_unpack("<HHB", fields[b"UIDX"])
                         if key == asset)
-    names = set()
+    def name(table, entry):
+        offset, = struct.unpack_from("<H", fields[table], (entry - 1) * 2)
+        return fields[b"NAME"][offset:fields[b"NAME"].index(0, offset)].decode()
+
+    variables = {}
     for index in range(start, start + count):
         ref, = struct.unpack_from("<H", fields[b"ULST"], index * 2)
-        variable = fields[b"UCMP"][(ref - 1) * 3]
-        offset, = struct.unpack_from("<H", fields[b"VNOF"], (variable - 1) * 2)
-        names.add(fields[b"NAME"][offset:fields[b"NAME"].index(0, offset)].decode())
-    return names
+        variable, kind, default = struct.unpack_from("BBB", fields[b"UCMP"], (ref - 1) * 3)
+        range_id, = struct.unpack_from("<H", fields[b"RTYP"], (kind - 1) * 2)
+        palette = name(b"PNOF", range_id & 0x7fff) if range_id & 0x8000 else None
+        value, = struct.unpack_from("<i", fields[b"DEFV"], (default - 1) * 4)
+        variables[name(b"VNOF", variable)] = (palette, value)
+    return variables
 
 
 def check_abyssin(gender, appearance):
@@ -281,7 +287,7 @@ def check_abyssin(gender, appearance):
         raise ValueError(f"Torso customization must be female only for {stem}")
     required = {"/shared_owner/" + name.decode() for name in expected}
     required.update(("/private/index_color_skin", "/private/index_color_2", "/private/index_color_hair"))
-    if direct_asset_variables(appearance) != required:
+    if set(direct_asset_variables(appearance)) != required:
         raise ValueError(f"Registered appearance variables differ from the controls for {stem}")
     by_level = [set() for _ in range(4)]
     for path in sat[b"MSGN"].rstrip(b"\0").split(b"\0"):
@@ -319,6 +325,119 @@ def check_abyssin(gender, appearance):
     for level, found in enumerate(by_level):
         if found != expected:
             raise ValueError(f"{stem} detail level {level} has mismatched controls: {found ^ expected}")
+
+
+def check_aqualish_shader(stem, part, suffix):
+    # Both selectors switch the diffuse texture. Skin also follows the owner
+    # into the skin_body proxy on clothing, while eyes are private to the head.
+    path = f"shader/{stem}_{part}{suffix}.sht"
+    shader = read(path)
+    forms = {v[:4]: v[4:] for tag, v in chunks(shader, 24) if tag == b"FORM"}
+    textures = dict(chunks(forms[b"TXTR"]))
+    slot = b"index_patterns\0\x01" if part == "eye" else b"index_texture_1\0\x00"
+    operation = b"NIAM" + struct.pack("<hh", 0, 3) + slot + b"\0\0"
+    if list(chunks(textures[b"FORM"], 4)) != [(b"TX1D", operation)]:
+        raise ValueError(f"Incorrect Aqualish texture selector in {path}")
+    sex = stem[-1]
+    # The spotted male face has a different fur line. Keep the original
+    # backing under the sideburns on the two detailed models.
+    variants = (1, 2, 1) if part == "sideburn" else (1, 2, 3)
+    pattern = {"body": sex + "_0{}_body", "hand": "hand_s0{}"}.get(part, sex + "_head_s0{}")
+    names = [f"texture/aqualish_{pattern.format(i)}{suffix}.dds\0".encode() for i in variants]
+    if textures[b"DATA"] != struct.pack("<h", 3) + b"".join(names) or names[0] not in forms[b"SSHT"]:
+        raise ValueError(f"Incorrect Aqualish textures in {path}")
+    if (b"palette/npc_skin_aqualish.pal\0" in shader) != (part not in ("eye", "tusk")):
+        raise ValueError(f"Incorrect Aqualish skin tint in {path}")
+    if (b"index_color_hair\0\x01BEUH" in shader) != (sex == "m" and part in ("head", "sideburn")):
+        raise ValueError(f"Incorrect Aqualish fur tint in {path}")
+
+
+def check_aqualish(gender, appearance):
+    male = gender == "male"
+    key = f"aqualish_{gender}"
+    stem = f"pc_aqualish_{gender[0]}"
+    if appearance != f"appearance/{stem}.sat":
+        raise ValueError(f"Incorrect Aqualish player appearance for {key}")
+    rows = [row for row in table_rows("customization/customization_data") if row[0] == key]
+    labels = {"height", "muscle", "weight", "color_skin", "eye_size", "eye_shape", "eye_spacing",
+              "color_eyes", "muzzle_width", "muzzle_depth", "brow_height", "cheek_width",
+              "tusk_width", "tusk_length", "skin_pattern"}
+    labels.update({"color_hair", "fur_length"} if male else {"chest"})
+    if len(rows) != len(labels) or {row[3] for row in rows} != labels:
+        raise ValueError(f"Missing or duplicate creation or Image Designer controls for {key}")
+    selectors = {"color_eyes": "index_patterns", "skin_pattern": "index_texture_1"}
+    for row in rows:
+        label = row[3]
+        kind = "color" if label in ("color_skin", "color_hair", "color_eyes") else "hslider"
+        if (row[2] != kind or row[14] or row[6] != (label == "chest")
+                or row[11] != (label == "skin_pattern") or (label in selectors and row[4] != selectors[label])):
+            raise ValueError(f"Incorrect Aqualish control {key}/{label}")
+    variables = {name for row in rows for name in row[4].split(",") if name}
+    private = {"index_patterns", "index_color_hair"}
+    required = {("/private/" if name in private else "/shared_owner/") + name for name in variables}
+    bindings = direct_asset_variables(appearance)
+    if len(required) != (27 if male else 25) or set(bindings) != required:
+        raise ValueError(f"Appearance variables differ from the controls for {key}")
+
+    # The color picker writes the same three saved indices used by the eye
+    # texture selector. Keep both creation and every Image Designer level in range.
+    palette = f"pc_eye_aqualish_{gender[0]}"
+    path = f"palette/{palette}.pal"
+    colors = [row[3] for row in rows if row[1:3] == ["eyes_nose", "color"]]
+    if colors != ["color_eyes"] or bindings["/private/index_patterns"] != (path, 0):
+        raise ValueError(f"Incorrect Eyes and Nose picker for {key}")
+    columns = [row[1:] for row in table_rows("customization/palette_columns") if row[0] == palette]
+    swatches = read(path)
+    header = struct.pack("<4sI8sIHH", b"RIFF", 28, b"PAL data", 16, 0x300, 3)
+    if (columns != [[3, 3] * 7] or len(swatches) != 36 or not swatches.startswith(header)
+            or len({swatches[i:i + 3] for i in range(24, 36, 4)}) != 3):
+        raise ValueError(f"Expected three distinct Aqualish eye swatches in {path}")
+
+    sat = dict(chunks(read(appearance), 24))
+    for part in ("body", "arms", "head"):
+        base = f"appearance/mesh/{stem}_{part}"
+        if f"{base}.lmg".encode() not in sat[b"MSGN"].split(b"\0"):
+            raise ValueError(f"Missing {part} model for {key}")
+        levels = [v[:-1].decode() for t, v in chunks(read(base + ".lmg"), 24) if t == b"NAME"]
+        if levels != [f"{base}_l{i}.mgn" for i in range(4)]:
+            raise ValueError(f"Missing mesh detail level for {base}")
+        for level, mesh in enumerate(levels):
+            suffix = "_sm" if level >= 2 else ""
+            parts = {"body"} if part != "head" else {"head", "eye", "hand"}
+            if male and part == "head" and level < 3:
+                parts.add("tusk")
+                if level < 2:
+                    parts.add("sideburn")
+            materials = {f"shader/{stem}_{p}{suffix}.sht" for p in parts}
+            if "tusk" in parts:
+                materials.add("shader/aqualish_hair_sm_hs8.sht" if suffix else "shader/aqualish_hair_hasa21.sht")
+            found = set()
+            blends = set()
+            for tag, data in chunks(read(mesh), 24):
+                if tag == b"FORM" and data[:4] == b"PSDT":
+                    found.add(dict(chunks(data, 4))[b"NAME"][:-1].decode())
+                elif tag == b"FORM" and data[:4] == b"BLTS":
+                    for _, target in chunks(data, 4):
+                        fields = dict(chunks(target, 4))
+                        if fields.get(b"POSN"):
+                            blends.add(fields[b"INFO"][8:-1].decode())
+            if found != materials:
+                raise ValueError(f"Incorrect Aqualish materials in {mesh}: {materials ^ found}")
+            # The stock far mesh has no separate fur, muscle, skinny or chest targets.
+            body = {"blend_muscle", "blend_skinny", "blend_fat"}
+            if part == "head":
+                expected = {v for v in variables if v.startswith("blend_") and v != "blend_flat_chest"}
+                if level == 3:
+                    expected -= body | {"blend_chinsize_0", "blend_chinsize_1"}
+            elif part == "body":
+                expected = {"blend_fat"} if level == 3 else body | (set() if male else {"blend_flat_chest"})
+            else:
+                expected = set()
+            if blends != expected:
+                raise ValueError(f"Incorrect Aqualish morphs in {mesh}: {blends ^ expected}")
+            if level in (0, 2) and part != "arms":
+                for material in parts:
+                    check_aqualish_shader(stem, material, suffix)
 
 
 def check_dulok_outfit(data):
@@ -374,6 +493,17 @@ def check_player_assets(appearances):
 def check_templates(models):
     lua = SOURCE.parents[1] / "bin/scripts/object/creature/player/humanoid_players.lua"
     players = re.findall(r'^addAppearance\("([a-z0-9_]+)", "(male|female)"\)', lua.read_text(), re.M)
+    # Aqualish predates the bulk registration helper. Its two existing Lua
+    # templates now have player-specific client overrides in this patch.
+    includes = (lua.parent / "serverobjects.lua").read_text()
+    for gender in ("male", "female"):
+        key = f"aqualish_{gender}"
+        registration = (lua.parent / f"{key}.lua").read_text()
+        if (includes.count(f'includeFile("creature/player/{key}.lua")') != 1
+                or f'ObjectTemplates:addTemplate(object_creature_player_{key}, "object/creature/player/{key}.iff")'
+                not in registration):
+            raise ValueError(f"Missing Lua registration for {key}")
+        players.append(("aqualish", gender))
     if not players or len(players) != len(set(players)):
         raise ValueError("Missing or duplicate Lua player registrations")
     expected = {(name, gender) for name, _ in players for gender in models[name]}
@@ -425,6 +555,8 @@ def check_templates(models):
         appearances.add(appearance)
         if name == "abyssin":
             check_abyssin(gender, appearance.decode())
+        elif name == "aqualish":
+            check_aqualish(gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

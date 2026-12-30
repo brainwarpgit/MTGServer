@@ -60,6 +60,22 @@ Character creation and Image Designer share the following controls.
 - Both models use the creature variable `/private/index_color_hair` with `IS_VAR_HAIR_COLOR` set to 0. Keep the hairstyle loadouts empty and `allow_bald` enabled so neither model needs a hair object. The default off-white is index 7 in `pc_skin_wke`.
 - Creation offers 32 eye colors and 20 native hair colors. Image Designer uses the existing skill and palette tables. The hair tint requires hair 1, the eye tint requires face 2 and the female torso requires body 9. The server applies the client slider ranges and saves signed torso values separately from the color values.
 
+### Aqualish
+
+Both player appearances use copies of the Aqualish 01 meshes. The existing Aqualish Lua registrations load the new shared player templates. NPCs retain their original models. Character creation and Image Designer read the same controls.
+
+| Panel | Both models | Male only | Female only |
+| --- | --- | --- | --- |
+| Body | Height, weight, muscle, skin color | Hair color | Torso |
+| Eyes and nose | Eye size, shape, spacing and color, muzzle width and protrusion | — | — |
+| Face | Brow height, cheek width, tusk width and length, skin pattern | Facial fur length | — |
+
+**Eyes and Nose → Eye Color** offers three clickable swatches in character creation and Image Designer. The male choices are black, green and violet. The female choices are black, teal and violet. The palettes use the existing `/private/index_patterns` indices 0–2 so saved eye colors still select the same textures.
+
+**Face → Skin Pattern** remains a three-position slider. It uses `/shared_owner/index_texture_1` to select Aqualish textures 01, 02 or 03 on the head, hands, arms, body and exposed skin on clothing. The spotted male pattern retains the original fur underneath the sideburns at the closest two detail levels.
+
+The male length slider affects the facial strands and leaves the hand fur in place. The female torso uses the matching Human torso adjustment on the Aqualish body, retaining the Aqualish textures. The most distant model omits the strands and torso adjustment just as the base meshes do.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
@@ -79,3 +95,4 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 3. Try the Tusken with and without armor at several camera distances. Check a two-handed weapon, posture changes and equipped gear on a short species and a droid. Check that the outfit stays fitted and armor bonuses still apply.
 4. On each Abyssin model, select **Body** and click a **Hair Color** swatch below **Skin Color**. Confirm the two colors change independently and the eye tint stays fixed. Try **Random** and **Random All**. Check that only the female has a torso slider and neither model has a hairstyle picker.
 5. With a master Image Designer, change an Abyssin's native hair color under **Body**. Check the eye and teeth, then adjust the face, height, weight and female torso. Verify the recipient preview and check the saved appearance after logging back in.
+6. On each Aqualish model, try the three skin patterns with each eye color. Change the facial sliders, male fur length and female torso. Check the starter clothes, exposed skin, gloves and helmets at several distances. Repeat with a master Image Designer and compare the recipient preview with the appearance after relogging.
