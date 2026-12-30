@@ -45,9 +45,24 @@ The hair table keys each style by both the player template and the hair template
 
 Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. Undead and Sullustan models start with their respective `s01` styles and still allow baldness.
 
+### Age in character creation and Image Designer
+
+Both models of each species below have four age settings. The first keeps the original face. Random and Random All leave age alone. The control uses `/private/index_age` (ID 36, values 0–3) and requires face skill 12 in Image Designer.
+
+| Menu location | Species |
+| --- | --- |
+| Face → Age | Abyssin, Aqualish, Cerean, Chiss |
+| Body → Age | Arcona, Bith |
+
+Arcona and Bith already use all seven Face slider slots. Their Age slider appears under Body in both menus.
+
+Abyssin and Arcona switch face textures at both resolutions. Aqualish and Bith use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
+
+Chiss retain their existing slider, saved age, skin palette and hairstyles. Their player-only heads switch face textures and the existing wrinkle maps together. This makes age visible even when bump mapping is off. The player appearances reuse the original Chiss customization records and use matching clothing skin shaders.
+
 ### Abyssin
 
-Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. Both models have 11 facial sliders shaped for the single eye and muzzle.
+Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. Both models have 11 facial shape sliders for the single eye and muzzle, plus Age.
 
 Both models use the NGE Abyssin head texture at `texture/pc_abyssin_head.dds` through `shader/pc_abyssin_head.sht` and `shader/pc_abyssin_head_sm.sht`. These player-only paths preserve the original NPC appearance. The existing small texture and normal map already match NGE.
 
@@ -68,7 +83,7 @@ Both player appearances use copies of the Aqualish 01 meshes. The existing Aqual
 | --- | --- | --- | --- |
 | Body | Height, weight, muscle, skin color | Hair color | Torso |
 | Eyes and nose | Eye size, shape, spacing and color, muzzle width and protrusion | — | — |
-| Face | Brow height, cheek width, tusk width and length, skin pattern | Facial fur length | — |
+| Face | Brow height, cheek width, tusk width and length, skin pattern and age | Facial fur length | — |
 
 **Eyes and Nose → Eye Color** offers three clickable swatches in character creation and Image Designer. The male choices are black, green and violet. The female choices are black, teal and violet. The palettes use the existing `/private/index_patterns` indices 0–2 so saved eye colors still select the same textures.
 
@@ -80,11 +95,11 @@ The male length slider affects the facial strands and leaves the hand fur in pla
 
 Both models use species ID 10 and player-specific appearances. The female uses the Human female body shape with a fitted Arcona head, hands and feet. Both models use Arcona textures, including exposed skin on clothing. The male starts in shirt `s04` and the female in dress `s06`.
 
-Character creation and Image Designer share 20 controls on the male and 21 on the female.
+Character creation and Image Designer share 21 controls on the male and 22 on the female.
 
 | Panel | Both models | Female only |
 | --- | --- | --- |
-| Body | Height, weight, muscle, skin color and skin accent color | Torso |
+| Body | Height, weight, muscle, age, skin color and skin accent color | Torso |
 | Eyes and Nose | Eye size, shape, spacing, tilt and color, brow height, nose width and protrusion | — |
 | Face | Crest width and height, cheek width, jaw width, chin, mouth width and lip fullness | — |
 
@@ -92,11 +107,11 @@ Character creation and Image Designer share 20 controls on the male and 21 on th
 
 ### Bith
 
-The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 21 controls on the male and 22 on the female.
+The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 22 controls on the male and 23 on the female.
 
 | Panel | Both models | Female only |
 | --- | --- | --- |
-| Body | Height, muscle, weight, complexion, skin color and skin accent color | Torso |
+| Body | Height, muscle, weight, complexion, age, skin color and skin accent color | Torso |
 | Eyes and Nose | Eye size, shape, spacing, tilt, depth and color, brow height and bridge width | — |
 | Face | Dome width, height and depth, cheek width, fold depth, mouth width and jaw width | — |
 
@@ -149,3 +164,4 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 7. Switch between both Arcona models, click **Next** and try **Random All**. Check the crest at both extremes, especially with headgear. Change the skin accent and eye colors independently, try the female torso and inspect the uncovered neck, hands and feet. Repeat with a master Image Designer and check the saved appearance after relogging.
 8. On each Bith, pick an eye color and switch complexion and skin accent. Check that the eyes retain their color. Try extreme weight and muscle settings, inspect the neck and wrists at several distances and check headgear with the largest dome. Test the female torso in the starter dress. Repeat with a master Image Designer and compare the saved appearance after relogging.
 9. Switch between both Cereans, click **Next** and try **Random All**. Check the male beard and ponytail at maximum weight, check the female ponytail controls in **Grooming** and try all four age settings. Test the tallest and widest crowns with hats, partial helmets and full helmets. Check gloves and bare wrists at different distances. Confirm the eye, hair and beard colors stay independent. Have a master Image Designer change the ponytail length, width and dye and age on both models, then verify the appearance after relogging.
+10. Check Age at all four settings on both models of each species in the Age table. Try bump mapping on and off, change the Aqualish pattern and Bith complexion, then compare the Image Designer preview with the saved face after logging back in. Confirm that Random All keeps the chosen age.
