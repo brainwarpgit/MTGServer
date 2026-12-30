@@ -9,6 +9,7 @@ From `MMOCoreORB`, run the following command with Python 3.9 or newer.
 ```sh
 python3 treupdate/build.py
 python3 treupdate/verify_creation.py
+python3 treupdate/verify_emotes.py
 ```
 
 The builder packs the entire folder into `/home/swgemu/workspace/tre/mtg_patch_024.tre`. It skips hidden paths, lowercases resource names, and checks for duplicate names. An empty file in a TRE can mark a resource as deleted.
@@ -152,6 +153,18 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 - Gorax, Graul, Rancor and Wampa have smaller player meshes, skeletons and animation clips. Keep the matching player `.ans` files under `appearance/animation/` when packaging this group.
 - Each new model has both weapon attachment points. Some grips are mirrored or approximate. Most of the specialist rigs have fewer actions than Human. Tulgah and Palowick use walking motion at running speed. Palowick, Tulgah, Chevin, Kowakian Monkey-Lizard and Yoda’s Species have particularly limited attack or incapacitation poses. Some models use fallback poses for swimming, sitting and weapon actions.
 - Jenet and Neimoidian use NGE appearance definitions with MTG meshes. Gungan, Gamorrean and Kitonak retain the standard equipment joints at every detail level.
+
+### Social emotes
+
+The English and Japanese `socials.stf` files select an animation for each of the 382 registered socials with no target, self targeted and another character targeted. Lines 1–3 after the command name hold those actions. The command names, IDs and chat messages are unchanged. Some commands use a related gesture, such as a bow for `/oneknee`. The client still applies its usual mount and posture restrictions. Private chat handles the whisper social separately.
+
+The new tables keep the existing body and face skeletons. `pc_glance.lat` adds five small head movements to support eye expressions. `pc_react.lat` covers all 23 facial actions on models with limited facial movement. These clips use the head and neck mask. The Aqualish and Arcona eye rims move with the eyelid joints on the closest head mesh. Their eyes narrow without fully closing. Cerean and Chiss use their original facial animation tables.
+
+Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
+
+`verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
+
+For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean and Chiss. Compare `/wave`, `/laugh` and `/dance` on a Rancor and a Mouse Droid. Observers need the same client patch to see the new gestures.
 
 ### In-game checks
 

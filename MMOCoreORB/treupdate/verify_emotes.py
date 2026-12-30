@@ -1,0 +1,201 @@
+"""Resolve each social against the configured TREs for every creation model."""
+
+from functools import lru_cache
+from pathlib import Path
+import re
+import struct
+import zlib
+
+from build import HEADER, OUTPUT, RECORD, filename_crc
+from verify_creation import check_menu, chunks
+
+
+def archive_index(path):
+    with path.open("rb") as source:
+        version, count, offset, rc, rs, nc, ns, length = HEADER.unpack(source.read(HEADER.size))
+        if version != b"EERT5000":
+            raise ValueError(f"Expected version 5 TRE in {path}")
+        source.seek(offset)
+        records, names = source.read(rs), source.read(ns)
+    if rc:
+        records = zlib.decompress(records)
+    if nc:
+        names = zlib.decompress(names)
+    if len(records) != count * RECORD.size or len(names) != length:
+        raise ValueError(f"Bad index in {path}")
+    for _, size, pos, codec, compressed, start in RECORD.iter_unpack(records):
+        key = names[start:names.index(0, start)].decode("latin1").lower().replace("\\", "/")
+        if key.startswith(("appearance/", "object/creature/player/", "datatables/chat/", "string/")):
+            yield key, (path, pos, size, codec, compressed)
+
+
+def resource(record):
+    path, pos, size, codec, compressed = record
+    with path.open("rb") as source:
+        source.seek(pos)
+        data = source.read(compressed if codec else size)
+    if codec:
+        data = zlib.decompress(data)
+    if not size or len(data) != size:
+        raise ValueError(f"Empty or truncated record in {path} at {pos}")
+    return data
+
+
+def load_archives():
+    conf = Path(__file__).resolve().parents[1] / "bin/conf"
+    paths = {}
+    for name in ("config-local.lua", "config.lua"):
+        if (conf / name).is_file():
+            text = (conf / name).read_text()
+            section = re.search(r"\bTreFiles\s*=\s*\{([^}]+)\}", text)
+            if section:
+                break
+    else:
+        raise ValueError(f"No TreFiles list found in {conf}")
+    files = re.findall(r'^\s*"([^"]+\.tre)"', section[1], re.M)
+    if not files or files[0] != OUTPUT.name:
+        raise ValueError(f"{OUTPUT.name} must be first in TreFiles")
+    for filename in reversed(files[1:]):
+        paths.update(archive_index(OUTPUT.parent / filename))
+    original = {k: v for k, v in paths.items() if k.endswith("/socials.stf")}
+    paths.update(archive_index(OUTPUT))
+    return paths, original
+
+
+def stf(data):
+    count, = struct.unpack_from("<I", data, 9)
+    pos = 13
+    rows = {}
+    for _ in range(count):
+        number, crc, size = struct.unpack_from("<III", data, pos)
+        pos += 12
+        rows[number] = (crc, data[pos:pos + size * 2].decode("utf-16le").split("\n"))
+        pos += size * 2
+    result = {}
+    for _ in range(count):
+        number, size = struct.unpack_from("<II", data, pos)
+        pos += 8
+        result[data[pos:pos + size].decode()] = (number, *rows[number])
+        pos += size
+    if pos != len(data) or len(result) != count:
+        raise ValueError("Invalid social string table")
+    return result
+
+
+def social_slots(read, original):
+    rows = dict(chunks(read("datatables/chat/social_types.iff"), 24))[b"ROWS"]
+    count, = struct.unpack_from("<I", rows)
+    names = {key.decode().lower() for key in rows[4:-1].split(b"\0")[::2]}
+    if len(names) != count:
+        raise ValueError("Unexpected social types table")
+    expected = {}
+    for lang in ("en", "ja"):
+        path = f"string/{lang}/socials.stf"
+        before, after = stf(resource(original[path])), stf(read(path))
+        if before.keys() != after.keys() or not names <= after.keys():
+            raise ValueError(f"Changed or missing social keys in {path}")
+        for key, (number, crc, lines) in after.items():
+            old_num, old_crc, old = before[key]
+            if (number, crc, lines[0], lines[4:]) != (old_num, old_crc, old[0], old[4:]):
+                raise ValueError(f"Changed command or message in {path} for {key}")
+            if key not in names:
+                if lines != old:
+                    raise ValueError(f"Changed unregistered entry {key}")
+                continue
+            values = tuple(line.strip() for line in lines[1:4])
+            if len(values) != 3 or not all(re.fullmatch("[a-z0-9_]+", v) for v in values):
+                raise ValueError(f"Invalid animation in {lang} for {key} {values}")
+            if expected.setdefault(key, values) != values:
+                raise ValueError(f"Language mismatch for {key}")
+    print(f"{count} socials with matching animations in English and Japanese, original messages preserved")
+    return {action for values in expected.values() for action in values}
+
+
+def action_map(data):
+    # The root action block includes MVAC pairs for standing and moving.
+    root = next(chunks(data, 24))[1]
+    block = next(v for t, v in chunks(root, 4) if t == b"FORM" and v[:4] == b"ACTS")
+    actions = {}
+    for tag, body in chunks(block, 4):
+        if tag == b"ACTN":
+            entries = [body]
+        elif tag == b"FORM" and body[:4] == b"MVAC":
+            entries = [v for t, v in chunks(body, 4) if t == b"ACTN"]
+        else:
+            continue
+        name = entries[0].split(b"\0")[0].decode()
+        actions[name] = {v.split(b"\0")[1].decode() for v in entries}
+    return actions
+
+
+def fields(data):
+    for tag, value in chunks(data):
+        if tag == b"FORM":
+            yield from fields(value[4:])
+        else:
+            yield tag, value
+
+
+def main():
+    index, original = load_archives()
+
+    def read(path):
+        return resource(index[path])
+
+    requested = social_slots(read, original)
+    actions = action_map(read("appearance/ash/all_b.ash"))
+    required = set().union(*(actions[action] for action in requested))
+
+    @lru_cache(None)
+    def table(path):
+        header, *records = chunks(read(path), 24)
+        if header != (b"INFO", b"appearance/ash/all_b.ash\0" + struct.pack("<H", len(records))):
+            raise ValueError(f"Bad action hierarchy or row count in {path}")
+        entries = {}
+        crcs = []
+        for tag, value in records:
+            if tag != b"FORM" or value[:4] != b"ANIM":
+                raise ValueError(f"Invalid logical animation in {path}")
+            name = next(chunks(value, 4))[1][:-1]
+            crcs.append(filename_crc(name))
+            if name.decode() in required:
+                entries[name.decode()] = re.findall(rb"appearance/animation/[^\0]+?\.ans", value)
+        if crcs != sorted(crcs) or (index[path][0] == OUTPUT and len(set(crcs)) != len(crcs)):
+            raise ValueError(f"Unsorted or duplicate animation names in {path}")
+        return entries
+
+    @lru_cache(None)
+    def bones(path):
+        return set(next(v for t, v in fields(read(path)) if t == b"NAME").lower().split(b"\0"))
+
+    @lru_cache(None)
+    def tracks(path):
+        data = read(path)
+        if data[8:12] not in (b"KFAT", b"CKAT"):
+            raise ValueError(f"Unknown animation format in {path}")
+        return {v.split(b"\0")[0].lower() for t, v in fields(data) if t == b"XFIN"}
+
+    for species, genders in check_menu().items():
+        for gender in genders:
+            player = read(f"object/creature/player/shared_{species}_{gender}.iff")
+            sat = re.search(rb"appearanceFilename\0\x01([^\0]+)", player)[1].decode()
+            links = dict(chunks(read(sat), 24))[b"LATX"]
+            count, = struct.unpack_from("<H", links)
+            paths = links[2:-1].decode().split("\0")
+            if len(paths) != 2 * count:
+                raise ValueError(f"Incomplete animation links in {sat}")
+            resolved = set()
+            for skeleton, lat in zip(paths[::2], paths[1::2]):
+                for name, clips in table(lat).items():
+                    for clip in clips:
+                        if not tracks(clip.decode().lower()) & bones(skeleton):
+                            raise ValueError(f"{clip} has no matching joint on {skeleton}")
+                        resolved.add(name)
+            if required - resolved:
+                raise ValueError(f"Unresolved actions on {sat} {sorted(required - resolved)}")
+    print(f"{len(requested)} actions, {len(required)} logical animations and "
+          f"{tracks.cache_info().currsize} clips resolved across the roster")
+
+
+if __name__ == "__main__":
+    main()
