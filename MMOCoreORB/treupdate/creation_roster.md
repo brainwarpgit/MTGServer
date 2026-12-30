@@ -1,17 +1,29 @@
 # Character creation roster for patch 024
 
-The menu contains 82 organic choices and 45 droid chassis. A choice with two models can switch between them. All other choices have a locked button. The 45 droids use the male template slot and icon because the client expects a gender.
+## Available for new characters
+
+The menu offers 37 species and 54 models. Only species with both models have an active gender toggle.
+
+| Available models | Species |
+| --- | --- |
+| Both (17) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Human, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
+| Male only (16) | Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
+| Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
+
+## Full catalog
+
+The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
 All 154 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
-The first two tables cover the **43 experimental choices** in the latest test batch. The menu sorts all organic choices alphabetically, then lists droids alphabetically.
+The first two tables cover 43 experimental choices currently disabled for creation.
 
-### What to test
+### Checks for existing or re-enabled experimental characters
 
 - Check the male Dulok’s bare hands while zooming in and out. The old shoulder pads and loincloth independently hid both hands. Their player versions now leave them visible.
-- Create an Undead character of each gender. Change the hairstyle, adjust the face and check the profession outfit. Check the saved appearance after logging out and back in.
+- Check an Undead character of each gender. Change the hairstyle, adjust the face and check the profession outfit. Check the saved appearance after logging out and back in.
 - Try the Ankura Gungan and heavy Mustafarian alongside the existing Gungan and Mustafarian. These are alternate body types.
 - Test walking through doors, running, holding a weapon and sitting on the larger creatures. Gorax, Graul, Rancor and Wampa use reduced body sizes with matching skeletons and animation distances. The apes run on their knuckles and can clip through held items.
 - Check whether short and hovering droids remain visible when selected and while moving. The player Training Remote is about 48 cm across at its default size. Droids without hands use a tool, barrel or chassis attachment. Some use a turn or a tool motion in combat.
@@ -139,8 +151,8 @@ The first two tables cover the **43 experimental choices** in the latest test ba
 | Rodian | Female | 0.78–0.92 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, jaw, cheeks, ears, sensors | skin, eye, nose, hair, hair trim | 8 |
 | Selonian | Both | 0.90–1.10 | — | fur | — |
 | Singing Mountain Clan Witch | Female | 0.83–1.08 | muscle, weight, eye size, eye angle, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears, pattern | skin, hair, marking, eye | 18 |
-| Sullustan | Male | 0.92–1.06 | muscle, weight, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, pattern | skin, eye, pattern, hair, hair trim | 18 |
-| Sullustan | Female | 0.89–1.03 | muscle, weight, torso, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, freckles, eyeshadow, pattern, head age | skin, eye, eye shadow, lip, pattern, hair, hair trim | 18 |
+| Sullustan | Male | 0.92–1.06 | muscle, weight, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, pattern | skin, eye, pattern | — |
+| Sullustan | Female | 0.89–1.03 | muscle, weight, torso, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, freckles, eyeshadow, pattern | skin, eye, eye shadow, lip, pattern | — |
 | Talz | Male | 1.10–1.30 | — | skin, fur | — |
 | Togorian | Male | 0.90–1.10 | pattern | fur, marking | — |
 | Togruta | Female | 0.83–1.08 | muscle, weight, torso | skin, marking | — |

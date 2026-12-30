@@ -24,6 +24,33 @@ def read(name):
     return (SOURCE / name).read_bytes()
 
 
+def enabled_species():
+    lua = SOURCE.parents[1] / "bin/scripts/managers/player_creation_manager.lua"
+    text = re.sub(r"--[^\n]*", "", lua.read_text())
+    table = re.search(r"\bcreationSpecies\s*=\s*\{([^}]*)\}", text)
+    if not table:
+        raise ValueError(f"Missing creationSpecies in {lua}")
+    names = [s.strip().strip('"') for s in table[1].rstrip().rstrip(",").split(",")]
+    if len(set(names)) != len(names) or not all(re.fullmatch("[a-z0-9_]+", name) for name in names):
+        raise ValueError("Invalid or duplicate creationSpecies entry")
+    return names
+
+
+def registered_models():
+    # Keep testing the full roster. Existing characters still need their
+    # templates, customization controls and emotes when creation is disabled.
+    models = {}
+    for tag, body in chunks(read("creation/default_pc_equipment.iff"), 24):
+        if tag != b"FORM" or body[:4] != b"PTMP":
+            raise ValueError("Unexpected equipment record")
+        path = dict(chunks(body, 4))[b"NAME"].rstrip(b"\0").decode()
+        entry = re.fullmatch(r"object/creature/player/shared_([a-z0-9_]+)_(male|female)\.iff", path)
+        if not entry:
+            raise ValueError(f"Unknown player template {path}")
+        models.setdefault(entry[1], set()).add(entry[2])
+    return models
+
+
 def check_menu():
     data = read("ui/ui_avatardata.inc")
     section = re.search(rb"<DataSource\s+Name='SpeciesSelection'\s*>(.*?)</DataSource>", data, re.S)
@@ -51,7 +78,10 @@ def check_menu():
             if row.get("appearance" + gender) != f"object/creature/player/shared_{name}_{gender}.iff":
                 raise ValueError(f"Unexpected {gender} model for {name}")
         models[name] = genders
-    print(f"{len(models)} species and {sum(map(len, models.values()))} player models")
+    available = registered_models()
+    if list(models) != enabled_species() or any(available.get(k) != v for k, v in models.items()):
+        raise ValueError("Creation menu and server allowlist differ. Run treupdate/sync_species.py")
+    print(f"New characters can select {len(models)} species and {sum(map(len, models.values()))} models")
     return models
 
 
@@ -144,8 +174,13 @@ def check_customization(models):
             available.add(pair)
     bald = dict(table_rows("customization/allow_bald"))
     styled = {Path(owner).stem.removeprefix("shared_") for owner, _ in available}
-    if set(bald) != keys or any(not allowed and key not in styled for key, allowed in bald.items()):
+    # Stock Sullustans have neither a hair object nor a baldness choice.
+    sullustans = {"sullustan_male", "sullustan_female"}
+    if set(bald) != keys - sullustans or any(not allowed and key not in styled for key, allowed in bald.items()):
         raise ValueError("Missing bald setting or required hairstyle without any selectable styles")
+    if any((key, "hair") in groups for key in sullustans) or any(
+            Path(owner).stem.removeprefix("shared_") in sullustans for owner, _ in styles):
+        raise ValueError("Unexpected Sullustan hairstyle controls")
     listed = set()
     for tag, body in chunks(read("creation/default_pc_hairstyles.iff"), 24):
         if tag != b"FORM" or body[:4] != b"PTMP":
@@ -154,6 +189,8 @@ def check_customization(models):
         fields = dict(parts)
         owner = fields[b"NAME"].rstrip(b"\0").decode()
         key = Path(owner).stem.removeprefix("shared_")
+        if key in sullustans and len(parts) != 1:
+            raise ValueError(f"Expected a NAME-only hairstyle record for {key}")
         # When initial randomization replaces an empty bald preview, the client
         # can retain a null hair object and crash while preloading the styles.
         if key in styled and bald[key] and b"DEFA" not in fields:
@@ -182,7 +219,7 @@ def check_starting_data(models):
             raise ValueError(f"Missing or duplicate player rows in {table}: {expected - pairs}, {pairs - expected}")
     skills = Counter((row[0], row[18]) for row in table_rows("skill/skills") if row[0].startswith("species_"))
     if skills != Counter((f"species_{name}", name) for name in models):
-        raise ValueError("Menu and species skill requirements differ")
+        raise ValueError("Registered models and species skill requirements differ")
     print(f"Attribute limits, racial modifiers and starting skills verified for {len(models)} species")
 
 
@@ -940,7 +977,7 @@ def check_templates(models):
         raise ValueError("Missing or duplicate Lua player registrations")
     expected = {(name, gender) for name, _ in players for gender in models[name]}
     if set(players) != expected:
-        raise ValueError(f"Menu and Lua differ for {expected ^ set(players)}")
+        raise ValueError(f"Registered models and Lua differ for {expected ^ set(players)}")
     templates = {p.stem.removeprefix("shared_") for p in (SOURCE / "object/creature/player").glob("shared_*.iff")}
     if templates != {f"{name}_{gender}" for name, gender in players}:
         raise ValueError("Patch player templates differ from the Lua registrations")
@@ -959,7 +996,7 @@ def check_templates(models):
     }
     if not {"default_pc_equipment.iff", "default_pc_hairstyles.iff"} <= loadouts.keys():
         raise ValueError("Missing creation loadouts")
-    menu_paths = Counter(
+    registered_paths = Counter(
         f"object/creature/player/shared_{name}_{gender}.iff".encode()
         for name, genders in models.items() for gender in genders
     )
@@ -968,9 +1005,9 @@ def check_templates(models):
             dict(chunks(body, 4))[b"NAME"].rstrip(b"\0")
             for tag, body in chunks(contents, 24) if tag == b"FORM" and body[:4] == b"PTMP"
         )
-        if paths != menu_paths:
-            raise ValueError(f"Loadout mismatch in {table}: {menu_paths - paths}, {paths - menu_paths}")
-    print(f"Verified {len(loadouts)} loadout lists for all {len(menu_paths)} models")
+        if paths != registered_paths:
+            raise ValueError(f"Loadout mismatch in {table}: {registered_paths - paths}, {paths - registered_paths}")
+    print(f"Verified {len(loadouts)} loadout lists for all {len(registered_paths)} models")
     age_rows = [r for r in table_rows("customization/customization_data") if r[3] == "age" or r[4] == "index_age"]
     appearances = set()
     assets = set()
@@ -1012,7 +1049,8 @@ def check_templates(models):
 
 if __name__ == "__main__":
     check_archive()
-    roster = check_menu()
+    check_menu()
+    roster = registered_models()
     check_templates(roster)
     check_age_effects()
     check_starting_data(roster)

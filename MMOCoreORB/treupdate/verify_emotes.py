@@ -7,7 +7,7 @@ import struct
 import zlib
 
 from build import HEADER, OUTPUT, RECORD, filename_crc
-from verify_creation import check_menu, chunks
+from verify_creation import check_menu, chunks, registered_models
 
 
 def archive_index(path):
@@ -175,7 +175,8 @@ def main():
             raise ValueError(f"Unknown animation format in {path}")
         return {v.split(b"\0")[0].lower() for t, v in fields(data) if t == b"XFIN"}
 
-    for species, genders in check_menu().items():
+    check_menu()
+    for species, genders in registered_models().items():
         for gender in genders:
             player = read(f"object/creature/player/shared_{species}_{gender}.iff")
             sat = re.search(rb"appearanceFilename\0\x01([^\0]+)", player)[1].decode()

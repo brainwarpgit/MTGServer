@@ -107,7 +107,7 @@ void PlayerCreationManager::loadRacialCreationData() {
 		}
 	}
 
-	info() << "Loaded " << racialCreationData.size() << " playable species.";
+	info() << "Loaded racial data for " << racialCreationData.size() << " player templates.";
 }
 
 void PlayerCreationManager::loadProfessionDefaultsInfo() {
@@ -269,6 +269,23 @@ void PlayerCreationManager::loadLuaConfig() {
 	skillPoints = lua->getGlobalInt("skillPoints");
 	freeGodMode = lua->getGlobalByte("freeGodMode");
 
+	// Several species share a numeric race ID. Enable only the exact player
+	// templates listed in the creation data for each configured species.
+	LuaObject species = lua->getGlobalObject("creationSpecies");
+	if (species.isValidTable()) {
+		for (int i = 1; i <= species.getTableSize(); ++i) {
+			const String name = species.getStringAt(i);
+			for (const auto* suffix : {"_male", "_female"}) {
+				const String model = name + suffix;
+				if (racialCreationData.contains(model))
+					creationTemplates.put("object/creature/player/" + model + ".iff");
+			}
+		}
+	} else {
+		error("Missing creationSpecies table in player_creation_manager.lua. New character creation is disabled.");
+	}
+	species.pop();
+
 	loadLuaStartingItems(lua);
 
 	delete lua;
@@ -342,6 +359,11 @@ bool PlayerCreationManager::createCharacter(ClientCreateCharacterCallback* callb
 	String raceFile;
 	callback->getRaceFile(raceFile);
 
+	if (!creationTemplates.contains(raceFile)) {
+		client->sendMessage(new ClientCreateCharacterFailed("server_character_creation_refused"));
+		return false;
+	}
+
 	uint32 serverObjectCRC = raceFile.hashCode();
 
 	PlayerCreatureTemplate* playerTemplate = dynamic_cast<PlayerCreatureTemplate*>(templateManager->getTemplate(serverObjectCRC));
@@ -353,11 +375,6 @@ bool PlayerCreationManager::createCharacter(ClientCreateCharacterCallback* callb
 
 	String fileName = playerTemplate->getTemplateFileName();
 	String clientTemplate = templateManager->getTemplateFile(playerTemplate->getClientObjectCRC());
-
-	RacialCreationData* raceData = racialCreationData.get(fileName);
-
-	if (raceData == nullptr)
-		raceData = racialCreationData.get(0); //Just get the first race, since they tried to create a race that doesn't exist.
 
 	String profession, customization, hairTemplate, hairCustomization;
 	callback->getSkill(profession);

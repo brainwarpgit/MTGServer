@@ -14,6 +14,8 @@ python3 treupdate/verify_emotes.py
 
 The builder packs the entire folder into `/home/swgemu/workspace/tre/mtg_patch_024.tre`. It skips hidden paths, lowercases resource names, and checks for duplicate names. An empty file in a TRE can mark a resource as deleted.
 
+After changing the creation roster, run `python3 treupdate/sync_species.py` before packaging. It updates the menu from `creationSpecies` in `bin/scripts/managers/player_creation_manager.lua`, in list order. The first installation of the server check requires a Core3 rebuild. Later list changes take effect after a server restart and a client patch update.
+
 The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls, hairstyle availability and Image Designer skill requirements. It also checks the player templates added by patch 024 against the server registrations, appearance references and CRC entries.
 
 Both server configurations load this archive first. The builder writes a complete archive and replaces the old file by rename. Core3 keeps reading the file it indexed at startup until the server restarts. Avoid overwriting that file in place. For testing, use the same patch on the restarted server and client.
@@ -34,17 +36,19 @@ The client reads both appearance fields in `ui/ui_avatardata.inc` before the sel
 
 The species list in `ui/ui_avatar_creation.inc` keeps the original button visible. It sets `Enabled` and `GetsInput` together and uses `RStyleDisabled` for the fixed icon. The normal button style retains the player's choice for species with both options.
 
-To check the menu, select Human, Devaronian, Togruta and Human again. Devaronian should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Human should retain the previous choice and allow switching again. Repeat starting with the other Human gender.
+To check the menu, select Human, Duros, Togruta and Human again. Duros should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Human should retain the previous choice and allow switching again. Repeat starting with the other Human gender.
 
 ### Roster and customization
 
-The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 27 have both models, 49 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
+The menu offers **37 species and 54 models**. Seventeen species have both models, 16 are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+
+The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
 The server registers 114 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
-The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans have 18 styles per gender. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
+The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
-Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. Undead and Sullustan models start with their respective `s01` styles and still allow baldness.
+Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. The retained Undead models start with their respective `s01` styles and still allow baldness.
 
 ### Age in character creation and Image Designer
 
@@ -164,13 +168,14 @@ Creatures and droids reuse gestures from their own skeletons. A Rancor can greet
 
 `verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
 
-For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean and Chiss. Compare `/wave`, `/laugh` and `/dance` on a Rancor and a Mouse Droid. Observers need the same client patch to see the new gestures.
+For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean and Chiss. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
 
 ### In-game checks
 
-1. Try an Ewok of each gender and change pattern, fur and height. Switch to a droid and back. Check the locked icon, restored gender and camera framing.
-2. Check both Sullustans, a shared Human and Chiss style, the three Kel Dor masks and both Togruta tints. Create a character and confirm the settings survive a logout.
-3. Try the Tusken with and without armor at several camera distances. Check a two-handed weapon, posture changes and equipped gear on a short species and a droid. Check that the outfit stays fitted and armor bonuses still apply.
+1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Try Human, Duros and Togruta to test all three gender settings.
+2. Try both Sullustans. Check the bare head, randomization, the original age slider and the absence of a hairstyle picker in creation and Image Designer. Try a shared Human and Chiss style and the Kel Dor masks.
+3. Log in with an existing character from a disabled species and check equipment and stats.
+
 4. On each Abyssin model, select **Body** and click a **Hair Color** swatch below **Skin Color**. Confirm the two colors change independently and the eye tint stays fixed. Try **Random** and **Random All**. Check that only the female has a torso slider and neither model has a hairstyle picker.
 5. With a master Image Designer, change an Abyssin's native hair color under **Body**. Check the eye and teeth, then adjust the face, height, weight and female torso. Verify the recipient preview and check the saved appearance after logging back in.
 6. On each Aqualish model, try the three skin patterns with each eye color. Change the facial sliders, male fur length and female torso. Check the starter clothes, exposed skin, gloves and helmets at several distances. Repeat with a master Image Designer and compare the recipient preview with the appearance after relogging.

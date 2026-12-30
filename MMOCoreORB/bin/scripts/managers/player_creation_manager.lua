@@ -9,6 +9,48 @@ startingBank = 1000
 --How many skill points a new characters start with
 skillPoints = 250
 
+-- Species available for new characters. Keep all existing templates registered
+-- so players can continue using characters outside this list.
+creationSpecies = {
+	"abyssin",
+	"aqualish",
+	"arcona",
+	"bith",
+	"bothan",
+	"cerean",
+	"chiss",
+	"duros",
+	"feeorin",
+	"firrerreo",
+	"gotal",
+	"gran",
+	"gungan",
+	"human",
+	"iktotchi",
+	"ishi_tib",
+	"ithorian",
+	"kel_dor",
+	"klatooinian",
+	"kubaz",
+	"marauder",
+	"moncal",
+	"nautolan",
+	"neimoidian",
+	"nightsister",
+	"nikto",
+	"palliduvan",
+	"quarren",
+	"rodian",
+	"smc",
+	"sullustan",
+	"togruta",
+	"trandoshan",
+	"twilek",
+	"weequay",
+	"wookiee",
+	"zabrak"
+}
+
 professions = {
 	"combat_brawler",
 	"combat_marksman",

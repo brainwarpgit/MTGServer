@@ -59,6 +59,7 @@ class PlayerCreationManager : public Singleton<PlayerCreationManager>, public Lo
 	ManagedReference<ZoneServer*> zoneServer;
 
 	VectorMap<String, Reference<RacialCreationData*> > racialCreationData;
+	SortedVector<String> creationTemplates;
 	VectorMap<String, Reference<ProfessionDefaultsInfo*> > professionDefaultsInfo;
 	VectorMap<String, SortedVector<String> > defaultCharacterEquipment;
 	VectorMap<String, Reference<HairStyleInfo*> > hairStyleInfo;
