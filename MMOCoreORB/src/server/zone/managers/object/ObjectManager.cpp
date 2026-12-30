@@ -1028,9 +1028,9 @@ void ObjectManager::onUpdateModifiedObjectsToDatabase(int flags) {
 		galaxyId = server->getZoneServer()->getGalaxyID();
 
 #ifndef WITH_SWGREALMS_API
-		//characters_dirty chars
+		// Capture only characters included in this save cycle.
 		try {
-			const static auto query = "SELECT * FROM characters_dirty WHERE galaxy_id = " + String::valueOf(galaxyId);
+			const auto query = "SELECT character_oid FROM characters_dirty WHERE galaxy_id = " + String::valueOf(galaxyId);
 
 			charactersSaved = ServerDatabase::instance()->executeQuery(query);
 		} catch (const Exception& e) {
@@ -1052,36 +1052,33 @@ void ObjectManager::onCommitData() {
 #ifndef WITH_SWGREALMS_API
 	if (charactersSaved != nullptr) {
 		try {
-			StringBuffer query;
-			query << "REPLACE INTO characters (character_oid, account_id, galaxy_id, firstname, surname, race, gender, template) VALUES";
-
-			StringBuffer deleteQuery;
-			deleteQuery << "DELETE FROM characters_dirty WHERE ";
-
-			bool first = true;
-
-			int count = 0;
-
+			StringBuffer ids;
 			while (charactersSaved->next()) {
-				if (!first) {
-					query << ",";
-					deleteQuery << " OR ";
-				}
+				if (ids.length() > 0)
+					ids << ",";
 
-				query << "(" << charactersSaved->getUnsignedLong(0) << ", " << charactersSaved->getInt(1) << ", "
-						<< charactersSaved->getInt(2) << ", " << "\'" << String(charactersSaved->getString(3)).escapeString() << "\', "
-						<< "\'" << String(charactersSaved->getString(4)).escapeString() << "\', " << charactersSaved->getInt(5) << ", "
-						<< charactersSaved->getInt(6) << ", \'" << String(charactersSaved->getString(7)).escapeString() << "')";
-
-				deleteQuery << "character_oid = " << charactersSaved->getUnsignedLong(0) << " AND galaxy_id = " << galaxyId;
-
-				first = false;
-				++count;
+				ids << charactersSaved->getUnsignedLong(0);
 			}
 
-			if (count > 0) {
-				ServerDatabase::instance()->executeStatement(query.toString());
-				ServerDatabase::instance()->executeStatement(deleteQuery.toString());
+			if (ids.length() > 0) {
+				// The login server may have deleted a character since the snapshot.
+				// Copy only rows still pending, never replay stale values from memory.
+				StringBuffer filter;
+				filter << " WHERE galaxy_id = " << galaxyId << " AND character_oid IN (" << ids << ")";
+
+				constexpr auto columns = "character_oid, account_id, galaxy_id, firstname, surname, race, gender, template, creation_date";
+				StringBuffer save;
+				save << "REPLACE INTO characters (" << columns << ") SELECT " << columns
+					 << " FROM characters_dirty d" << filter
+					 << " AND NOT EXISTS (SELECT 1 FROM deleted_characters a WHERE a.character_oid = d.character_oid)";
+
+				// Both statements run on the SQL queue. A failed copy must leave
+				// unsaved characters available for the next save.
+				StringBuffer cleanup;
+				cleanup << "DELETE d FROM characters_dirty d JOIN characters c USING (character_oid, account_id, galaxy_id)" << filter;
+
+				ServerDatabase::instance()->executeStatement(save);
+				ServerDatabase::instance()->executeStatement(cleanup);
 			}
 		} catch (Exception& e) {
 			System::out << e.getMessage();

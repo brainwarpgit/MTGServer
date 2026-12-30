@@ -9,6 +9,9 @@
 #define TREEDATABLOCK_H_
 
 #include "engine/engine.h"
+#include "TreeFileSource.h"
+#include <climits>
+#include <memory>
 
 namespace zlib {
 	#include <zlib.h>
@@ -16,95 +19,43 @@ namespace zlib {
 
 class TreeDataBlock {
 	uint32 compressionType;
-
-	unsigned long compressedSize;
-	unsigned long uncompressedSize;
-
-	//md5sum
+	uint32 compressedSize;
+	uint32 uncompressedSize;
 
 public:
-	const static int SIZE = 6 * sizeof(int);
+	static constexpr uint32 SIZE = 6 * sizeof(uint32);
 
-public:
-	TreeDataBlock() {
-		compressionType = 0;
-		compressedSize = 0;
-		uncompressedSize = 0;
+	TreeDataBlock(uint32 type, uint32 stored, uint32 size)
+		: compressionType(type), compressedSize(stored), uncompressedSize(size) {
 	}
 
-	TreeDataBlock(const TreeDataBlock& tdb) {
-		compressionType = tdb.compressionType;
-		compressedSize = tdb.compressedSize;
-		uncompressedSize = tdb.uncompressedSize;
+	uint32 storedSize() const {
+		return compressionType == 0 ? uncompressedSize : compressedSize;
 	}
 
-	TreeDataBlock& operator= (const TreeDataBlock& tdb) {
-		if (this == &tdb)
-			return *this;
+	std::unique_ptr<byte[]> read(TreeFileSource& source, uint64 offset) const {
+		if (uncompressedSize == 0 || uncompressedSize > INT_MAX ||
+			(compressionType != 0 && compressionType != 2) ||
+			storedSize() == 0 || !source.contains(offset, storedSize()))
+			return nullptr;
 
-		compressionType = tdb.compressionType;
-		compressedSize = tdb.compressedSize;
-		uncompressedSize = tdb.uncompressedSize;
+		std::unique_ptr<byte[]> result(new byte[uncompressedSize]);
+		if (compressionType == 0) {
+			if (!source.readAt(offset, result.get(), uncompressedSize))
+				return nullptr;
+		} else {
+			std::unique_ptr<byte[]> compressed(new byte[compressedSize]);
+			if (!source.readAt(offset, compressed.get(), compressedSize))
+				return nullptr;
 
-		return *this;
-	}
-
-	void read(FileInputStream* fileStream, int offset) {
-
-	}
-
-	/**
-	 * Uncompresses a block of data and returns it in a byte buffer.
-	 * @param fileStream FileInputStream that has been advanced to the position of the compressedData and will be read for the compressedSize
-	 */
-	byte* uncompress(FileInputStream* fileStream) {
-		byte* uncompressedData = new byte[uncompressedSize];
-
-		switch (compressionType) {
-		case 2: //Data is compressed
-		{
-			byte* compressedData = new byte[compressedSize];
-
-			fileStream->read(compressedData, compressedSize);
-
-			int result = zlib::uncompress(uncompressedData, &uncompressedSize, compressedData, compressedSize);
-
-			delete [] compressedData;
-		}
-			break;
-		case 0: //Data is uncompressed
-		default:
-			fileStream->read(uncompressedData, uncompressedSize);
-			break;
+			unsigned long length = uncompressedSize;
+			if (zlib::uncompress(result.get(), &length, compressed.get(), compressedSize) != Z_OK ||
+				length != uncompressedSize)
+				return nullptr;
 		}
 
-		return uncompressedData;
-	}
-
-	void compress() {
-
-	}
-
-	inline void setCompressionType(uint32 value) {
-		compressionType = value;
-	}
-
-	inline void setCompressedSize(uint32 value) {
-		compressedSize = value;
-	}
-
-	inline void setUncompressedSize(uint32 value) {
-		uncompressedSize = value;
-	}
-
-	inline uint32 getCompressedSize() const {
-		return compressedSize;
-	}
-
-	inline uint32 getUncompressedSize() const {
-		return uncompressedSize;
+		return result;
 	}
 };
-
 
 #endif /* TREEDATABLOCK_H_ */

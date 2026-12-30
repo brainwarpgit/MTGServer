@@ -8,125 +8,78 @@
 #include "TreeFile.h"
 #include "TreeArchive.h"
 
-TreeFile::TreeFile(TreeArchive* archive) : records() {
-	version = 0;
-	treeArchive = archive;
-	totalRecords = 0;
-	dataOffset = 0;
-
-}
-
-TreeFile::~TreeFile() {
-}
-
 void TreeFile::read(const String& path) {
 	setLoggingName("TreeFile " + path);
 	setLogLevel(Logger::INFO);
 
-	filePath = path;
-
-	File file(path);
-	FileInputStream fileStream(&file);
-
-	if (!file.exists()) {
-		error("File does not exist.");
+	auto source = std::make_shared<TreeFileSource>(path);
+	struct {
+		uint32 magic, version;
+		uint32 count, indexOffset;
+		uint32 indexCodec, indexBytes;
+		uint32 namesCodec, namesBytes, namesLength;
+	} header;
+	static_assert(sizeof(header) == 36, "Unexpected TRE header size");
+	if (!source->readAt(0, reinterpret_cast<byte*>(&header), sizeof(header)) || header.magic != 'TREE') {
+		error("Missing or invalid TRE header.");
 		return;
 	}
 
-	readHeader(&fileStream);
-
-	fileStream.close();
-}
-
-void TreeFile::readHeader(FileInputStream* fileStream) {
-	uint32 fileType = 0;
-	fileStream->read((byte*) &fileType, 4);
-
-	if (fileType != 'TREE') {
-		error("File is not a valid Tree file.");
+	if (header.version != '0005') {
+		error("Unknown Tree version: " + String::valueOf(header.version));
 		return;
 	}
 
-	fileStream->read((byte*) &version, 4);
+	const uint32 count = header.count;
+	const uint32 indexOffset = header.indexOffset;
+	if (count == 0)
+		return;
 
-	//TODO: Perhaps this switch can be refactored.
-	switch (version) {
-	case '0005':
-	{
-		uint32 buffer = 0;
-
-		fileStream->read((byte*) &totalRecords, 4);
-		fileStream->read((byte*) &dataOffset, 4);
-
-		debug() << "Found records: " << totalRecords
-			<< " Data offset at " << dataOffset;
-
-		//Setup the file block.
-		fileStream->read((byte*) &buffer, 4);
-		fileBlock.setCompressionType(buffer);
-		fileStream->read((byte*) &buffer, 4);
-		fileBlock.setCompressedSize(buffer);
-		fileBlock.setUncompressedSize(TreeDataBlock::SIZE * totalRecords);
-
-		//Setup the name block.
-		fileStream->read((byte*) &buffer, 4);
-		nameBlock.setCompressionType(buffer);
-		fileStream->read((byte*) &buffer, 4);
-		nameBlock.setCompressedSize(buffer);
-		fileStream->read((byte*) &buffer, 4);
-		nameBlock.setUncompressedSize(buffer);
-	}
-		break;
-	case '0006': //Apparently, the header information is insignificant in this version?
-		fileStream->skip(28);
-		break;
-	default:
-		error("Unknown Tree version: " + String::valueOf(version));
-		break;
+	if (count > INT_MAX / TreeDataBlock::SIZE || indexOffset < sizeof(header)) {
+		error("Invalid TRE record count or index offset.");
+		return;
 	}
 
-	readFileBlock(fileStream);
-	readNameBlock(fileStream);
-	readMD5Sums(fileStream);
-}
-
-void TreeFile::readFileBlock(FileInputStream* fileStream) {
-	fileStream->skip(dataOffset - 36);
-	byte* uncompressedData = fileBlock.uncompress(fileStream);
-
-	//Load the records.
-	uint32 bufferOffset = 0;
-	for (int i = 0; i < totalRecords; ++i) {
-		Reference<TreeFileRecord*> tfr = new TreeFileRecord();
-		tfr->setTreeFilePath(filePath);
-		bufferOffset += tfr->readFromBuffer(uncompressedData + bufferOffset);
-
-		records.emplace(std::move(tfr));
+	const TreeDataBlock indexBlock(header.indexCodec, header.indexBytes, count * TreeDataBlock::SIZE);
+	const TreeDataBlock nameBlock(header.namesCodec, header.namesBytes, header.namesLength);
+	const uint64 namesOffset = uint64(indexOffset) + indexBlock.storedSize();
+	const uint64 sumsOffset = namesOffset + nameBlock.storedSize();
+	if (!source->contains(sumsOffset, uint64(count) * 16)) {
+		error("Truncated TRE index.");
+		return;
 	}
 
-	delete [] uncompressedData;
-}
-
-void TreeFile::readNameBlock(FileInputStream* fileStream) {
-	byte* uncompressedData = nameBlock.uncompress(fileStream);
-
-	for (int i = 0; i < totalRecords; ++i) {
-		TreeFileRecord* record = records.get(i);
-
-		if (treeArchive != nullptr)
-			treeArchive->addRecord(((char*) uncompressedData) + record->getNameOffset(), record);
+	auto index = indexBlock.read(*source, indexOffset);
+	auto names = nameBlock.read(*source, namesOffset);
+	if (!index || !names || names[header.namesLength - 1] != 0) {
+		error("Could not read TRE records or names.");
+		return;
 	}
 
-	delete [] uncompressedData;
-}
+	std::unique_ptr<byte[]> sums(new byte[count * 16]);
+	if (!source->readAt(sumsOffset, sums.get(), count * 16)) {
+		error("Could not read TRE checksums.");
+		return;
+	}
 
-void TreeFile::readMD5Sums(FileInputStream* fileStream) {
-	for (int i = 0; i < totalRecords; ++i) {
-		TreeFileRecord* record = records.get(i);
+	// Validate the entire index before publishing any record from this archive.
+	Vector<Reference<TreeFileRecord*> > records;
+	for (uint32 i = 0; i < count; ++i) {
+		Reference<TreeFileRecord*> record = new TreeFileRecord(source);
+		record->readFromBuffer(index.get() + i * TreeDataBlock::SIZE);
+		if (!record->fitsBetween(sizeof(header), indexOffset) || record->getNameOffset() >= header.namesLength) {
+			error() << "Invalid TRE record " << i;
+			return;
+		}
 
-		byte md5[16];
-		fileStream->read(md5, 16);
+		record->setMD5Sum(sums.get() + i * 16);
+		records.emplace(std::move(record));
+	}
 
-		record->setMD5Sum(md5);
+	if (treeArchive != nullptr) {
+		for (uint32 i = 0; i < count; ++i) {
+			TreeFileRecord* record = records.get(i);
+			treeArchive->addRecord(reinterpret_cast<char*>(names.get() + record->getNameOffset()), record);
+		}
 	}
 }

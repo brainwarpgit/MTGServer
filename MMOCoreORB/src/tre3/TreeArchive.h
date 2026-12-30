@@ -63,6 +63,7 @@ public:
 	 * Don't forget to delete the pointer when finished.
 	 */
 	byte* getBytes(const String& recordPath, int& size, bool warnIfMissing = true) const {
+		size = 0;
 		int pos = recordPath.lastIndexOf("/");
 
 		//Only folders are allowed at the root level of TRE directories.
@@ -73,8 +74,6 @@ public:
 		String fileName = recordPath.subString(pos + 1, recordPath.length());
 
 		const TreeDirectory* treeDir = nodeMap.get(dir).get();
-
-		size = 0;
 
 		if (treeDir == nullptr)
 			return nullptr;
@@ -88,9 +87,16 @@ public:
 		}
 
 		const Reference<TreeFileRecord*>& record = treeDir->get(idx);
-		size = record->getUncompressedSize();
+		if (record->getUncompressedSize() == 0)
+			return nullptr;
 
-		return record->getBytes();
+		byte* data = record->getBytes();
+		if (data != nullptr)
+			size = record->getUncompressedSize();
+		else
+			error() << "Could not read TRE record " << recordPath;
+
+		return data;
 	}
 
 	const TreeDirectory* getDirectory(const String& path) const {

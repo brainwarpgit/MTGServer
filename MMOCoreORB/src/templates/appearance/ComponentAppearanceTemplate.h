@@ -78,7 +78,7 @@ public:
 			String meshFile;
 			iffStream->getString(meshFile);
 
-			if (meshFile.endsWith(".prt")) {
+			if (TemplateManager::isClientOnlyAppearance(meshFile)) {
 				iffStream->closeChunk('PART');
 				continue;
 			}

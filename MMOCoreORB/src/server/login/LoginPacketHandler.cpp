@@ -81,58 +81,45 @@ void LoginPacketHandler::handleDeleteCharacterMessage(LoginClient* client, Messa
 	int dbDelete = 0;
 
 #ifndef WITH_SWGREALMS_API
-	StringBuffer moveStatement;
-	moveStatement << "INSERT INTO deleted_characters SELECT *, 0 as db_deleted FROM characters WHERE character_oid = " << charId;
-	moveStatement << " AND account_id = " << accountId << " AND galaxy_id = " << ServerId << ";";
+	// New characters are visible in the login list before the next zone save.
+	// During that save both tables can contain the same character.
+	StringBuffer key;
+	key << "character_oid = " << charId << " AND account_id = " << accountId << " AND galaxy_id = " << ServerId;
 
-	StringBuffer verifyStatement;
-	verifyStatement << "SELECT * from deleted_characters WHERE character_oid = " << charId;
-	verifyStatement << " AND account_id = " << accountId << " AND galaxy_id = " << ServerId << ";";
+	constexpr auto columns = "character_oid, account_id, galaxy_id, firstname, surname, race, gender, template, creation_date";
+	StringBuffer archive;
+	archive << "INSERT INTO deleted_characters (" << columns << ", db_deleted)"
+			<< " SELECT " << columns << ", 0 FROM characters WHERE " << key
+			<< " UNION ALL SELECT " << columns << ", 0 FROM characters_dirty WHERE " << key
+			<< " LIMIT 1 ON DUPLICATE KEY UPDATE db_deleted = deleted_characters.db_deleted";
 
-	StringBuffer deleteStatement;
-	deleteStatement << "DELETE FROM characters WHERE character_oid = " << charId;
-	deleteStatement << " AND account_id = " << accountId << " AND galaxy_id = " << ServerId << ";";
+	// MyISAM cannot roll back a failed move. Only remove rows that match the
+	// pending archive entry, and allow a retry without reopening a finished purge.
+	StringBuffer sources;
+	sources << " FROM deleted_characters a"
+			<< " LEFT JOIN characters c USING (character_oid, account_id, galaxy_id)"
+			<< " LEFT JOIN characters_dirty d USING (character_oid, account_id, galaxy_id)"
+			<< " WHERE " << key;
+
+	StringBuffer remove;
+	remove << "DELETE c, d" << sources << " AND a.db_deleted = 0";
+
+	StringBuffer verify;
+	verify << "SELECT 1" << sources << " AND c.character_oid IS NULL AND d.character_oid IS NULL";
 
 	try {
-		UniqueReference<ResultSet*> moveResults(ServerDatabase::instance()->executeQuery(moveStatement.toString()));
+		auto* db = ServerDatabase::instance();
+		UniqueReference<ResultSet*> archived(db->executeQuery(archive));
+		UniqueReference<ResultSet*> removed(db->executeQuery(remove));
+		UniqueReference<ResultSet*> result(db->executeQuery(verify));
 
-		if (moveResults == nullptr || moveResults.get()->getRowsAffected() == 0) {
+		if (result == nullptr || !result->next()) {
 			dbDelete = 1;
-
-			error() << "Could not move character to deleted_characters table. " << endl <<
-				"QUERY: " << moveStatement;
-
+			error() << "Could not verify character deletion. " << endl << "QUERY: " << verify;
 		}
-
-		UniqueReference<ResultSet*> verifyResults(ServerDatabase::instance()->executeQuery(verifyStatement.toString()));
-
-		if (verifyResults == nullptr || verifyResults.get()->getRowsAffected() == 0) {
-			dbDelete = 1;
-
-			error() << "Could not verify character was moved to deleted_characters " << endl <<
-				"QUERY: " << moveStatement;
-		}
-
 	} catch (const Exception& e) {
 		dbDelete = 1;
-
 		error() << e.getMessage();
-	}
-
-	if (!dbDelete) {
-		try {
-			UniqueReference<ResultSet*> deleteResults(ServerDatabase::instance()->executeQuery(deleteStatement));
-
-			if (deleteResults == nullptr || deleteResults.get()->getRowsAffected() == 0) {
-				error() << "Unable to delete character from character table. " << endl
-					<< "QUERY: " << deleteStatement;
-
-				dbDelete = 1;
-			}
-		} catch (const Exception& e) {
-			error() << e.getMessage();
-			dbDelete = 1;
-		}
 	}
 #else // WITH_SWGREALMS_API
 	auto swgRealmsAPI = SWGRealmsAPI::instance();

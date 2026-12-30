@@ -875,8 +875,7 @@ FloorMesh* TemplateManager::getFloorMesh(const String& fileName) {
 }
 
 AppearanceTemplate* TemplateManager::getAppearanceTemplate(const String& fileName) {
-	// Particle effects are client-only and have no collision geometry.
-	if (fileName.endsWith(".prt"))
+	if (isClientOnlyAppearance(fileName))
 		return nullptr;
 
 	AppearanceTemplate* meshAppearance = nullptr;
@@ -906,10 +905,10 @@ AppearanceTemplate* TemplateManager::getAppearanceTemplate(const String& fileNam
 }
 
 AppearanceTemplate* TemplateManager::instantiateAppearanceTemplate(IffStream* iffStream) {
-	uint32 formType = iffStream->getNextFormType();
 	AppearanceTemplate* appTemplate = nullptr;
 
 	try {
+		const uint32 formType = iffStream->getNextFormType();
 		switch (formType) {
 		case 'MESH':
 			appTemplate = new MeshAppearanceTemplate();
@@ -921,9 +920,9 @@ AppearanceTemplate* TemplateManager::instantiateAppearanceTemplate(IffStream* if
 			appTemplate = new DetailAppearanceTemplate();
 			break;
 		case 'SMAT':
-			break;
 		case 'PEFT':
-			break;
+		case 'SPRT':
+		case 'QUAD':
 		case 'LSAT':
 			break;
 		case 'APT ': {

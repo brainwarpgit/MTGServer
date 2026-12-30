@@ -16,27 +16,11 @@ class TreeArchive;
 class TreeFile : public Logger {
 	TreeArchive* treeArchive;
 
-	String filePath;
-	int version;
-	int totalRecords;
-	int dataOffset;
-
-	TreeDataBlock fileBlock;
-	TreeDataBlock nameBlock;
-
-	Vector<Reference<TreeFileRecord*> > records;
-
-	void readHeader(FileInputStream* fileStream);
-	void readFileBlock(FileInputStream* fileStream);
-	void readNameBlock(FileInputStream* fileStream);
-	void readMD5Sums(FileInputStream* fileStream);
-
 public:
-	TreeFile(TreeArchive* archive);
-	~TreeFile();
+	explicit TreeFile(TreeArchive* archive) : treeArchive(archive) {
+	}
 
 	void read(const String& path);
-	//void write(const String& filePath);
 };
 
 #endif /* TREEFILE_H_ */

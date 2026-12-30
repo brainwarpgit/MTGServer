@@ -6,7 +6,9 @@
  */
 
 #include "DataArchiveStore.h"
+#include "IffValidation.h"
 #include "tre3/TreeArchive.h"
+#include <memory>
 
 DataArchiveStore::DataArchiveStore() : Logger("DataArchiveStore") {
 	treeDirectory = nullptr;
@@ -93,35 +95,25 @@ IffStream* DataArchiveStore::openIffFile(const String& fileName, FileRequirement
 
 	debug() << "requesting iff file: " << fileName;
 
-	IffStream* iffStream = nullptr;
-
 	int size = 0;
+	std::unique_ptr<byte[]> data(getData(fileName, size, requirement));
 
-	byte* data = getData(fileName, size, requirement);
+	if (!data)
+		return nullptr;
 
-	if (size == 0) {
-		E3_ASSERT(!data);
+	if (size <= 0 || !IffValidation::validChunks(data.get(), size)) {
+		error() << "Invalid IFF chunk bounds in " << fileName << " (" << size << " bytes)";
 		return nullptr;
 	}
 
-	iffStream = new IffStream();
-
-	if (iffStream != nullptr) {
-		try {
-			if (!iffStream->parseChunks(data, size, fileName)) {
-				delete iffStream;
-				iffStream = nullptr;
-			}
-		} catch (const Exception& e) {
-			delete iffStream;
-			iffStream = nullptr;
-
-			error() << "could not parse into iffStream " << fileName << "  " << e.getMessage();
-		}
+	auto iffStream = std::make_unique<IffStream>();
+	try {
+		if (iffStream->parseChunks(data.get(), size, fileName))
+			return iffStream.release();
+	} catch (const Exception& e) {
+		error() << "could not parse into iffStream " << fileName << "  " << e.getMessage();
 	}
 
-	delete [] data;
-
-	return iffStream;
+	return nullptr;
 }
 

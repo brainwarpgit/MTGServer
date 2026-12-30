@@ -118,6 +118,11 @@ public:
 	FloorMesh* getFloorMesh(const String& fileName);
 	PortalLayout* getPortalLayout(const String& fileName);
 	InteriorLayoutTemplate* getInteriorLayout(const String& fileName);
+	// Particles and camera-facing sprites have no server collision geometry.
+	static bool isClientOnlyAppearance(const String& fileName) {
+		return fileName.endsWith(".prt") || fileName.endsWith(".spr");
+	}
+
 	AppearanceTemplate* getAppearanceTemplate(const String& fileName);
 	AppearanceTemplate* instantiateAppearanceTemplate(IffStream* iffStream);
 	PaletteTemplate* getPaletteTemplate(const String& fileName);

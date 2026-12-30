@@ -38,7 +38,13 @@ public:
 
 #ifndef WITH_SWGREALMS_API
 		try {
-			Reference<ResultSet*> result = ServerDatabase::instance()->executeQuery("SELECT character_oid FROM deleted_characters WHERE db_deleted = 0 AND galaxy_id = " + String::valueOf(galaxyid) + " LIMIT 250");
+			// Archiving and removing the live rows are separate SQL statements.
+			// Never purge an object while a character list can still return it.
+			StringBuffer query;
+			query << "SELECT a.character_oid FROM deleted_characters a WHERE a.db_deleted = 0 AND a.galaxy_id = " << galaxyid
+				  << " AND NOT EXISTS (SELECT 1 FROM characters c WHERE c.character_oid = a.character_oid)"
+				  << " AND NOT EXISTS (SELECT 1 FROM characters_dirty d WHERE d.character_oid = a.character_oid) LIMIT 250";
+			Reference<ResultSet*> result = ServerDatabase::instance()->executeQuery(query);
 
 			while (result->next()) {
 				uint64 oid = result->getUnsignedLong(0);

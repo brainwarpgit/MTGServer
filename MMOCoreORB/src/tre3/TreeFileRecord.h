@@ -12,7 +12,7 @@
 
 class TreeFileRecord : public Object, public Logger {
 	String recordName;
-	String treeFilePath;
+	std::shared_ptr<TreeFileSource> source;
 
 	uint32 checksum;
 	uint32 uncompressedSize;
@@ -24,7 +24,9 @@ class TreeFileRecord : public Object, public Logger {
 	byte md5Sum[16];
 
 public:
-	TreeFileRecord() : Object(), Logger(), checksum(0), uncompressedSize(0), fileOffset(0), compressionType(0), compressedSize(0), nameOffset(0) {
+	explicit TreeFileRecord(const std::shared_ptr<TreeFileSource>& file)
+		: Object(), Logger(), source(file), checksum(0), uncompressedSize(0),
+		  fileOffset(0), compressionType(0), compressedSize(0), nameOffset(0) {
 		setLoggingName("TreeFileRecord");
 		setLogging(false);
 
@@ -33,7 +35,7 @@ public:
 
 	TreeFileRecord(const TreeFileRecord& tfr) : Object(), Logger() {
 		recordName = tfr.recordName;
-		treeFilePath = tfr.treeFilePath;
+		source = tfr.source;
 		checksum = tfr.checksum;
 		uncompressedSize = tfr.uncompressedSize;
 		fileOffset = tfr.fileOffset;
@@ -51,7 +53,7 @@ public:
 			return *this;
 
 		recordName = tfr.recordName;
-		treeFilePath = tfr.treeFilePath;
+		source = tfr.source;
 		checksum = tfr.checksum;
 		uncompressedSize = tfr.uncompressedSize;
 		fileOffset = tfr.fileOffset;
@@ -73,60 +75,29 @@ public:
 		return recordName.compareTo(fileName);
 	}
 
-	void read(FileInputStream* fileStream) {
-		fileStream->read((byte*) &checksum, 4);
-		fileStream->read((byte*) &uncompressedSize, 4);
-		fileStream->read((byte*) &fileOffset, 4);
-		fileStream->read((byte*) &compressionType, 4);
-		fileStream->read((byte*) &compressedSize, 4);
-		fileStream->read((byte*) &nameOffset, 4);
+	void readFromBuffer(const byte* buffer) {
+		uint32 fields[6];
+		memcpy(fields, buffer, sizeof(fields));
+		checksum = fields[0];
+		uncompressedSize = fields[1];
+		fileOffset = fields[2];
+		compressionType = fields[3];
+		compressedSize = fields[4];
+		nameOffset = fields[5];
 	}
 
-	uint32 readFromBuffer(const byte* buffer) {
-	    uint32 bufferOffset = 0;
+	bool fitsBetween(uint32 firstOffset, uint32 indexOffset) const {
+		// A zero-length entry hides a file from an older patch.
+		if (uncompressedSize == 0)
+			return true;
 
-	    checksum = *(uint32*)(buffer + bufferOffset);
-	    bufferOffset += sizeof(checksum);
-
-	    uncompressedSize = *(uint32*)(buffer + bufferOffset);
-	    bufferOffset += sizeof(uncompressedSize);
-
-	    fileOffset = *(uint32*)(buffer + bufferOffset);
-	    bufferOffset += sizeof(fileOffset);
-
-	    compressionType = *(uint32*)(buffer + bufferOffset);
-	    bufferOffset += sizeof(compressionType);
-
-	    compressedSize = *(uint32*)(buffer + bufferOffset);
-	    bufferOffset += sizeof(compressedSize);
-
-	    nameOffset = *(uint32*)(buffer + bufferOffset);
-	    bufferOffset += sizeof(nameOffset);
-
-	    return bufferOffset;
+		const TreeDataBlock block(compressionType, compressedSize, uncompressedSize);
+		return fileOffset >= firstOffset && fileOffset < indexOffset && block.storedSize() <= indexOffset - fileOffset;
 	}
 
-	byte* getBytes() {
-		File file(treeFilePath);
-		FileInputStream fileStream(&file);
-
-		if (!file.exists()) {
-			error("Tree File does not exist: " + treeFilePath);
-			return nullptr;
-		}
-
-		fileStream.skip(fileOffset);
-
-		TreeDataBlock db;
-		db.setCompressedSize(compressedSize);
-		db.setUncompressedSize(uncompressedSize);
-		db.setCompressionType(compressionType);
-
-		byte* buffer = db.uncompress(&fileStream);
-
-		fileStream.close();
-
-		return buffer;
+	byte* getBytes() const {
+		const TreeDataBlock block(compressionType, compressedSize, uncompressedSize);
+		return block.read(*source, fileOffset).release();
 	}
 
 	String toString() const {
@@ -163,10 +134,6 @@ public:
 
 	inline const String& getRecordName() const {
 		return recordName;
-	}
-
-	inline void setTreeFilePath(const String& path) {
-		treeFilePath = path;
 	}
 };
 

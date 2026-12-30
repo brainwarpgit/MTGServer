@@ -15,7 +15,7 @@ The builder packs the entire folder into `/home/swgemu/workspace/tre/mtg_patch_0
 
 The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls, hairstyle availability and Image Designer skill requirements. It also checks the player templates added by patch 024 against the server registrations, appearance references and CRC entries.
 
-Both server configurations load this archive first. Restart the server to pick up a new archive on startup. Clients also need the updated TRE to see UI changes.
+Both server configurations load this archive first. The builder writes a complete archive and replaces the old file by rename. Core3 keeps reading the file it indexed at startup until the server restarts. Avoid overwriting that file in place. For testing, use the same patch on the restarted server and client.
 
 ## Client installation
 

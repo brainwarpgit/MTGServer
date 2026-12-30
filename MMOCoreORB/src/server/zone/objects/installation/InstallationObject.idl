@@ -70,8 +70,6 @@ class InstallationObject extends StructureObject {
 	public void initializeTransientMembers() {
 		super.initializeTransientMembers();
 
-		super.staticObject = false;
-
 		operatorList.setNoDuplicateInsertPlan();
 
 		Logger.setLoggingName("InstallationObject");

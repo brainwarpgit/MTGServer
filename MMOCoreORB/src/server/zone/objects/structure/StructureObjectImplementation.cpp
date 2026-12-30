@@ -361,10 +361,11 @@ String StructureObjectImplementation::getTimeString(uint32 timestamp) const {
 
 //Only gets called when maintenance has been changed by an outside source
 void StructureObjectImplementation::scheduleMaintenanceExpirationEvent() {
-	if (getMaintenanceRate() <= 0) {
-		if (getOwnerObjectID() == 0)
-			return;
+	// World scenery can use the same installation template as a player-owned generator.
+	if (getOwnerObjectID() == 0)
+		return;
 
+	if (getMaintenanceRate() <= 0) {
 		if (getCityRegion().get() == nullptr && !isTurret() && !isMinefield() && !isScanner())
 			error("scheduleMaintenanceExpirationEvent: getMaintenanceRate() <= 0 but not in a city!");
 
@@ -437,10 +438,10 @@ void StructureObjectImplementation::scheduleMaintenanceExpirationEvent() {
 }
 
 void StructureObjectImplementation::scheduleMaintenanceTask(int secondsFromNow) {
-	if(getBaseMaintenanceRate() == 0) {
-		if (getOwnerObjectID() == 0)
-			return;
+	if (getOwnerObjectID() == 0)
+		return;
 
+	if (getBaseMaintenanceRate() == 0) {
 		if (getCityRegion().get() == nullptr && !isTurret() && !isMinefield() && !isScanner())
 			error("scheduleMaintenanceTask: getMaintenanceRate() <= 0 but not in a city!");
 
@@ -614,7 +615,7 @@ String StructureObjectImplementation::getDebugStructureStatus() const {
 
 		status << " " << ss << "s";
 	} else {
-		if (getBaseMaintenanceRate() > 0) {
+		if (getOwnerObjectID() != 0 && getBaseMaintenanceRate() > 0) {
 			status << "WARNING: No maintenance task running on this structure";
 			error("getDebugStructureStatus: structureMaintenanceTask == nullptr");
 		} else if (getOwnerObjectID() != 0 && getCityRegion().get() == nullptr && !isTurret() && !isMinefield() && !isScanner()) {

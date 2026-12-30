@@ -14,6 +14,7 @@
 #include "server/zone/ZoneProcessServer.h"
 #include "server/zone/objects/scene/SceneObject.h"
 #include "server/zone/objects/area/ActiveArea.h"
+#include "server/zone/objects/installation/generator/GeneratorObject.h"
 #include "conf/ConfigManager.h"
 #include "server/zone/managers/player/PlayerManager.h"
 #include "server/login/objects/GalaxyList.h"
@@ -137,6 +138,18 @@ TEST_F(ZoneTest, GalaxyList) {
 
 TEST_F(ZoneTest, PlayerManager) {
 	playerManager = new PlayerManager( zoneServer, processServer, false);
+}
+
+TEST_F(ZoneTest, GeneratorPreservesSnapshotFlagDuringInitialization) {
+	Reference<GeneratorObject*> generator = new GeneratorObject();
+	Locker locker(generator);
+
+	// A placed generator starts as a server object. The snapshot loader sets
+	// the client flag before it initializes transient members.
+	EXPECT_FALSE(generator->isClientObject());
+	generator->setClientObject(true);
+	generator->initializeTransientMembers();
+	EXPECT_TRUE(generator->isClientObject());
 }
 
 TEST_F(ZoneTest, TreLoad) {
