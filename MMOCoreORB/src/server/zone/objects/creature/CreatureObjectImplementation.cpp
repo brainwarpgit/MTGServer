@@ -2451,6 +2451,33 @@ void CreatureObjectImplementation::notifyLoadFromDatabase() {
 		return;
 	}
 
+	if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/cerean_male.iff")) {
+		// The original player mesh used private skin and tinted the beard with the hair.
+		constexpr uint8 privateSkin = 42, sharedSkin = 20, hair = 1, beard = 31;
+		if (customizationVariables.contains(privateSkin)) {
+			if (customizationVariables.contains(hair) && !customizationVariables.contains(beard))
+				customizationVariables.setVariable(beard, customizationVariables.getVariable(hair));
+
+			customizationVariables.migrateVariable(privateSkin, sharedSkin);
+		}
+	} else if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/cerean_female.iff")) {
+		constexpr uint8 freckles = 37, oldHairColor = 2, ponytailColor = 50;
+		customizationVariables.removeVariable(freckles);
+
+		// Only saved hairpieces from the first female model carry their own dye.
+		auto hair = getSlottedObject("hair").castTo<TangibleObject*>();
+		if (hair != nullptr && hair->getObjectTemplate() != nullptr &&
+				hair->getObjectTemplate()->getAppearanceFilename() == "appearance/pc_cerean_f_legacy.sat") {
+			Locker hairLocker(hair, asCreatureObject());
+			auto* dye = hair->getCustomizationVariables();
+			if (dye->contains(oldHairColor) && !customizationVariables.contains(ponytailColor))
+				customizationVariables.setVariable(ponytailColor, dye->getVariable(oldHairColor));
+
+			if (!dye->isEmpty())
+				hair->setCustomizationString("");
+		}
+	}
+
 	auto skillManager = SkillManager::instance();
 	const SkillList* playerSkillList = getSkillList();
 

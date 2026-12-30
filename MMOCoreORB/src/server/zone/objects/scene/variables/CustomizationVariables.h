@@ -33,6 +33,10 @@ public:
 
 	void setVariable(const String& type, int16 value);
 
+	void migrateVariable(uint8 oldId, uint8 newId);
+
+	void removeVariable(uint8 id);
+
 	int16 getVariable(uint8 type) const {
 		return get(type);
 	}

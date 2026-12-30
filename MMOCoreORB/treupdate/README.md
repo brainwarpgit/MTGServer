@@ -37,9 +37,9 @@ To check the menu, select Human, Devaronian, Togruta and Human again. Devaronian
 
 ### Roster and customization
 
-The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 26 have both models, 50 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
+The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 27 have both models, 49 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
 
-The server registers 113 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 114 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans have 18 styles per gender. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
@@ -106,6 +106,26 @@ The skin picker uses one 32-color entry for `npc_species_bith`. The 64 skin acce
 
 The male neck and wrists follow the adjoining meshes at all weights. The female torso uses the Human female adjustment fitted to the Bith body. The most distant body omits that adjustment. The female Entertainer shirt `s38` drops it one detail level earlier.
 
+### Cerean
+
+The male keeps the native Cerean textures and starter shirt. The female uses the Human female rig and starter dress with a reshaped Cerean crown and skin detail fitted from the male texture. Her skin and highlight palettes keep the same 48 creation slots with adjusted tones. Both models have a separate 32-color eye picker. Character creation and Image Designer offer 29 male controls and 30 female controls.
+
+| Panel | Both models | Male only | Female only |
+| --- | --- | --- | --- |
+| Body | Height, muscle, weight, cranial height and width, skin color | — | Torso |
+| Eyes and Nose | Eye size, shape, spacing and color, brow height, nose length, width and protrusion | — | — |
+| Face | Cheek width, jaw width, chin size, ear size, mouth width, lip fullness and age | — | — |
+| Cosmetic | — | Ponytail length and width, beard length and fullness, moustache length, eyebrow fullness, hair and beard colors | Eyeshadow style and color, lip color |
+| Grooming | — | — | Ponytail length and width, hair color, eyebrow style and color |
+
+Both models have a fixed ponytail. The female appearance includes the ponytail mesh, which follows cranial height and width. The old female hair templates remain registered only to load existing saves. Those items are invisible. On load, the server preserves an existing ponytail color or copies the old hair dye and removes the obsolete freckle value. The creation hairstyle list and Image Designer style list must remain empty for both models.
+
+**Face → Age** has four settings on both models. Character creation and Image Designer use the same private age variable (ID 36). Age starts at zero and stays out of randomization. The male keeps his original face at zero. The other settings add wrinkles to the visible skin at both texture resolutions while preserving the beard tint. The female uses four face textures and matching wrinkle maps in close views, with a simplified face at a distance. Age remains visible close up with bump mapping disabled.
+
+The male ponytail and brows share the hair color. The moustache and pointed beard share a separate tint. The beard is part of the face texture. The two closest detail levels show the independent irises, eyebrow strands and moustache. The more distant models simplify these details.
+
+Use the matching server code with this TRE. On load, existing male Cerean players with private skin variable 42 move to shared skin variable 20 so exposed skin on clothes matches the wearer. Existing shared skin and separate beard colors take precedence. The new beard fullness pair uses customization IDs 118 and 119.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
@@ -128,3 +148,4 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 6. On each Aqualish model, try the three skin patterns with each eye color. Change the facial sliders, male fur length and female torso. Check the starter clothes, exposed skin, gloves and helmets at several distances. Repeat with a master Image Designer and compare the recipient preview with the appearance after relogging.
 7. Switch between both Arcona models, click **Next** and try **Random All**. Check the crest at both extremes, especially with headgear. Change the skin accent and eye colors independently, try the female torso and inspect the uncovered neck, hands and feet. Repeat with a master Image Designer and check the saved appearance after relogging.
 8. On each Bith, pick an eye color and switch complexion and skin accent. Check that the eyes retain their color. Try extreme weight and muscle settings, inspect the neck and wrists at several distances and check headgear with the largest dome. Test the female torso in the starter dress. Repeat with a master Image Designer and compare the saved appearance after relogging.
+9. Switch between both Cereans, click **Next** and try **Random All**. Check the male beard and ponytail at maximum weight, check the female ponytail controls in **Grooming** and try all four age settings. Test the tallest and widest crowns with hats, partial helmets and full helmets. Check gloves and bare wrists at different distances. Confirm the eye, hair and beard colors stay independent. Have a master Image Designer change the ponytail length, width and dye and age on both models, then verify the appearance after relogging.

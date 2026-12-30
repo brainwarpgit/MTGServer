@@ -352,6 +352,20 @@ def check_aqualish_shader(stem, part, suffix):
         raise ValueError(f"Incorrect Aqualish fur tint in {path}")
 
 
+def mesh_controls(mesh):
+    shaders = set()
+    blends = set()
+    for tag, data in chunks(read(mesh), 24):
+        if tag == b"FORM" and data[:4] == b"PSDT":
+            shaders.add(dict(chunks(data, 4))[b"NAME"][:-1].decode())
+        elif tag == b"FORM" and data[:4] == b"BLTS":
+            for _, target in chunks(data, 4):
+                fields = dict(chunks(target, 4))
+                if fields.get(b"POSN"):
+                    blends.add(fields[b"INFO"][8:-1].decode())
+    return shaders, blends
+
+
 def player_meshes(appearance):
     """Follow a three-part player SAT and inspect each detail level's shaders and morphs."""
     stem = Path(appearance).stem
@@ -365,16 +379,7 @@ def player_meshes(appearance):
             raise ValueError(f"Missing mesh detail level for {base}")
         for level, mesh in enumerate(levels):
             suffix = "_sm" if level >= 2 else ""
-            found = set()
-            blends = set()
-            for tag, data in chunks(read(mesh), 24):
-                if tag == b"FORM" and data[:4] == b"PSDT":
-                    found.add(dict(chunks(data, 4))[b"NAME"][:-1].decode())
-                elif tag == b"FORM" and data[:4] == b"BLTS":
-                    for _, target in chunks(data, 4):
-                        fields = dict(chunks(target, 4))
-                        if fields.get(b"POSN"):
-                            blends.add(fields[b"INFO"][8:-1].decode())
+            found, blends = mesh_controls(mesh)
             yield part, level, suffix, mesh, found, blends
 
 
@@ -617,6 +622,168 @@ def check_bith(gender, appearance):
             raise ValueError(f"Incorrect Bith morphs in {mesh}: {blends ^ expected}")
 
 
+def check_cerean_female(crown, tail, appearance):
+    # The former hairpieces only exist to load earlier characters. The new
+    # ponytail is always present and its color is on the character.
+    key = "cerean_female"
+    owner = f"object/creature/player/shared_{key}.iff"
+    if (any(row[1] == owner for row in table_rows("customization/hair_assets_skill_mods"))
+            or not dict(table_rows("customization/allow_bald"))[key]
+            or ["grooming", 0, 0] not in table_rows("customization/customization_group_shared")):
+        raise ValueError("Unexpected Cerean hairstyle requirement or missing Grooming panel")
+    for _, data in chunks(read("creation/default_pc_hairstyles.iff"), 24):
+        fields = dict(chunks(data, 4))
+        if fields[b"NAME"] == owner.encode() + b"\0" and len(fields) != 1:
+            raise ValueError("Unexpected female Cerean hair object")
+    meshes = dict(chunks(read(appearance), 24))[b"MSGN"].rstrip(b"\0").split(b"\0")
+    parts = ("arms", "body", "hands", "head", "tail")
+    if sorted(meshes) != sorted(f"appearance/mesh/pc_cerean_f_{part}.lmg".encode() for part in parts):
+        raise ValueError("Missing Cerean player mesh")
+    for level in range(4):
+        suffix = "_sm" if level >= 2 else ""
+        path = f"appearance/mesh/pc_cerean_f_tail_l{level}.mgn"
+        shader = f"shader/pc_cerean_f_tail{suffix}.sht"
+        if mesh_controls(path) != ({shader}, crown | tail):
+            raise ValueError(f"Incorrect fitted ponytail in {path}")
+        material = read(shader)
+        if b"index_color_hair\0\x01NIAMpalette/pc_hair_hum.pal\0" not in material:
+            raise ValueError(f"Incorrect dye in {shader}")
+        for part in parts[:-1]:
+            mesh = read(f"appearance/mesh/pc_cerean_f_{part}_l{level}.mgn")
+            if b"shader/hum_f_body" in mesh or b"shader/hum_f_head" in mesh:
+                raise ValueError(f"Incorrect Cerean {part} skin at detail {level}")
+            if part == "head" and level < 2 and b"texturerenderer/pc_cerean_f_face.trt\0" not in mesh:
+                raise ValueError("Missing Cerean face renderer")
+    # The normal-map switch alone is invisible on lower graphics settings.
+    renderer = read("texturerenderer/pc_cerean_f_face.trt")
+    if (b"index_age\0\x04\0\0\0" not in renderer or b"freckles" in renderer
+            or b"index_age\0" not in read("shader/pc_cerean_f_face.sht")):
+        raise ValueError("Incorrect Cerean face layers")
+    textures = [f"texture/pc_cerean_f_face_s{i:02}.dds" for i in range(1, 5)]
+    if (b"\0".join(t.replace("/", "\\").encode() for t in textures) not in renderer
+            or len({read(t) for t in textures}) != 4):
+        raise ValueError("Expected four distinct Cerean age textures")
+    for material in [renderer, *(read(f"shader/pc_cerean_f_{part}.sht")
+                                  for part in ("body", "body_sm", "head", "head_sm", "face", "face_lod_sm"))]:
+        for path in re.findall(rb"(?:texture/pc_cerean_f_|palette/pc_skin_cerean_f)[a-z0-9_]*\.(?:dds|pal)", material.replace(b"\\", b"/")):
+            if not read(path.decode()).startswith((b"DDS ", b"RIFF")):
+                raise ValueError(f"Missing Cerean appearance resource {path}")
+
+
+def check_cerean_male_age():
+    # Only the diffuse texture switches. Keep the existing specular map and
+    # the alpha masks used to tint skin and beard independently.
+    for suffix, size in (("", 256), ("_sm", 64)):
+        path = f"shader/pc_cerean_m_head{suffix}.sht"
+        forms = {v[:4]: v[4:] for tag, v in chunks(read(path), 24) if tag == b"FORM"}
+        textures = dict(chunks(forms[b"TXTR"]))
+        original = f"texture/cerean_m_head{suffix}.dds"
+        stages = [f"texture/pc_cerean_m_face_s{i:02}{suffix}.dds" for i in (2, 3, 4)]
+        names = b"".join(name.encode() + b"\0" for name in [original, *stages])
+        selector = b"NIAM" + struct.pack("<hh", 0, 4) + b"index_age\0\x01\0\0"
+        if (original.encode() + b"\0" not in forms[b"SSHT"]
+                or textures[b"DATA"] != struct.pack("<h", 4) + names
+                or list(chunks(textures[b"FORM"], 4)) != [(b"TX1D", selector)]):
+            raise ValueError(f"Incorrect male Cerean age selector in {path}")
+        maps = [read(name) for name in stages]
+        if any(not m.startswith(b"DDS ") or struct.unpack_from("<II", m, 12) != (size, size) for m in maps):
+            raise ValueError(f"Invalid male Cerean face texture for {path}")
+        # The three player-only maps are stored in BGRA order.
+        pixels = [m[128:128 + 4 * size * size] for m in maps]
+        if len(set(pixels)) != 3 or len({p[3::4] for p in pixels}) != 1:
+            raise ValueError(f"Repeated age texture or changed skin mask for {path}")
+
+
+def check_cerean(gender, appearance):
+    key = f"cerean_{gender}"
+    stem = f"pc_cerean_{gender[0]}"
+    female = gender == "female"
+    panels = {
+        "body": "height muscle weight cranial_height cranial_width color_skin",
+        "eyes_nose": "eye_size eye_shape eye_spacing brow_height nose_width nose_length nose_protrusion color_eyes",
+        "face": "cheek_width jaw_width chin ears lip_volume mouth_width cerean_age",
+    }
+    if female:
+        panels["body"] += " chest"
+        panels["cosmetic"] = "eyeshadow color_eye_shadow color_lip"
+        panels["grooming"] = "ponytail_length ponytail_width eyebrows color_hair color_eyebrows"
+    else:
+        panels["cosmetic"] = ("ponytail_length ponytail_width beard_length beard_fullness moustache_length "
+                              "brow_fullness color_hair color_cerean_beard")
+    rows = [r for r in table_rows("customization/customization_data") if r[0] == key]
+    expected = Counter((panel, name) for panel, names in panels.items() for name in names.split())
+    if appearance != f"appearance/{stem}.sat" or Counter((r[1], r[3]) for r in rows) != expected:
+        raise ValueError(f"Incorrect appearance or creation and Image Designer controls for {key}")
+    bindings = direct_asset_variables(appearance)
+    age = next(r for r in rows if r[3] == "cerean_age")
+    if (age[4] != "index_age" or not age[11] or age[15:18] != ["face", 12, "physical"]
+            or bindings.get("/private/index_age") != (None, 0)):
+        raise ValueError(f"Incorrect Age control for {key}")
+    required = set()
+    head = set()
+    for row in rows:
+        kind, label, variable = row[2:5]
+        if (row[14] or row[6] != (label == "chest")
+                or kind != ("color" if label.startswith("color_") else "hslider")):
+            raise ValueError(f"Incorrect control type or target for {key}/{label}")
+        if row[14] or row[5]:
+            continue
+        for name in variable.split(","):
+            shared = name.startswith("blend_") or name == "index_color_skin"
+            required.add(("/shared_owner/" if shared else "/private/") + name)
+            if name.startswith("blend_") and label not in ("weight", "muscle", "chest"):
+                head.add(name)
+    if set(bindings) != required:
+        raise ValueError(f"Incorrect customization variables for {key}")
+    eye = "/private/index_color_2" if female else "/private/index_color_eye"
+    skin = "palette/pc_skin_cerean_f.pal" if female else "palette/pc_skin_hum.pal"
+    if (bindings[eye] != ("palette/pc_eye_hum.pal", 1)
+            or bindings["/shared_owner/index_color_skin"] != (skin, 0)
+            or bindings["/private/index_color_facial_hair"] != ("palette/pc_hair_hum.pal", 0)):
+        raise ValueError(f"Incorrect eye, skin or facial hair picker for {key}")
+    for suffix in ("", "_sm"):
+        if b"index_color_skin\0\0NIAM" + skin.encode() + b"\0" not in read(f"shader/{stem}_body{suffix}.sht"):
+            raise ValueError(f"Incorrect clothing skin material for {key}")
+    crown = {f"blend_{part}_{side}" for part in ("headsize", "sensor") for side in (0, 1)}
+    if female:
+        tail = {f"blend_{part}_{side}" for part in ("head", "nosesize") for side in (0, 1)}
+        if not tail <= head or bindings["/private/index_color_hair"] != ("palette/pc_hair_hum.pal", 0):
+            raise ValueError("Missing Cerean ponytail controls")
+        head -= tail
+        check_cerean_female(crown, tail, appearance)
+    for level in range(4):
+        mesh = f"appearance/mesh/{stem}_head_l{level}.mgn"
+        shaders, blends = mesh_controls(mesh)
+        zones = set(dict(chunks(read(mesh), 24))[b"OZN "].split(b"\0"))
+        if not {b"skull", b"face", b"neck", b"l_hand", b"r_hand"} <= zones or not crown <= blends:
+            raise ValueError(f"Missing visibility zones or crown shape in {mesh}")
+        if level == 0 and not head <= blends:
+            raise ValueError(f"Missing morphs in {mesh}: {head - blends}")
+        if level < 2 and ("shader/hum_b_eye.sht" if female else "shader/pc_cerean_m_eye.sht") not in shaders:
+            raise ValueError(f"Missing independent eye material in {mesh}")
+        if not female and f"shader/{stem}_head{'_sm' if level >= 2 else ''}.sht" not in shaders:
+            raise ValueError(f"Missing age-enabled material in {mesh}")
+    if not female:
+        check_cerean_male_age()
+        # Saved character colors and the new beard pair depend on these IDs.
+        data = dict(chunks(read("customization/customization_id_manager.iff"), 24))[b"DATA"]
+        entries = {}
+        pos = 0
+        while pos < len(data):
+            number, = struct.unpack_from("<H", data, pos)
+            if number != len(entries) + 1 or number >= 128:
+                raise ValueError(f"Nonconsecutive or unencodable customization ID {number}")
+            end = data.index(0, pos + 2)
+            entries[number] = data[pos + 2:end].decode()
+            pos = end + 1
+        ids = {1: "private/index_color_2", 2: "private/index_color_1", 20: "shared_owner/index_color_skin",
+               31: "private/index_color_facial_hair", 36: "private/index_age", 37: "private/index_style_freckles",
+               42: "private/index_color_skin", 50: "private/index_color_hair",
+               118: "shared_owner/blend_beard_0", 119: "shared_owner/blend_beard_1"}
+        if any(entries.get(k) != "/" + v for k, v in ids.items()):
+            raise ValueError("Unexpected Cerean customization IDs")
+
+
 def check_dulok_outfit(data):
     # The original shoulder pads and loincloth both hide the bare hands.
     # Neither piece supplies replacement geometry. Check each detail level.
@@ -737,6 +904,8 @@ def check_templates(models):
             check_arcona(gender, appearance.decode())
         elif name == "bith":
             check_bith(gender, appearance.decode())
+        elif name == "cerean":
+            check_cerean(gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

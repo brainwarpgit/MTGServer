@@ -71,6 +71,22 @@ void CustomizationVariables::setVariable(const String& type, int16 value) {
 	setVariable(id, value);
 }
 
+void CustomizationVariables::migrateVariable(uint8 oldId, uint8 newId) {
+	if (oldId == newId || !contains(oldId))
+		return;
+
+	if (!contains(newId))
+		setVariable(newId, getVariable(oldId));
+
+	removeVariable(oldId);
+}
+
+void CustomizationVariables::removeVariable(uint8 id) {
+	// getData writes the map size but iterates keyIndex in insertion order.
+	keyIndex.removeElement(id);
+	drop(id);
+}
+
 void CustomizationVariables::getVariable(int idx, uint8& type, int16& value) const {
 	const auto& entry = SortedVector<VectorMapEntry<uint8, int16> >::get(idx);
 
