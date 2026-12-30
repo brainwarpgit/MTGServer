@@ -136,6 +136,26 @@ def fields(data):
             yield tag, value
 
 
+def check_player_face(read, species, gender, sat, paths):
+    # A LAT may resolve every action even when no mesh vertex moves with
+    # the face. Check the closest head mesh where facial detail is present.
+    face = f"appearance/skeleton/hum_{gender[0]}_face.skt"
+    body = "appearance/skeleton/all_b.skt"
+    overlay = "glance" if species == "duros" else "react"
+    if paths != [body, f"appearance/lat/pc_{overlay}.lat", face, "appearance/lat/hum_m_face.lat"]:
+        raise ValueError(f"Incorrect player emote tables in {sat}")
+    head = f"appearance/mesh/{Path(sat).stem}_head_l0.mgn"
+    fields = dict(chunks(read(head), 24))
+    if fields[b"SKTM"] != f"{body}\0{face}\0".encode():
+        raise ValueError(f"Incorrect head skeletons in {head}")
+    names = fields[b"XFNM"].rstrip(b"\0").decode().split("\0")
+    weighted = {names[i] for i, weight in struct.iter_unpack("<If", fields[b"TWDT"]) if weight > 0}
+    required = {"jaw", "uppercenterlip"}
+    required.update(side + part for side in "lr" for part in ("eye", "lid", "brow1", "brow2", "smile", "lowerlip"))
+    if required - weighted:
+        raise ValueError(f"Unused facial joints in {head}: {sorted(required - weighted)}")
+
+
 def main():
     index, original = load_archives()
 
@@ -185,6 +205,8 @@ def main():
             paths = links[2:-1].decode().split("\0")
             if len(paths) != 2 * count:
                 raise ValueError(f"Incomplete animation links in {sat}")
+            if species in ("duros", "feeorin"):
+                check_player_face(read, species, gender, sat, paths)
             resolved = set()
             for skeleton, lat in zip(paths[::2], paths[1::2]):
                 for name, clips in table(lat).items():

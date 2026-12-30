@@ -2,19 +2,19 @@
 
 ## Available for new characters
 
-The menu offers 37 species and 54 models. Only species with both models have an active gender toggle.
+The menu offers 37 species and 56 models. Only species with both models have an active gender toggle.
 
 | Available models | Species |
 | --- | --- |
-| Both (17) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Human, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
-| Male only (16) | Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
+| Both (19) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Human, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
+| Male only (14) | Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
 | Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
 
 ## Full catalog
 
 The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
-All 154 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 156 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
@@ -109,9 +109,11 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Drall | Both | 0.80–0.97 | — | fur, marking | — |
 | Dug | Male | 0.90–1.10 | — | skin | — |
 | Dulok | Both | 0.90–1.10 | — | fur, marking | — |
-| Duros | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Duros | Male | 0.89–1.11 | muscle, weight, complexion, age, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, bridge height, bridge depth, dome width, dome height, dome depth, cheek width, jaw width, chin size, mouth width, lip fullness | skin, skin accent, eye | — |
+| Duros | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, bridge height, bridge depth, dome width, dome height, dome depth, cheek width, jaw width, chin size, mouth width, lip fullness | skin, skin accent, eye | — |
 | Ewok | Both | 0.75–0.90 | pattern | fur, marking | — |
-| Feeorin | Male | 0.89–1.11 | — | — | — |
+| Feeorin | Male | 0.89–1.11 | muscle, weight, complexion, age, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, head width, crest height, chin length, cheek width, lip fullness, mouth width, jaw width, tendril length, tendril spread, tendril thickness, chin tendril length | skin, skin accent, eye, tendril | — |
+| Feeorin | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, head width, crest height, chin length, cheek width, lip fullness, mouth width, jaw width, tendril length, tendril spread, tendril thickness, chin tendril length | skin, skin accent, eye, tendril | — |
 | Firrerreo | Male | 0.90–1.10 | — | — | — |
 | Gamorrean | Male | 0.89–1.11 | — | — | — |
 | Geonosian | Male | 0.90–1.10 | — | body | — |

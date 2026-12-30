@@ -2451,7 +2451,11 @@ void CreatureObjectImplementation::notifyLoadFromDatabase() {
 		return;
 	}
 
-	if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/cerean_male.iff")) {
+	if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/duros_male.iff")) {
+		// Preserve the original Duros skin swatch on the new shared player materials.
+		constexpr uint8 privateSkin = 42, sharedSkin = 20;
+		customizationVariables.migrateVariable(privateSkin, sharedSkin);
+	} else if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/cerean_male.iff")) {
 		// The original player mesh used private skin and tinted the beard with the hair.
 		constexpr uint8 privateSkin = 42, sharedSkin = 20, hair = 1, beard = 31;
 		if (customizationVariables.contains(privateSkin)) {
