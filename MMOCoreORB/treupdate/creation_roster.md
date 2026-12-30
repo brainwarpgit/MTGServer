@@ -2,7 +2,7 @@
 
 The menu contains 82 organic choices and 45 droid chassis. A choice with two models can switch between them. All other choices have a locked button. The 45 droids use the male template slot and icon because the client expects a gender.
 
-All 152 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 153 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
@@ -79,7 +79,8 @@ The first two tables cover the **43 experimental choices** in the latest test ba
 | Abyssin | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lip fullness, mouth width, chin, jaw, cheeks, ears | skin, eye, native hair | — |
 | Aqualish | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye spacing, brow height, cheek width, muzzle width, muzzle protrusion, tusk width, tusk length, facial fur length, skin pattern | skin, eye, native hair | — |
 | Aqualish | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye spacing, brow height, cheek width, muzzle width, muzzle protrusion, tusk width, tusk length, skin pattern | skin, eye | — |
-| Arcona | Male | 0.89–1.11 | muscle, weight | skin, eye | — |
+| Arcona | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye spacing, eye tilt, brow height, nose width, nose protrusion, crest width, crest height, cheek width, jaw width, chin, mouth width, lip fullness | skin, skin accent, eye | — |
+| Arcona | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye spacing, eye tilt, brow height, nose width, nose protrusion, crest width, crest height, cheek width, jaw width, chin, mouth width, lip fullness | skin, skin accent, eye | — |
 | Bith | Male | 0.70–0.90 | muscle, weight | skin | — |
 | Bith | Female | 0.65–0.90 | muscle, weight | skin | — |
 | Bothan | Male | 0.75–0.83 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears | fur, eye, hair, hair trim | 8 |

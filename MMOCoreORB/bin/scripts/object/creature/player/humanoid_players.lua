@@ -19,6 +19,7 @@ end
 
 addAppearance("abyssin", "female")
 addAppearance("abyssin", "male")
+addAppearance("arcona", "female")
 addAppearance("arcona", "male")
 addAppearance("battle_droid", "male")
 addAppearance("cerean", "male")

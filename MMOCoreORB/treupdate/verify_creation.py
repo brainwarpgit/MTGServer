@@ -352,6 +352,32 @@ def check_aqualish_shader(stem, part, suffix):
         raise ValueError(f"Incorrect Aqualish fur tint in {path}")
 
 
+def player_meshes(appearance):
+    """Follow a three-part player SAT and inspect each detail level's shaders and morphs."""
+    stem = Path(appearance).stem
+    sat = dict(chunks(read(appearance), 24))
+    for part in ("body", "arms", "head"):
+        base = f"appearance/mesh/{stem}_{part}"
+        if f"{base}.lmg".encode() not in sat[b"MSGN"].split(b"\0"):
+            raise ValueError(f"Missing {part} model for {stem}")
+        levels = [v[:-1].decode() for t, v in chunks(read(base + ".lmg"), 24) if t == b"NAME"]
+        if levels != [f"{base}_l{i}.mgn" for i in range(4)]:
+            raise ValueError(f"Missing mesh detail level for {base}")
+        for level, mesh in enumerate(levels):
+            suffix = "_sm" if level >= 2 else ""
+            found = set()
+            blends = set()
+            for tag, data in chunks(read(mesh), 24):
+                if tag == b"FORM" and data[:4] == b"PSDT":
+                    found.add(dict(chunks(data, 4))[b"NAME"][:-1].decode())
+                elif tag == b"FORM" and data[:4] == b"BLTS":
+                    for _, target in chunks(data, 4):
+                        fields = dict(chunks(target, 4))
+                        if fields.get(b"POSN"):
+                            blends.add(fields[b"INFO"][8:-1].decode())
+            yield part, level, suffix, mesh, found, blends
+
+
 def check_aqualish(gender, appearance):
     male = gender == "male"
     key = f"aqualish_{gender}"
@@ -393,51 +419,124 @@ def check_aqualish(gender, appearance):
             or len({swatches[i:i + 3] for i in range(24, 36, 4)}) != 3):
         raise ValueError(f"Expected three distinct Aqualish eye swatches in {path}")
 
-    sat = dict(chunks(read(appearance), 24))
-    for part in ("body", "arms", "head"):
-        base = f"appearance/mesh/{stem}_{part}"
-        if f"{base}.lmg".encode() not in sat[b"MSGN"].split(b"\0"):
-            raise ValueError(f"Missing {part} model for {key}")
-        levels = [v[:-1].decode() for t, v in chunks(read(base + ".lmg"), 24) if t == b"NAME"]
-        if levels != [f"{base}_l{i}.mgn" for i in range(4)]:
-            raise ValueError(f"Missing mesh detail level for {base}")
-        for level, mesh in enumerate(levels):
-            suffix = "_sm" if level >= 2 else ""
-            parts = {"body"} if part != "head" else {"head", "eye", "hand"}
-            if male and part == "head" and level < 3:
-                parts.add("tusk")
-                if level < 2:
-                    parts.add("sideburn")
-            materials = {f"shader/{stem}_{p}{suffix}.sht" for p in parts}
-            if "tusk" in parts:
-                materials.add("shader/aqualish_hair_sm_hs8.sht" if suffix else "shader/aqualish_hair_hasa21.sht")
-            found = set()
-            blends = set()
-            for tag, data in chunks(read(mesh), 24):
-                if tag == b"FORM" and data[:4] == b"PSDT":
-                    found.add(dict(chunks(data, 4))[b"NAME"][:-1].decode())
-                elif tag == b"FORM" and data[:4] == b"BLTS":
-                    for _, target in chunks(data, 4):
-                        fields = dict(chunks(target, 4))
-                        if fields.get(b"POSN"):
-                            blends.add(fields[b"INFO"][8:-1].decode())
-            if found != materials:
-                raise ValueError(f"Incorrect Aqualish materials in {mesh}: {materials ^ found}")
-            # The stock far mesh has no separate fur, muscle, skinny or chest targets.
-            body = {"blend_muscle", "blend_skinny", "blend_fat"}
-            if part == "head":
-                expected = {v for v in variables if v.startswith("blend_") and v != "blend_flat_chest"}
-                if level == 3:
-                    expected -= body | {"blend_chinsize_0", "blend_chinsize_1"}
-            elif part == "body":
-                expected = {"blend_fat"} if level == 3 else body | (set() if male else {"blend_flat_chest"})
-            else:
-                expected = set()
-            if blends != expected:
-                raise ValueError(f"Incorrect Aqualish morphs in {mesh}: {blends ^ expected}")
-            if level in (0, 2) and part != "arms":
-                for material in parts:
-                    check_aqualish_shader(stem, material, suffix)
+    for part, level, suffix, mesh, found, blends in player_meshes(appearance):
+        parts = {"body"} if part != "head" else {"head", "eye", "hand"}
+        if male and part == "head" and level < 3:
+            parts.add("tusk")
+            if level < 2:
+                parts.add("sideburn")
+        materials = {f"shader/{stem}_{p}{suffix}.sht" for p in parts}
+        if "tusk" in parts:
+            materials.add("shader/aqualish_hair_sm_hs8.sht" if suffix else "shader/aqualish_hair_hasa21.sht")
+        if found != materials:
+            raise ValueError(f"Incorrect Aqualish materials in {mesh}: {materials ^ found}")
+        # The stock far mesh has no separate fur, muscle, skinny or chest targets.
+        body = {"blend_muscle", "blend_skinny", "blend_fat"}
+        if part == "head":
+            expected = {v for v in variables if v.startswith("blend_") and v != "blend_flat_chest"}
+            if level == 3:
+                expected -= body | {"blend_chinsize_0", "blend_chinsize_1"}
+        elif part == "body":
+            expected = {"blend_fat"} if level == 3 else body | (set() if male else {"blend_flat_chest"})
+        else:
+            expected = set()
+        if blends != expected:
+            raise ValueError(f"Incorrect Aqualish morphs in {mesh}: {blends ^ expected}")
+        if level in (0, 2) and part != "arms":
+            for material in parts:
+                check_aqualish_shader(stem, material, suffix)
+
+
+def check_arcona_shader(stem, part, suffix):
+    path = f"shader/{stem}_{part}{suffix}.sht"
+    forms = {v[:4]: v[4:] for tag, v in chunks(read(path), 24) if tag == b"FORM"}
+    if f"texture/arcona_{part}{suffix}.dds\0".encode() not in forms[b"SSHT"]:
+        raise ValueError(f"Missing Arcona skin or eye texture in {path}")
+    # The close eye uses the second tint, the distant eye uses the first.
+    # Keep both separate from the two skin tints, including on clothing.
+    if part == "eye":
+        slot = b"NIAM" if suffix else b"BEUH"
+        factors = {b"index_color_1\0\0" + slot + b"palette/pc_eye_arcona.pal\0" + struct.pack("<I", 0)}
+    else:
+        factors = {
+            b"index_color_skin\0\0NIAMpalette/npc_skin_arcona.pal\0" + struct.pack("<I", 19),
+            b"index_color_pattern\0\0BEUHpalette/pc_arcona_accent.pal\0" + struct.pack("<I", 0),
+        }
+    if {v for tag, v in chunks(forms[b"TFAC"]) if tag == b"PAL "} != factors:
+        raise ValueError(f"Incorrect Arcona color bindings in {path}")
+
+
+def check_arcona(gender, appearance):
+    key = f"arcona_{gender}"
+    stem = f"pc_arcona_{gender[0]}"
+    if appearance != f"appearance/{stem}.sat":
+        raise ValueError(f"Incorrect Arcona player appearance for {key}")
+    # Each panel in both client screens can show seven horizontal sliders.
+    panels = {
+        "eyes_nose": {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+                      "eye_tilt": "sensor", "brow_height": "brow", "nose_width": "nosewidth",
+                      "nose_protrusion": "nosedepth"},
+        "face": {"crest_width": "headsize", "crest_height": "ears", "cheek_width": "cheeks",
+                 "jaw_width": "jaw", "chin": "chinsize", "mouth_width": "lipwidth", "lip_volume": "lipfullness"},
+    }
+    controls = {
+        "muscle": ("body", "hslider", "blend_muscle"),
+        "height": ("body", "hslider", ""),
+        "weight": ("body", "hslider", "blend_skinny,blend_fat"),
+        "color_skin": ("body", "color", "index_color_skin"),
+        "color_skin_secondary": ("body", "color", "index_color_pattern"),
+        "color_eyes": ("eyes_nose", "color", "index_color_1"),
+    }
+    if gender == "female":
+        controls["chest"] = ("body", "hslider", "blend_flat_chest")
+    facial = set()
+    for panel, labels in panels.items():
+        for label, name in labels.items():
+            pair = [f"blend_{name}_{side}" for side in (0, 1)]
+            facial.update(pair)
+            controls[label] = (panel, "hslider", ",".join(pair))
+    rows = [r for r in table_rows("customization/customization_data") if r[0] == key]
+    if len(rows) != len(controls) or {r[3]: (r[1], r[2], r[4]) for r in rows} != controls:
+        raise ValueError(f"Incorrect creation or Image Designer controls for {key}")
+    for row in rows:
+        if row[5] != (row[3] == "height") or row[6] != (row[3] == "chest") or row[11] or row[14]:
+            raise ValueError(f"Incorrect slider or hair setting for {key}/{row[3]}")
+
+    bindings = direct_asset_variables(appearance)
+    names = {"/shared_owner/" + v for row in rows for v in row[4].split(",") if v}
+    if set(bindings) != names:
+        raise ValueError(f"Arcona appearance variables differ from the controls for {key}")
+    for variable, palette, default, columns, size in (
+        ("index_color_skin", "npc_skin_arcona", 19, 8, 64),
+        ("index_color_pattern", "pc_arcona_accent", 0, 4, 32),
+        ("index_color_1", "pc_eye_arcona", 0, 16, 256),
+    ):
+        path = f"palette/{palette}.pal"
+        settings = [r[1:] for r in table_rows("customization/palette_columns") if r[0] == palette]
+        if bindings["/shared_owner/" + variable] != (path, default) or settings != [[columns, size] * 7]:
+            raise ValueError(f"Incorrect Arcona palette or swatch count for {key}/{variable}")
+        if palette.startswith("pc_"):
+            data = read(path)
+            header = struct.pack("<4sI8sIHH", b"RIFF", 16 + size * 4, b"PAL data", 4 + size * 4, 0x300, size)
+            if len(data) != 24 + size * 4 or not data.startswith(header):
+                raise ValueError(f"Incorrect Arcona palette file {path}")
+
+    for part, level, suffix, mesh, materials, blends in player_meshes(appearance):
+        parts = {"head", "eye", "hand"} if part == "head" else {"body"}
+        if materials != {f"shader/{stem}_{p}{suffix}.sht" for p in parts}:
+            raise ValueError(f"Incorrect Arcona materials in {mesh}")
+        if level in (0, 2) and part != "arms":
+            for material in parts:
+                check_arcona_shader(stem, material, suffix)
+        body = {"blend_fat"} if level == 3 else {"blend_muscle", "blend_skinny", "blend_fat"}
+        if part == "head":
+            expected = facial | body if gender == "male" else facial
+        elif part == "body":
+            expected = body | ({"blend_flat_chest"} if gender == "female" and level < 3 else set())
+        else:
+            expected = body if gender == "male" and level == 0 else set()
+        if blends != expected:
+            raise ValueError(f"Incorrect Arcona morphs in {mesh}: {blends ^ expected}")
 
 
 def check_dulok_outfit(data):
@@ -557,6 +656,8 @@ def check_templates(models):
             check_abyssin(gender, appearance.decode())
         elif name == "aqualish":
             check_aqualish(gender, appearance.decode())
+        elif name == "arcona":
+            check_arcona(gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

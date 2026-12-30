@@ -37,9 +37,9 @@ To check the menu, select Human, Devaronian, Togruta and Human again. Devaronian
 
 ### Roster and customization
 
-The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 25 have both models, 51 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
+The menu lists 82 organic choices followed by 45 droid chassis. See the [roster and creation controls](creation_roster.md) for every model, height range, tint, slider and style count. Of the 82 organic choices, 26 have both models, 50 are male only and six are female only. Droids use one locked male slot and the standard player rules for damage, healing and gear. Their templates use the Human numeric ID to avoid the server's NPC droid immunities.
 
-The server registers 112 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 113 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans have 18 styles per gender. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
@@ -76,6 +76,20 @@ Both player appearances use copies of the Aqualish 01 meshes. The existing Aqual
 
 The male length slider affects the facial strands and leaves the hand fur in place. The female torso uses the matching Human torso adjustment on the Aqualish body, retaining the Aqualish textures. The most distant model omits the strands and torso adjustment just as the base meshes do.
 
+### Arcona
+
+Both models use species ID 10 and player-specific appearances. The female uses the Human female body shape with a fitted Arcona head, hands and feet. Both models use Arcona textures, including exposed skin on clothing. The male starts in shirt `s04` and the female in dress `s06`.
+
+Character creation and Image Designer share 20 controls on the male and 21 on the female.
+
+| Panel | Both models | Female only |
+| --- | --- | --- |
+| Body | Height, weight, muscle, skin color and skin accent color | Torso |
+| Eyes and Nose | Eye size, shape, spacing, tilt and color, brow height, nose width and protrusion | — |
+| Face | Crest width and height, cheek width, jaw width, chin, mouth width and lip fullness | — |
+
+**Skin Accent Color** offers 32 swatches for the highlights and ridges. Index 0 preserves the original neutral tint. **Eye Color** has 256 swatches and keeps the original Arcona eye indices. Both palettes are specific to Arcona players. The original 64 skin colors remain available. All 14 facial sliders work at all four detail levels. As on the base bodies, the most distant mesh omits the muscle, skinny and female torso adjustments.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
@@ -96,3 +110,4 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 4. On each Abyssin model, select **Body** and click a **Hair Color** swatch below **Skin Color**. Confirm the two colors change independently and the eye tint stays fixed. Try **Random** and **Random All**. Check that only the female has a torso slider and neither model has a hairstyle picker.
 5. With a master Image Designer, change an Abyssin's native hair color under **Body**. Check the eye and teeth, then adjust the face, height, weight and female torso. Verify the recipient preview and check the saved appearance after logging back in.
 6. On each Aqualish model, try the three skin patterns with each eye color. Change the facial sliders, male fur length and female torso. Check the starter clothes, exposed skin, gloves and helmets at several distances. Repeat with a master Image Designer and compare the recipient preview with the appearance after relogging.
+7. Switch between both Arcona models, click **Next** and try **Random All**. Check the crest at both extremes, especially with headgear. Change the skin accent and eye colors independently, try the female torso and inspect the uncovered neck, hands and feet. Repeat with a master Image Designer and check the saved appearance after relogging.
