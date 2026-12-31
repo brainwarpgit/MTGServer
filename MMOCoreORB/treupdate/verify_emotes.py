@@ -136,13 +136,19 @@ def fields(data):
             yield tag, value
 
 
+PLAYER_BODY_TABLES = {
+    "duros": "pc_glance", "feeorin": "pc_react",
+    "firrerreo": "pc_all_m", "gotal": "pc_glance",
+}
+
+
 def check_player_face(read, species, gender, sat, paths):
     # A LAT may resolve every action even when no mesh vertex moves with
     # the face. Check the closest head mesh where facial detail is present.
     face = f"appearance/skeleton/hum_{gender[0]}_face.skt"
     body = "appearance/skeleton/all_b.skt"
-    overlay = "glance" if species == "duros" else "react"
-    if paths != [body, f"appearance/lat/pc_{overlay}.lat", face, "appearance/lat/hum_m_face.lat"]:
+    table = PLAYER_BODY_TABLES[species]
+    if paths != [body, f"appearance/lat/{table}.lat", face, "appearance/lat/hum_m_face.lat"]:
         raise ValueError(f"Incorrect player emote tables in {sat}")
     head = f"appearance/mesh/{Path(sat).stem}_head_l0.mgn"
     fields = dict(chunks(read(head), 24))
@@ -205,7 +211,7 @@ def main():
             paths = links[2:-1].decode().split("\0")
             if len(paths) != 2 * count:
                 raise ValueError(f"Incomplete animation links in {sat}")
-            if species in ("duros", "feeorin"):
+            if species in PLAYER_BODY_TABLES:
                 check_player_face(read, species, gender, sat, paths)
             resolved = set()
             for skeleton, lat in zip(paths[::2], paths[1::2]):

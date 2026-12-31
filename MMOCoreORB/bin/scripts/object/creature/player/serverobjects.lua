@@ -55,7 +55,6 @@ includeFile("creature/player/bothan_male.lua")
 includeFile("creature/player/chiss_female.lua") --Chiss female
 includeFile("creature/player/chiss_male.lua") --Chiss male
 includeFile("creature/player/devaronian_male.lua") --Devaronian male
-includeFile("creature/player/gotal_male.lua") --Gotal male
 includeFile("creature/player/gran_male.lua") --Gran male
 includeFile("creature/player/human_female.lua")
 includeFile("creature/player/human_male.lua")

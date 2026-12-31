@@ -40,11 +40,11 @@ To check the menu, select Duros, Gran, Togruta and Feeorin in order. Gran should
 
 ### Roster and customization
 
-The menu offers **37 species and 56 models**. Nineteen species have both models, 14 are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+The menu offers **37 species and 58 models**. Twenty-one species have both models, 12 are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 116 player templates for 101 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 16 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 119 player templates for 102 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 15 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
@@ -57,11 +57,11 @@ Both models of each species below have four age settings. The first keeps the or
 | Menu location | Species |
 | --- | --- |
 | Face → Age | Abyssin, Aqualish, Cerean, Chiss |
-| Body → Age | Arcona, Bith, Duros, Feeorin |
+| Body → Age | Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal |
 
-Arcona, Bith, Duros and Feeorin use all seven Face slider slots. Their Age slider appears under Body in both menus.
+Arcona, Bith, Duros, Feeorin, Firrerreo and Gotal use all seven Face slider slots. Their Age slider appears under Body in both menus.
 
-Abyssin and Arcona switch face textures at both resolutions. Aqualish, Bith, Duros and Feeorin use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
+Abyssin and Arcona switch face textures at both resolutions. Aqualish, Bith, Duros, Feeorin, Firrerreo and Gotal use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
 
 Chiss retain their existing slider, saved age, skin palette and hairstyles. Their player-only heads switch face textures and the existing wrinkle maps together. This makes age visible even when bump mapping is off. The player appearances reuse the original Chiss customization records and use matching clothing skin shaders.
 
@@ -163,11 +163,27 @@ Each model has four complexions and four independent ages. The two skin controls
 
 On login, Core3 moves a saved male Duros skin color from private ID 42 to shared ID 20. An existing shared selection takes priority. The palette and default index 53 are unchanged. Existing Feeorin keep their gear and get no automatic replacement for the old built-in outfit.
 
+### Firrerreo and Gotal
+
+Character creation and Image Designer share 31 male and 32 female Firrerreo controls, plus 33 male and 34 female Gotal controls. Both species use player-specific heads and clothing materials. The female models use the female player skeleton with fitted heads, necks and hands. Gotal now has a single Lua registration for each gender in `humanoid_players.lua`. The male keeps the previous template path, skills and attributes.
+
+| Panel | Firrerreo | Gotal |
+| --- | --- | --- |
+| Body | Height, weight, muscle, female torso, complexion, age and skin color | Same, plus skin accent color |
+| Eyes and Nose | Eye size, shape, spacing, tilt and color, nose width, length and protrusion | Eye size, shape, spacing, tilt, depth and color, brow height and bridge width |
+| Face | Cheek width, jaw width, chin length, mouth width, lip fullness, brow height and ear size | Cheek width, jaw width, chin length, mouth width, lip fullness, muzzle length and protrusion |
+| Cosmetic | Head width, chin depth, nose tip, ear tilt, hair length, volume and sweep | Head width and height, horn length, spread and thickness, beard length and fullness, and fur tuft color |
+| Markings | Hair pattern, hair color and highlight color | Horn pattern, horn color and horn accent color |
+
+Each model has four ages, four complexions and four hair or horn patterns. These selectors use separate variables. The swept hair, horns and fur are built into the models. Their colors are saved on the character without a hair item. Turn the preview sideways to see the highlight patterns. The Gotal fur tufts appear at the first three detail levels. Age also lightens the beard and cheek fur.
+
+Both species have 32 eye swatches and 64 base skin swatches. The Gotal palette keeps its existing indexes and default of 1. Character creation and every Image Designer tier now use the full 64-entry palette. The previous table offered 36 at creation and up to 256 in Image Designer.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Both Duros and Feeorin use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo and Gotal use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
 - The first expansion from 44 to 84 choices added 47 player models. Firrerreo uses the normal profession wardrobe. The other 46 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
 - The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
@@ -180,13 +196,13 @@ The player-specific `pc_` files keep appearance changes separate from NPCs.
 
 The English and Japanese `socials.stf` files select an animation for each of the 382 registered socials with no target, self targeted and another character targeted. Lines 1–3 after the command name hold those actions. The command names, IDs and chat messages are unchanged. Some commands use a related gesture, such as a bow for `/oneknee`. The client still applies its usual mount and posture restrictions. Private chat handles the whisper social separately.
 
-The new tables keep the existing body and face skeletons. `pc_glance.lat` adds five small head movements to support eye expressions. `pc_react.lat` covers all 23 facial actions on models with limited facial movement. These clips use the head and neck mask. The Aqualish and Arcona eye rims move with the eyelid joints on the closest head mesh. Their eyes narrow without fully closing. Cerean and Chiss use their original facial animation tables. Duros use the glance cues and Feeorin use the reaction cues. Both pair the body table with the native face table. At the closest detail level their eyes, eyelids, brows, lips, smile corners and jaw follow the corresponding facial joints. More distant models rely on head and body movements.
+The new tables keep the existing body and face skeletons. `pc_glance.lat` adds five small head movements to support eye expressions. `pc_react.lat` covers all 23 facial actions on models with limited facial movement. These clips use the head and neck mask. The Aqualish and Arcona eye rims move with the eyelid joints on the closest head mesh. Their eyes narrow without fully closing. Cerean and Chiss use their original facial animation tables. Duros use the glance cues and Feeorin use the reaction cues. Both pair the body table with the native face table. At the closest detail level their eyes, eyelids, brows, lips, smile corners and jaw follow the corresponding facial joints. More distant models rely on head and body movements. Firrerreo use the standard player body and face tables. Gotal use the glance cues and the standard face table. A narrow strip of the eye may remain visible on a Gotal blink.
 
 Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
 
 `verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
 
-For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros and Feeorin. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
+For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo and Gotal. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
 
 ### In-game checks
 
@@ -202,3 +218,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 9. Switch between both Cereans, click **Next** and try **Random All**. Check the male beard and ponytail at maximum weight, check the female ponytail controls in **Grooming** and try all four age settings. Test the tallest and widest crowns with hats, partial helmets and full helmets. Check gloves and bare wrists at different distances. Confirm the eye, hair and beard colors stay independent. Have a master Image Designer change the ponytail length, width and dye and age on both models, then verify the appearance after relogging.
 10. Check Age at all four settings on both models of each species in the Age table. Try bump mapping on and off, change the Aqualish pattern and Bith complexion, then compare the Image Designer preview with the saved face after logging back in. Confirm that Random All keeps the chosen age.
 11. For Duros and Feeorin, switch genders, select **Next** and try **Random All** on each model. Change professions and check exposed skin at the neckline, wrists and ankles. Try gloves and a helmet, then remove the outfit and check the bare body. Compare the Image Designer preview with the saved appearance after logging back in. Check an existing male Feeorin with and without his equipped gear.
+12. For Firrerreo and Gotal, try both genders and all four patterns under **Markings**. Check color changes from the front and side. Combine them with **Body → Age** and **Body → Complexion**. Try the longest hair or horns with a helmet and a high collar. Verify that an existing male Gotal retains skin color and body shape after login.
