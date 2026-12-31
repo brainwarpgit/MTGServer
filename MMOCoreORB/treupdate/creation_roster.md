@@ -2,21 +2,21 @@
 
 ## Available for new characters
 
-The menu offers 37 species and 64 models. Only species with both models have an active gender toggle.
+The menu offers 37 species and 65 models. Only species with both models have an active gender toggle.
 
 | Available models | Species |
 | --- | --- |
-| Both (27) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Kel Dor, Klatooinian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
-| Male only (6) | Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
+| Both (28) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Kel Dor, Klatooinian, Kubaz, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
+| Male only (5) | Nautolan, Neimoidian, Nikto, Quarren, Weequay |
 | Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
 
 ## Full catalog
 
 The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
-All 164 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 165 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
-The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
+The style count includes selectable hair, horns, crests, masks or goggles and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
 The first two tables cover 43 experimental choices currently disabled for creation.
 
@@ -143,9 +143,10 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Klatooinian | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, nose protrusion, brow height, nose width, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, front horn length, rear horn length, chin depth, crown ridge height, horn spread, horn pattern, crown pattern | skin, skin accent, eye, face accent, crown accent, horn, horn accent | — |
 | Klatooinian | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, nose protrusion, brow height, nose width, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, front horn length, rear horn length, chin depth, crown ridge height, horn spread, horn pattern, crown pattern | skin, skin accent, eye, face accent, crown accent, horn, horn accent | — |
 | Kowakian Monkey-Lizard | Male | 0.95–1.20 | — | body | — |
-| Kubaz | Male | 0.89–1.11 | muscle, weight | skin, eye | — |
-| Marauder | Male | 0.89–1.11 | muscle, weight | skin, hair | — |
-| Marauder | Female | 0.83–1.08 | muscle, weight | skin, hair | — |
+| Kubaz | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, snout length, snout width, cheek width, jaw width, chin length, snout tip width, snout tip height, head width, head height, ear length, ear spread, chin depth, snout curl, snout angle, snout pattern, ear pattern | skin, skin accent, eye, face accent, snout tip, snout accent, ear accent, goggle frame, lens | 1 optional pair of goggles |
+| Kubaz | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, snout length, snout width, cheek width, jaw width, chin length, snout tip width, snout tip height, head width, head height, ear length, ear spread, chin depth, snout curl, snout angle, snout pattern, ear pattern | skin, skin accent, eye, face accent, snout tip, snout accent, ear accent, goggle frame, lens | 1 optional pair of goggles |
+| Marauder | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, nose width, nose length, nose protrusion, brow height, ear size, cheek width, jaw width, chin length, mouth width, lip fullness, head width, chin depth, nose tip, ear tilt, hair length, hair volume, hair sweep, cheek pattern, hair pattern | skin, skin accent, eye, face accent, facial hair, cheek pattern, hair, highlight | — |
+| Marauder | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, nose width, nose length, nose protrusion, brow height, ear size, cheek width, jaw width, chin length, mouth width, lip fullness, head width, chin depth, nose tip, ear tilt, hair length, hair volume, hair sweep, cheek pattern, hair pattern | skin, skin accent, eye, face accent, cheek pattern, hair, highlight | — |
 | Mon Calamari | Male | 0.89–1.00 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, cheeks, jaw, gullet, head, pattern | skin, marking, eye | — |
 | Mon Calamari | Female | 0.86–0.94 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, cheeks, jaw, gullet, head, pattern, ear shape | skin, marking, eye | — |
 | Mustafarian | Male | 0.89–1.11 | — | body, armor | — |
