@@ -2663,6 +2663,135 @@ def check_chiss(gender, appearance):
                 raise ValueError(f"Incorrect Chiss face material in {mesh}")
 
 
+# Original player models inherit their complete pre-patch variable lists. The
+# player SAT adds only the new controls and leaves the shared NPC SAT alone.
+ORIGINAL_MODELS = {
+    # SAT stem, new paired head sliders, male and female panel row counts
+    "bothan": ("bth", 9, 37, 38), "human": ("hum", 6, 39, 42),
+    "ithorian": ("ith", 6, 41, 41), "moncal": ("mon", 9, 40, 41),
+    "rodian": ("rod", 9, 38, 39), "sullustan": ("sul", 5, 38, 43),
+    "trandoshan": ("trn", 9, 33, 33), "twilek": ("twk", 6, 39, 44),
+    "wookiee": ("wke", 9, 40, 40), "zabrak": ("zab", 6, 38, 42),
+}
+
+
+def check_original_material(material, selectors, dyes):
+    forms = {v[:4]: v[4:] for t, v in chunks(read(material), 24) if t == b"FORM"}
+    fields = dict(chunks(forms[b"TXTR"]))
+    paths = fields[b"DATA"][2:-1].decode().split("\0")
+    if len(paths) != struct.unpack_from("<H", fields[b"DATA"])[0]:
+        raise ValueError(f"Invalid texture list in {material}")
+    layers = []
+    for tag, data in chunks(fields[b"FORM"], 4):
+        if tag != b"TX1D":
+            continue
+        slot = data[:4]
+        start, size = struct.unpack_from("<HH", data, 4)
+        name = data[8:-4].decode()
+        if slot[1:] != b"ROC" and name != "index_age":
+            continue
+        names = paths[start:start + size]
+        if len(set(names)) != size or data[-2:] != b"\0\0":
+            raise ValueError(f"Invalid selection for {name} on {material}")
+        if slot[1:] == b"ROC":
+            layers.append(slot)
+            if forms[b"SSHT"].count(slot) != 2 or not names[0].endswith("clear.dds"):
+                raise ValueError(f"Missing neutral overlay for {name} on {material}")
+        for path in names:
+            if path.startswith("texture/pc_") and not read(path).startswith(b"DDS "):
+                raise ValueError(f"Bad texture {path}")
+        selectors.add((name, bool(data[-3]), size))
+    for tag, data in chunks(forms.get(b"TFAC", b"")):
+        if tag == b"PAL ":
+            name, rest = data.split(b"\0", 1)
+            if rest[1:5] in layers:
+                dyes.add((name.decode(), bool(rest[0]), rest[5:-5].decode()))
+    if layers:
+        effect = re.search(rb"effect/pc_orig_\w+\.eft", forms[b"SSHT"])[0].decode()
+        implementations = [v for t, v in chunks(read(effect), 24) if t == b"FORM" and v[:4] == b"IMPL"]
+        if not implementations:
+            raise ValueError(f"Missing effect implementations for {material}")
+        for impl in implementations:
+            passes = [p for t, p in chunks(impl, 16) if t == b"FORM" and p[:4] == b"PASS"]
+            if (len(passes) <= len(layers) or len(passes) != dict(chunks(impl, 16))[b"DATA"][0]
+                    or any(p.count(k) != 2 for p, k in zip(passes[-len(layers):], layers))):
+                raise ValueError(f"Incomplete rendering path in {effect}")
+
+
+def check_original_models():
+    fields = dict(chunks(read("customization/asset_customization_manager.iff"), 24))
+    index = dict(struct.iter_unpack("<IH", fields[b"CIDX"]))
+    links = {k: (pos, n) for k, pos, n in struct.iter_unpack("<HHB", fields[b"LIDX"])}
+    controls = list(table_rows("customization/customization_data"))
+    available = list(table_rows("customization/hair_assets_skill_mods"))
+    total = shapes = styles = unlocked = 0
+    for species, (stem, pairs, male, female) in ORIGINAL_MODELS.items():
+        for gender, expected in (("male", male), ("female", female)):
+            key = f"{species}_{gender}"
+            base = f"{stem}_{gender[0]}"
+            sat = f"appearance/pc_{base}.sat"
+            owner = f"object/creature/player/shared_{key}.iff"
+            if b"appearanceFilename\0\1" + sat.encode() + b"\0" not in read(owner):
+                raise ValueError(f"Unexpected original player appearance for {key}")
+            pos, count = links[index[filename_crc(sat.encode())]]
+            original = index[filename_crc(f"appearance/{base}.sat".encode())]
+            if count != 1 or struct.unpack_from("<H", fields[b"LLST"], 2 * pos)[0] != original:
+                raise ValueError(f"Missing original variable inheritance for {key}")
+            rows = [r for r in controls if r[0] == key]
+            widgets = Counter((r[1], r[2]) for r in rows)
+            if (len(rows) != expected or len({r[1] for r in rows}) > 6
+                    or any(n > (2 if widget == "color" else 7) for (_, widget), n in widgets.items())):
+                raise ValueError(f"Incorrect customization panel sizes for {key}")
+            total += len(rows)
+            selected = {r[3]: r[4] for r in rows if not r[14]}
+            counts = {"eye_detail": 4, "face_paint": 12, "body_pattern": 12, "face_scars": 6,
+                      f"pc_{species}_accent": 8}
+            if selected.get("age") != "index_age":
+                raise ValueError(f"Missing age slider on {key}")
+            if species not in ("human", "twilek", "sullustan", "zabrak"):
+                counts["age"] = 4
+            variables = direct_asset_variables(sat)
+            paths = {p.split("/")[-1]: p for p in variables}
+            sizes = {paths[selected[name]]: n for name, n in counts.items()}
+            morphs = {v for name, values in selected.items() if name.startswith("pc_")
+                      and values.startswith("blend_") for v in values.split(",")}
+            if len(morphs) != pairs * 2:
+                raise ValueError(f"Missing or reused shape controls on {key}")
+            sizes.update({"/shared_owner/" + name: 256 for name in morphs})
+            colors = ["color_body_ink", "color_face_paint", f"pc_{species}_color"]
+            if species == "ithorian":
+                colors.append("color_eyes")
+            expected_dyes = {paths[selected[name]] for name in colors}
+            if set(variables) != set(sizes) | expected_dyes:
+                raise ValueError(f"Missing or unused player variables on {key}")
+            direct_asset_variables(sat, texture_counts=sizes)
+            shapes += pairs
+            materials = {f"shader/pc_{base}_body{suffix}.sht" for suffix in ("", "_sm")}
+            for _, level, _, mesh, shaders, blends in player_meshes(sat, ("head",)):
+                if level < 3 and not morphs <= blends:
+                    raise ValueError(f"Missing head deformations on {mesh}")
+                materials.update(sh for sh in shaders if sh.startswith("shader/pc_"))
+            selectors, dyes = set(), set()
+            for material in materials:
+                check_original_material(material, selectors, dyes)
+            for code, size in counts.items():
+                name = selected[code]
+                if (name, paths[name].startswith("/private/"), size) not in selectors:
+                    raise ValueError(f"Unbound {code} on {key}")
+            for path in expected_dyes:
+                palette, default = variables[path]
+                if default or (path.split("/")[-1], path.startswith("/private/"), palette) not in dyes:
+                    raise ValueError(f"Unbound dye {path} on {key}")
+            for _, player, level, enabled, *_ in available:
+                if player == owner:
+                    if enabled != int(level <= 8):
+                        raise ValueError(f"Incorrect creation unlock for {key} at hair level {level}")
+                    styles += 1
+                    unlocked += enabled
+    print(f"Original species verified with {total} panel rows, {shapes} added shapes "
+          f"and {unlocked}/{styles} styles available at creation")
+
+
 def check_templates(models):
     scripts = SOURCE.parents[1] / "bin/scripts/object"
     lua = scripts / "creature/player/humanoid_players.lua"
@@ -2696,7 +2825,10 @@ def check_templates(models):
     if set(players) != expected:
         raise ValueError(f"Registered models and Lua differ for {expected ^ set(players)}")
     templates = {p.stem.removeprefix("shared_") for p in (SOURCE / "object/creature/player").glob("shared_*.iff")}
-    if templates != {f"{name}_{gender}" for name, gender in players}:
+    originals = {(name, gender) for name in ORIGINAL_MODELS for gender in ("male", "female")}
+    if any(models[name] != {"male", "female"} for name in ORIGINAL_MODELS):
+        raise ValueError("Missing original player gender")
+    if templates != {f"{name}_{gender}" for name, gender in set(players) | originals}:
         raise ValueError("Patch player templates differ from the Lua registrations")
 
     lookup, strings = read_registry()
@@ -2766,7 +2898,8 @@ def check_templates(models):
     # Both witches retain the Human style tiers. The first three additional
     # slots replace the fixed-color clan styles with dyeable player copies.
     hair_table = list(table_rows("customization/hair_assets_skill_mods"))
-    human_hair = [(item, level, enabled) for item, owner, level, enabled, *_ in hair_table
+    # The custom models sharing Human assets retain their original skill gates.
+    human_hair = [(item, level, int(level == 1)) for item, owner, level, _, *_ in hair_table
                   if owner == "object/creature/player/shared_human_female.iff"]
     extra_hair = []
     levels = {1: (43, 44, 45, 46, 47, 50, 57, 60, 61, 62, 63, 69, 72, 75),
@@ -2904,6 +3037,7 @@ if __name__ == "__main__":
     check_menu()
     roster = registered_models()
     check_templates(roster)
+    check_original_models()
     check_age_effects()
     check_starting_data(roster)
     check_customization(roster)

@@ -47,7 +47,7 @@ The [roster and creation controls](creation_roster.md) lists the enabled choices
 
 The server registers 141 player templates for 111 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The six earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
-The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
+The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans keep their original head shape at the neutral settings and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
 Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. The retained Undead models start with their respective `s01` styles and still allow baldness.
 
@@ -58,6 +58,33 @@ The [species guide](species_features.md) contains the full creation descriptions
 Each profile supplies 900 attribute points and 25 skill modifier points. The sync tool updates the English creation description and its attribute list, the species skill name and help text, the skill modifiers, the racial offsets and the migration limits. The client lists the modifiers under the skill name. The tool leaves starter certifications and unrelated records intact. The read-only `--check` option checks for stale files, validates modifier names and tests each model against the starting professions in the configured TREs.
 
 Use the updated client patch and a server built with the female-only migration lookup fix. New characters get the species skill and attributes during creation. Existing characters retain their saved attributes and may lack newly added skill modifiers. No saved characters are converted by this patch.
+
+### Original species
+
+Character creation and Image Designer share 324 added controls across the original 20 models. Each has **Eye Spacing**, **Eye Height** and **Mouth Height**. The [roster](creation_roster.md) lists the other sliders, swatches and creation styles. Each number below counts the added controls on one model, including its new shape sliders.
+
+| Species | Added per model | Shape examples | Accent and color panel |
+| --- | ---: | --- | --- |
+| Bothan | 18 | Ear spread and sweep, muzzle tilt | Muzzle stripes under Markings |
+| Human | 15 | Cheekbone height, face length | Eye liner under Markings |
+| Ithorian | 16 | Crown height, hump width, trunk arch | Trunk bands under Trunk |
+| Mon Calamari | 18 | Dome height and length, gullet width | Dome accents under Grooming |
+| Rodian | 18 | Sensor spread and angle, ear sweep | Ear markings under Markings |
+| Sullustan | 13 | Nose height, jowl spread | Ear markings under Face |
+| Trandoshan | 18 | Brow ridge, jaw projection, snout tilt | Scale accents under Markings |
+| Twi'lek | 14 | Brow height, cheekbone height | Lekku bands under Markings for males and Grooming for females |
+| Wookiee | 18 | Mane width and depth, muzzle tilt | Mane streaks under Markings |
+| Zabrak | 14 | Brow height, face length | Eye liner under Eyes and Nose |
+
+For each model, try **Body Pattern** on Body and **Face Paint** under Markings, Tattoos or Grooming. Both offer the plain option and eleven designs. Each regional accent has seven designs plus off. Move a selector off its first position to see its dye on the same panel. Scars add five independent choices. Eye Detail adds a dark rim, flecks or streaks. On Ithorians the first setting retains the original eye and the other three accept Eye Color. Look for Eye Detail on Eyes and Nose, except under Tattoos on Zabraks and Cosmetic on female Twi'leks.
+
+Bothan, Ithorian, Mon Calamari, Rodian, Trandoshan and Wookiee models gain four age settings. Age is under Face except on female Mon Calamari, where it is under Body. The female Sullustan uses the existing age slider for her head as well as her face. Sullustans retain bare heads. Some fine facial features fade out on the most distant meshes.
+
+The original species now have 185 of 238 styles at creation. Image Designer keeps all permissions including the 53 styles at skill 10 or 12. Humans can select Hair Trim Color on compatible styles. Twenty-two palettes exclusive to the original species offer 96 creation swatches and keep their existing Image Designer tiers.
+
+Each player template selects a separate appearance that inherits the original customization variables, skeletons and animation links. The new shape pairs and pattern selectors start at zero. The 324 additions include 148 paired sliders, 112 selectors and 64 color pickers. Three redundant swatches were consolidated, one on the female Twi'lek and one on each Zabrak. This brings the total from 465 to 786 panel entries while retaining all original bindings. The male Twi'lek has brow weights on the close head mesh for the eyebrow arch emote. The player changes leave NPC assets, species descriptions, attribute budgets and profession bonuses alone.
+
+When testing, compare an existing character with a new one. Check age and each pattern with clothing on and off, switch styles, try a facial emote and repeat after an Image Designer session and a relog.
 
 ### Age in character creation and Image Designer
 
@@ -111,7 +138,7 @@ The 22 species from Abyssin through Quarren now have **Pattern** and **Marking C
 | Togruta | Six additional face patterns and eight settings each for montrals, front lekku and rear lekku |
 | Weequay | Six additional face patterns and braid arrangements, eight ridge patterns and eight hand patterns |
 
-The ten original playable species retain their existing controls, player models and hairstyles. The regional overlays keep the original material passes and use the same geometry, including its facial animations. In the first position, hands and rear fins still follow the shared base. On female models with a new Hand Pattern slider, look for Complexion or Skin Pattern under Markings, or under Grooming for Nautolan. Wrist Fur Color appears under Fur.
+The regional overlays keep the original material passes and use the same geometry, including its facial animations. In the first position, hands and rear fins still follow the shared base. On female models with a new Hand Pattern slider, look for Complexion or Skin Pattern under Markings, or under Grooming for Nautolan. Wrist Fur Color appears under Fur.
 
 ### Chiss
 
@@ -354,7 +381,7 @@ All three choices stay locked to the female icon. Each witch has 47 controls and
 
 **Pattern** has 18 positions including an unmarked face. The first seven Nightsister and first six Singing Mountain Clan Witch positions retain their original order and saved marking colors. The new face paint effects add a separate pass over the face, lips, brows, eye makeup and cheeks. This lets markings cross these regions while age and complexion change independently. Keep both sizes of the `pc_face_paint` effect with the `pc_face_age` pixel programs.
 
-The two witches and female Chiss share 38 Human styles and 30 dyeable player styles. The latter include replacements for the three fixed-color clan styles. A character wearing an old fixed-color item can select the replacement in Image Designer to dye it. The original NPC items and the Human hairstyle menu are unchanged. Some thin braids lose detail at the farthest viewing distance.
+The two witches and female Chiss share 38 Human styles and 30 dyeable player styles. The latter include replacements for the three fixed-color clan styles. A character wearing an old fixed-color item can select the replacement in Image Designer to dye it. The original NPC items keep their existing appearance. Human and clan creation unlocks are independent. Some thin braids lose detail at the farthest viewing distance.
 
 Palliduvan keeps the species' face, white skin, hands, hair and antenna. A separate player body replaces the fixed costume. New characters receive starter clothing and profession equipment. Existing characters keep their inventory and may need to equip clothes.
 

@@ -7,7 +7,7 @@ import struct
 import zlib
 
 from build import HEADER, OUTPUT, RECORD, filename_crc
-from verify_creation import check_menu, chunks, registered_models
+from verify_creation import ORIGINAL_MODELS, check_menu, chunks, registered_models
 
 
 def archive_index(path):
@@ -172,6 +172,38 @@ def check_player_face(read, species, gender, sat, paths):
         raise ValueError(f"Unused facial joints in {head}: {sorted(required - weighted)}")
 
 
+def moving_joints(data):
+    """Exclude identity tracks which reference a joint but leave it at rest."""
+    compressed = data[8:12] == b"CKAT"
+    fmt = "<BhB3h" if compressed else "<BiI3i"
+    identity = bytes.fromhex("9f9f9ffffce73f") if compressed else struct.pack("<4f", 1, 0, 0, 0)
+    values = dict(fields(data))
+    for tag, block in fields(data):
+        if tag != b"XFIN":
+            continue
+        name, _, record = block.partition(b"\0")
+        rotation, index, translation, *offsets = struct.unpack(fmt, record)
+        i = index * len(identity)
+        if (rotation or translation or values[b"SROT"][i:i + len(identity)] != identity
+                or any(abs(struct.unpack_from("<f", values[b"STRN"], j * 4)[0]) > 1e-5 for j in offsets)):
+            yield name.lower()
+
+
+def check_original_face(read, sat, paths, actions, bones, table, moving):
+    base = sat.replace("/pc_", "/")
+    if dict(chunks(read(sat), 24))[b"LATX"] != dict(chunks(read(base), 24))[b"LATX"]:
+        raise ValueError(f"Changed native animation tables for {sat}")
+    head = f"appearance/mesh/{Path(sat).stem}_head_l0.mgn"
+    parts = dict(chunks(read(head), 24))
+    names = parts[b"XFNM"].rstrip(b"\0").lower().split(b"\0")
+    weighted = {names[i] for i, weight in struct.iter_unpack("<If", parts[b"TWDT"]) if weight > 0}
+    skeleton, lat = paths[-2:]
+    animated = weighted & bones(skeleton)
+    for action in actions:
+        if not any(animated & moving(clip.decode().lower()) for clip in table(lat).get(action, ())):
+            raise ValueError(f"No weighted facial movement for {action} on {head}")
+
+
 def main():
     index, original = load_archives()
 
@@ -211,6 +243,12 @@ def main():
             raise ValueError(f"Unknown animation format in {path}")
         return {v.split(b"\0")[0].lower() for t, v in fields(data) if t == b"XFIN"}
 
+    @lru_cache(None)
+    def moving(path):
+        return set(moving_joints(read(path)))
+
+    faces = {action for action in required if action.startswith("face_")}
+    checked = 0
     check_menu()
     for species, genders in registered_models().items():
         for gender in genders:
@@ -223,6 +261,9 @@ def main():
                 raise ValueError(f"Incomplete animation links in {sat}")
             if species in PLAYER_BODY_TABLES:
                 check_player_face(read, species, gender, sat, paths)
+            if species in ORIGINAL_MODELS:
+                check_original_face(read, sat, paths, faces, bones, table, moving)
+                checked += 1
             resolved = set()
             for skeleton, lat in zip(paths[::2], paths[1::2]):
                 for name, clips in table(lat).items():
@@ -232,6 +273,7 @@ def main():
                         resolved.add(name)
             if required - resolved:
                 raise ValueError(f"Unresolved actions on {sat} {sorted(required - resolved)}")
+    print(f"{len(faces)} facial actions drive weighted joints on all {checked} original player models")
     print(f"{len(requested)} actions, {len(required)} logical animations and "
           f"{tracks.cache_info().currsize} clips resolved across the roster")
 
