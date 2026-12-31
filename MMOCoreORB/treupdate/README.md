@@ -69,17 +69,50 @@ The [roster](creation_roster.md) lists the individual sliders and colors on each
 
 **Body Pattern** has four settings independent of Age and Complexion. The first uses the original skin. Skin Accent Color controls the tint on exposed body skin and hands. Abyssin and Aqualish keep their original Body pickers, with Skin Accent Color under Markings. The other models have it under Body. The shared body pattern variable is `index_texture` except on Firrerreo and Gotal, where hair or horns already use that variable. Those models use `index_style_beard` for their body pattern to retain the original saved selections.
 
-**Markings** uses a separate four-position selector for the species-specific pattern. The dye for a marking is easiest to see after choosing one of the patterned settings. Face Accent Color affects facial details independently of the body. Changes to the 12 custom species leave the ten original playable species' controls, player models and hair styles alone.
+Character creation and Image Designer share 2,178 controls on the 51 custom models. The table below summarizes the additions. The [full roster](creation_roster.md) lists every slider and swatch selector. A control is counted once per model. A longer list of options within a selector adds no controls.
+
+The 22 species from Abyssin through Quarren now have **Pattern** and **Marking Color**. Position 1 restores the unmarked face. The next 11 designs use a separate texture layer, so a player can keep their complexion and age. **Eye Detail** offers four choices on the previously missing models. On Kel Dor, **Lens Detail** changes the mask lenses. Swatches can be on a different panel from their pattern. For a new regional pattern, choose a nonzero setting before adjusting the dye.
+
+| Species | Additional choices |
+| --- | --- |
+| Abyssin | Fur highlights and dye, eight ear patterns |
+| Aqualish | Tusk tips and dye, hand markings, separate male wrist fur color |
+| Arcona | Crest edge patterns and color, hand markings |
+| Bith | Eight dome patterns |
+| Cerean | Ponytail streaks, male moustache color and female lip style |
+| Chiss | Hair trim, more skin and eye colors, female hairstyles |
+| Duros | Neck markings and dye, hand markings |
+| Feeorin | Separate chin tendril patterns and dye |
+| Firrerreo | Eight hair streak patterns, brow and lip styles and dyes |
+| Gotal | Separate wrist fur color |
+| Gran | Center eye color and stalk bands |
+| Gungan | Ear tip patterns and dye |
+| Iktotchi | Eight horn patterns with rings and asymmetric bands |
+| Ishi Tib | Beak patterns, fin patterns and dye |
+| Kel Dor | Lens finishes and respirator wear on all three masks |
+| Klatooinian | Separate rear horn color |
+| Kubaz | Snout tip patterns, goggle finishes and a larger eye palette |
+| Marauder | Brow and lip styles and dyes, male beard markings |
+| Nautolan | Eye rim and lip styles and dyes, hand markings |
+| Neimoidian | Eye rims and neck markings with independent dyes, lip style and hand markings |
+| Nikto | Lip style and hand markings |
+| Quarren | Hand markings and rear fin patterns over the shared base |
+| Nightsister and Singing Mountain Clan Witch | Hair trim and six additional clan designs with matching hand sigils |
+| Palliduvan | Six additional face patterns and four ponytail patterns with matching metal finishes |
+| Togruta | Six additional face patterns and eight settings each for montrals, front lekku and rear lekku |
+| Weequay | Six additional face patterns and braid arrangements, eight ridge patterns and eight hand patterns |
+
+The ten original playable species retain their existing controls, player models and hairstyles. The regional overlays keep the original material passes and use the same geometry, including its facial animations. In the first position, hands and rear fins still follow the shared base. On female models with a new Hand Pattern slider, look for Complexion or Skin Pattern under Markings, or under Grooming for Nautolan. Wrist Fur Color appears under Fur.
 
 ### Chiss
 
-The male model has 32 controls and the female model has 33. Both retain their existing hairstyles and hair colors. Skin Color appears once under Body. The skin and eye pickers use the eight real swatches in each Chiss palette. The new controls include complexion, body pattern, skin and face accents, brow height, eye tilt and depth, bridge width, nose tip, cheek height, chin depth, lower face height and ear tilt.
+Male Chiss have 36 controls and females have 37. Both palettes retain their original eight entries and add 24 shades. Female Chiss can choose from 29 styles at creation and 68 with Image Designer. The additional 30 styles use the same skill tiers as the two witches. Some have bangs that cover the eyes. Hair Trim Color changes fabric ties or metal accents on styles that support the second dye.
 
 Chiss have player-only customization records, mesh links and skin shaders. Their face and wrinkle maps change together. Age stays visible with bump mapping off, and complexion can change without affecting age.
 
 ### Abyssin
 
-Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. The male model has 34 controls and the female has 35. The new shape sliders cover brow height and depth, eye depth, chin and dome depth, head width and height, ear tilt, cheek height and muzzle depth. The ear markings and complexion have separate selectors and dyes.
+Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. The male model has 39 controls and the female has 40. The new shape sliders cover brow height and depth, eye depth, chin and dome depth, head width and height, ear tilt, cheek height and muzzle depth. The ear markings and complexion have separate selectors and dyes.
 
 Both models use the NGE Abyssin head texture at `texture/pc_abyssin_head.dds` through `shader/pc_abyssin_head.sht` and `shader/pc_abyssin_head_sm.sht`. These player-only paths preserve the original NPC appearance. Complexion and age have separate texture layers. The native skin is the first setting for both.
 
@@ -96,11 +129,11 @@ Character creation and Image Designer share the following controls.
 
 Both player appearances use copies of the Aqualish 01 meshes. The existing Aqualish Lua registrations load the new shared player templates. NPCs retain their original models. Character creation and Image Designer read the same controls.
 
-Both models have 35 controls. Eye tilt and depth, jaw width, tusk sweep, head width and height, dome depth, cheek height, chin depth, muzzle length and bridge width supplement the original shapes. The male keeps facial fur length and color. The female has chin length and torso controls.
+The male model has 42 controls and the female has 41. Eye tilt and depth, jaw width, tusk sweep, head width and height, dome depth, cheek height, chin depth, muzzle length and bridge width supplement the original shapes. The male keeps facial fur length and color. The female has chin length and torso controls.
 
 **Eyes and Nose → Eye Color** offers 32 clickable swatches in both menus. Existing eye indices 0–2 retain the original black, green or teal, and violet choices. Skin Color uses the 48 swatches in the original palette.
 
-**Body → Skin Pattern** retains the three original choices for the face, body, hands and tusks. The four Body Pattern settings add markings on top of these choices. Markings includes Tusk Pattern and Tusk Accent Color. Cosmetic includes Tusk Color. The tusk surfaces have their own material at all four detail levels. The spotted male pattern retains the original fur underneath the sideburns at the closest two detail levels.
+**Skin Pattern** retains the three original choices for the face, body, hands and tusks. The four Body Pattern settings add markings on top of these choices. Markings includes Tusk Pattern and Tusk Accent Color. Cosmetic includes Tusk Color. The tusk surfaces have their own material at all four detail levels. The spotted male pattern retains the original fur underneath the sideburns at the closest two detail levels.
 
 The male length slider affects the facial strands and leaves the hand fur in place. The female torso uses the matching Human torso adjustment on the Aqualish body, retaining the Aqualish textures. The most distant model omits the strands and torso adjustment just as the base meshes do.
 
@@ -108,7 +141,7 @@ The male length slider affects the facial strands and leaves the hand fur in pla
 
 Both models use species ID 10 and player-specific appearances. The female uses the Human female body shape with a fitted Arcona head, hands and feet. Both models use Arcona textures, including exposed skin on clothing. The male starts in shirt `s04` and the female in dress `s06`.
 
-Character creation and Image Designer share 33 controls on the male and 34 on the female.
+Character creation and Image Designer share 39 controls on the male and 40 on the female.
 
 | Panel | Both models | Female only |
 | --- | --- | --- |
@@ -122,7 +155,7 @@ Character creation and Image Designer share 33 controls on the male and 34 on th
 
 ### Bith
 
-The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 33 controls on the male and 34 on the female.
+The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 36 controls on the male and 37 on the female.
 
 | Panel | Both models | Female only |
 | --- | --- | --- |
@@ -140,7 +173,7 @@ The male neck and wrists follow the adjoining meshes at all weights. The female 
 
 ### Cerean
 
-The male keeps the native Cerean textures and starter shirt. The female uses the Human female rig and starter dress with a reshaped Cerean crown and skin detail fitted from the male texture. Her skin and highlight palettes keep the same 48 creation slots with adjusted tones. Both models have a separate 32-color eye picker. Character creation and Image Designer offer 33 male controls and 38 female controls.
+The male keeps the native Cerean textures and starter shirt. The female uses the Human female rig and starter dress with a reshaped Cerean crown and skin detail fitted from the male texture. Her skin and highlight palettes keep the same 48 creation slots with adjusted tones. Both models have a separate 32-color eye picker. Character creation and Image Designer offer 38 male controls and 43 female controls.
 
 | Panel | Both models | Male only | Female only |
 | --- | --- | --- | --- |
@@ -163,7 +196,7 @@ Use the matching server code with this TRE. On load, existing male Cerean player
 
 Both species have distinct male and female player appearances. The female models use reshaped species heads fitted to the female player skeleton and body. Duros keep their native hands. Feeorin use the head and tendrils from Nym with a separate player body and hands. The skin visible through clothing uses the `body` and `body_sm` shaders named after each player appearance.
 
-Character creation and Image Designer share 33 male and 34 female Duros controls, and 34 male and 35 female Feeorin controls.
+Character creation and Image Designer share 39 male and 40 female controls for each species.
 
 | Panel | Both species | Duros | Feeorin |
 | --- | --- | --- | --- |
@@ -173,13 +206,13 @@ Character creation and Image Designer share 33 male and 34 female Duros controls
 | Cosmetic | — | Dome width, height, depth and slope, temple width, cheek height and lower face height | Tendril length, spread, thickness, curl, sweep and color, chin tendril length and chin depth |
 | Markings | — | Dome pattern and accent color | Tendril pattern and accent color |
 
-Each model has four complexions and four independent ages. The two skin controls have 64 base and 32 accent swatches. Eye Color has 32 swatches. The 64 Feeorin tendril colors apply to the long strands. The short chin tendrils follow skin color. All colors are stored on the player. Neither species requires a hair item.
+Each model has four complexions and four independent ages. The two skin controls have 64 base and 32 accent swatches. Eye Color has 32 swatches. The 64 Feeorin tendril colors apply to the long strands. The short chin tendrils follow skin color until a chin pattern is selected. All colors are stored on the player. Neither species requires a hair item.
 
 On login, Core3 moves a saved male Duros skin color from private ID 42 to shared ID 20. An existing shared selection takes priority. The palette and default index 53 are unchanged. Existing Feeorin keep their gear and get no automatic replacement for the old built-in outfit.
 
 ### Firrerreo and Gotal
 
-Character creation and Image Designer share 35 male and 36 female Firrerreo controls, plus 37 male and 38 female Gotal controls. Both species use player-specific heads and clothing materials. The female models use the female player skeleton with fitted heads, necks and hands. Gotal now has a single Lua registration for each gender in `humanoid_players.lua`. The male keeps the previous template path, skills and attributes.
+Character creation and Image Designer share 42 male and 43 female Firrerreo controls, plus 41 male and 42 female Gotal controls. Both species use player-specific heads and clothing materials. The female models use the female player skeleton with fitted heads, necks and hands. Gotal now has a single Lua registration for each gender in `humanoid_players.lua`. The male keeps the previous template path, skills and attributes.
 
 | Panel | Firrerreo | Gotal |
 | --- | --- | --- |
@@ -189,13 +222,13 @@ Character creation and Image Designer share 35 male and 36 female Firrerreo cont
 | Cosmetic | Head width, chin depth, nose tip, ear tilt, hair length, volume and sweep | Head width and height, horn length, spread and thickness, beard length and fullness, fur tuft color and forehead accent color |
 | Markings | Hair and cheek patterns, hair color and highlight color | Horn and forehead patterns, horn color and horn accent color |
 
-Each model has four ages, four complexions and four hair or horn patterns. These selectors use separate variables. The swept hair, horns and fur are built into the models. Their colors are saved on the character without a hair item. Turn the preview sideways to see the highlight patterns. The Gotal fur tufts appear at the first three detail levels. Age also lightens the beard and cheek fur.
+Each model has four ages, four complexions and either eight Firrerreo hair patterns or four Gotal horn patterns. These selectors use separate variables. The swept hair, horns and fur are built into the models. Their colors are saved on the character without a hair item. Turn the preview sideways to see the highlight patterns. The Gotal fur tufts appear at the first three detail levels. Age also lightens the beard and cheek fur.
 
 Both species have 32 eye swatches and 64 base skin swatches. The Gotal palette keeps its existing indexes and default of 1. Character creation and every Image Designer tier now use the full 64-entry palette. The previous table offered 36 at creation and up to 256 in Image Designer.
 
 ### Gran and Gungan
 
-Gran have 37 male and 38 female controls. Gungans have 36 male and 37 female controls. Both menus use the same settings. The female models have reshaped heads fitted to the female face and body skeletons. Gran retain their three eyes and native hands. The standard Gungan uses a wearable player body with a fitted neck and long ears. The separate Ankura Gungan remains disabled for new characters.
+Gran have 42 male and 43 female controls. Gungans have 41 male and 42 female controls. Both menus use the same settings. The female models have reshaped heads fitted to the female face and body skeletons. Gran retain their three eyes and native hands. The standard Gungan uses a wearable player body with a fitted neck and long ears. The separate Ankura Gungan remains disabled for new characters.
 
 | Panel | Both species | Gran | Gungan |
 | --- | --- | --- | --- |
@@ -213,7 +246,7 @@ On the first login after a Core3 rebuild, the male Gungan moves the saved skin c
 
 ### Iktotchi and Ishi Tib
 
-Character creation and Image Designer share 36 male and 37 female Iktotchi controls, plus 37 male and 38 female Ishi Tib controls. Each female has a reshaped head and native hands fitted to the female player body. Both original male templates keep their shared skin, weight and muscle settings. Ishi Tib now use the shared Lua registration for both genders.
+Character creation and Image Designer share 39 male and 40 female Iktotchi controls, plus 43 male and 44 female Ishi Tib controls. Each female has a reshaped head and native hands fitted to the female player body. Both original male templates keep their shared skin, weight and muscle settings. Ishi Tib now use the shared Lua registration for both genders.
 
 | Panel | Both species | Iktotchi | Ishi Tib |
 | --- | --- | --- | --- |
@@ -223,11 +256,11 @@ Character creation and Image Designer share 36 male and 37 female Iktotchi contr
 | Cosmetic | Head width and height | Horn length, spread, thickness, sweep and tip curl, crown accent color | Fin length and spread, chin spike, crest length and width |
 | Markings | Two pattern selectors and two colors | Horn pattern, crown pattern, horn color and horn accent color | Crest pattern, stalk pattern, crest color and crest accent color |
 
-Each of the five selectors for complexion, age, body pattern and the two markings has four independent settings. Rotate the preview to see the crown or crest. The body pattern continues onto the hands. Neither species requires a hair item. Both have 32 eye swatches. Iktotchi keep their 64 skin swatches. The Ishi Tib skin picker now matches the 28 colors in its original palette at every Image Designer tier.
+The Iktotchi horn selector has eight settings. Complexion, age, body pattern, crown, crest and stalk patterns each have four. Rotate the preview to see the crown or crest. The body pattern continues onto the hands. Neither species requires a hair item. Both have 32 eye swatches. Iktotchi keep their 64 skin swatches. The Ishi Tib skin picker now matches the 28 colors in its original palette at every Image Designer tier.
 
 ### Kel Dor and Klatooinian
 
-Character creation and Image Designer share 38 male and 39 female Kel Dor controls, plus a choice of three masks. Klatooinian have 36 male and 37 female controls. Both species use their own hands and skin on the player body. The female models have reshaped heads and a separate torso adjustment. Existing male characters keep their shared skin, weight and muscle settings.
+Character creation and Image Designer share 42 male and 43 female Kel Dor controls, plus a choice of three masks. Klatooinian have 40 male and 41 female controls. Both species use their own hands and skin on the player body. The female models have reshaped heads and a separate torso adjustment. Existing male characters keep their shared skin, weight and muscle settings.
 
 | Panel | Both species | Kel Dor | Klatooinian |
 | --- | --- | --- | --- |
@@ -244,7 +277,7 @@ Kel Dor masks use the hair slot. Each gender has three fitted styles that follow
 
 ### Kubaz and Marauder
 
-Kubaz have 38 male and 39 female controls, plus optional goggles. The new female model has a narrower head, a shorter snout and a softer brow. Marauders have 37 controls on each model. The original male and female heads retain their distinct hairstyles. All four models have 21 paired shape controls and separate four-step selectors for age, complexion, body pattern and two types of markings.
+Kubaz have 43 male and 44 female controls, plus optional goggles. The new female model has a narrower head, a shorter snout and a softer brow. Marauders have 45 male and 44 female controls. The original male and female heads retain their distinct hairstyles. All four models have 21 paired shape controls and separate four-step selectors for age, complexion, body pattern and two types of markings.
 
 | Panel | Shared controls | Kubaz | Marauder |
 | --- | --- | --- | --- |
@@ -256,13 +289,13 @@ Kubaz have 38 male and 39 female controls, plus optional goggles. The new female
 | Mask | — | Removable goggles, frame and lens colors | — |
 | Grooming | — | — | Hair pattern, hair color and highlight color |
 
-Kubaz keep the original 64 skin tones and 12 eye colors. Goggles occupy the hair slot and are fitted separately for each model. Both start with goggles in the preview. Remove them under **Mask** to see the eye controls clearly. The character keeps the frame and lens colors when the goggles are removed. The player lenses use a translucent effect that responds to the lens dye.
+Kubaz keep the original 64 skin tones and the first 12 eye swatches in a palette of 256. Goggles occupy the hair slot and are fitted separately for each model. Both start with goggles in the preview. Remove them under **Mask** to see the eye controls clearly. The character keeps the frame and lens colors when the goggles are removed. The player lenses use a translucent effect that responds to the lens dye.
 
 Marauder hair shares vertices with the scalp. The shape controls adjust the ponytail or long hair in place. The beard and sideburns have their own dye. Both models retain the original skin and hair color variables. Creation offers 48 skin, 20 hair and 32 eye colors. Image Designer unlocks up to 256 colors for each. The male age detail uses the difference between the native young and old faces.
 
 ### Nautolan and Neimoidian
 
-Creation and Image Designer share 40 male and 41 female Nautolan controls, and 37 male and 38 female Neimoidian controls. Each model has 21 paired shape sliders. The female bodies have a separate torso slider. Both species keep their own hands.
+Creation and Image Designer share 47 male and 48 female Nautolan controls, and 45 male and 46 female Neimoidian controls. Each model has 21 paired shape sliders. The female bodies have a separate torso slider. Both species keep their own hands.
 
 | Panel | Shared controls | Nautolan | Neimoidian |
 | --- | --- | --- | --- |
@@ -273,7 +306,7 @@ Creation and Image Designer share 40 male and 41 female Nautolan controls, and 3
 | Markings | Eye detail | Tendril and tip patterns, tendril color and accent | Cheek and crown patterns with independent colors |
 | Grooming | — | Band pattern, band and trim colors | — |
 
-**Eye Color** has 32 swatches. **Eye Detail** changes the iris or pupil pattern independently of the color. Each pattern selector has four positions. Turn the Nautolan to see the tendril tips and the bands behind the shoulders. The bands are part of the tendrils and use the character's dyes. Neither species needs a hair item.
+**Eye Color** has 32 swatches. **Eye Detail** changes the iris or pupil pattern independently of the color. Eye Detail has four positions. Turn the Nautolan to see the tendril tips and the bands behind the shoulders. The bands are part of the tendrils and use the character's dyes. Neither species needs a hair item.
 
 Both native skin palettes contain 64 colors. Nautolan skin keeps its existing indices. The Neimoidian skin palette is entry 255 in the one-byte range table in the asset customization manager. All 255 entries are now in use. Reuse existing types for additional bindings.
 
@@ -281,7 +314,7 @@ The player Neimoidian now wears regular equipment in place of the fixed robe. Ne
 
 ### Nikto and Quarren
 
-Character creation and Image Designer share 43 controls per male and 44 per female. Each model has 21 paired head and facial sliders, 11 color pickers and eight four-position selectors, including Age. Age starts at the youngest stage and stays out of randomization. Both models use the species' own textures and hands. The horns, fins and tendrils are part of the head and require no hair item.
+Character creation and Image Designer share 47 controls per male and 48 per female. Each model has 21 paired head and facial sliders, 12 color pickers and eleven discrete selectors, including Age. Age starts at the youngest stage and stays out of randomization. Both models use the species' own textures and hands. The horns, fins and tendrils are part of the head and require no hair item.
 
 | Panel | Shared controls | Nikto | Quarren |
 | --- | --- | --- | --- |
@@ -294,11 +327,11 @@ Character creation and Image Designer share 43 controls per male and 44 per fema
 
 **Eye Color** offers 256 swatches. **Eye Detail** selects the pupil pattern independently. Each skin palette has 64 swatches at every Image Designer tier. The first 20 Nikto and 24 Quarren swatches retain their original values and positions. These two palettes are shared with NPCs, so NPCs that pick from the full palette can also use the new colors.
 
-Quarren fins and tendrils have separate base colors. Select the same swatch as the skin to match them. The trim and pattern cover both sides of each fin. Turn the model to see the neck markings behind the fins.
+Quarren fins and tendrils have separate base colors. Select the same swatch as the skin to match them. Rear Fin Pattern adds a separate layer over the shared fin trim and pattern. Turn the model to see the neck markings behind the fins.
 
 ### Nightsister, Palliduvan and Singing Mountain Clan Witch
 
-All three choices stay locked to the female icon. Each witch has 46 controls and a separate hairstyle picker. Palliduvan has 48 controls and a built-in ponytail. Character creation and Image Designer share the controls.
+All three choices stay locked to the female icon. Each witch has 47 controls and a separate hairstyle picker. Palliduvan has 48 controls and a built-in ponytail. Character creation and Image Designer share the controls.
 
 | Panel | What to adjust |
 | --- | --- |
@@ -310,15 +343,15 @@ All three choices stay locked to the female icon. Each witch has 46 controls and
 | Hair | Each witch has 29 styles at creation and 68 with Image Designer, plus a bald option. Hair color belongs to the selected item. |
 | Grooming | Palliduvan hair pattern, base color and tip color |
 
-**Pattern** has 12 positions including an unmarked face. The first seven Nightsister and first six Singing Mountain Clan Witch positions retain their original order and saved marking colors. The new face paint effects add a separate pass over the face, lips, brows, eye makeup and cheeks. This lets markings cross these regions while age and complexion change independently. Keep both sizes of the `pc_face_paint` effect with the `pc_face_age` pixel programs.
+**Pattern** has 18 positions including an unmarked face. The first seven Nightsister and first six Singing Mountain Clan Witch positions retain their original order and saved marking colors. The new face paint effects add a separate pass over the face, lips, brows, eye makeup and cheeks. This lets markings cross these regions while age and complexion change independently. Keep both sizes of the `pc_face_paint` effect with the `pc_face_age` pixel programs.
 
-The two witches share 38 Human styles and 30 dyeable player styles. The latter include replacements for the three fixed-color clan styles. A character wearing an old fixed-color item can select the replacement in Image Designer to dye it. The original NPC items and the Human hairstyle menu are unchanged. Some thin braids lose detail at the farthest viewing distance.
+The two witches and female Chiss share 38 Human styles and 30 dyeable player styles. The latter include replacements for the three fixed-color clan styles. A character wearing an old fixed-color item can select the replacement in Image Designer to dye it. The original NPC items and the Human hairstyle menu are unchanged. Some thin braids lose detail at the farthest viewing distance.
 
 Palliduvan keeps the species' face, white skin, hands, hair and antenna. A separate player body replaces the fixed costume. New characters receive starter clothing and profession equipment. Existing characters keep their inventory and may need to equip clothes.
 
 ### Togruta and Weequay
 
-Both species have 47 controls on the male model and 48 on the female model. Character creation and Image Designer share these controls, including 12 color pickers, 21 paired shape sliders, four ages and 12 face patterns. The female models also have a torso slider. The male Togruta has shorter lekku and taller montrals. The female Weequay has a narrower jaw and softer brow.
+Both species have 47 controls on the male model and 48 on the female model. Character creation and Image Designer share these controls, including 12 color pickers, 21 paired shape sliders, four ages and 18 face patterns. The female models also have a torso slider. The male Togruta has shorter lekku and taller montrals. The female Weequay has a narrower jaw and softer brow.
 
 | Panel | Shared controls | Togruta | Weequay |
 | --- | --- | --- | --- |
@@ -331,7 +364,7 @@ Both species have 47 controls on the male model and 48 on the female model. Char
 
 Choose **Grooming** to compare the Togruta head-tails from the front and back. The light areas of the lekku follow Marking Color. The original female Togruta keeps her private marking dye and skin indices. Both species have 64 skin colors and 256 eye colors. The first 32 Weequay skin colors retain their original order.
 
-Each Weequay has 11 braid arrangements and a shaved setting at the end of the slider. Males start with all seven braids and females with two. The hair, metal bands and tips use the same visibility mask. The braids belong to the head mesh and use player variables in Image Designer.
+Each Weequay has 17 braid arrangements and a shaved setting at position 12. Males start with all seven braids and females with two. The hair, metal bands and tips use the same visibility mask. The braids belong to the head mesh and use player variables in Image Designer.
 
 ### Outfits and animation
 
@@ -388,13 +421,14 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 9. Switch between both Cereans, click **Next** and try **Random All**. Check the male beard and ponytail at maximum weight, check the female ponytail controls in **Grooming** and try all four age settings. Test the tallest and widest crowns with hats, partial helmets and full helmets. Check gloves and bare wrists at different distances. Confirm the eye, hair and beard colors stay independent. Have a master Image Designer change the ponytail length, width and dye and age on both models, then verify the appearance after relogging.
 10. Check Age at all four settings on both models of each species in the Age table. Try bump mapping on and off, change the Aqualish pattern and Bith complexion, then compare the Image Designer preview with the saved face after logging back in. Confirm that Random All keeps the chosen age.
 11. For Duros and Feeorin, switch genders, select **Next** and try **Random All** on each model. Change professions and check exposed skin at the neckline, wrists and ankles. Try gloves and a helmet, then remove the outfit and check the bare body. Compare the Image Designer preview with the saved appearance after logging back in. Check an existing male Feeorin with and without his equipped gear.
-12. For Firrerreo and Gotal, try both genders and all four patterns under **Markings**. Check color changes from the front and side. Combine them with **Body → Age** and **Body → Complexion**. Try the longest hair or horns with a helmet and a high collar. Verify that an existing male Gotal retains skin color and body shape after login.
+12. For Firrerreo and Gotal, try both genders and the eight Firrerreo hair patterns and four Gotal horn patterns under **Markings**. Check color changes from the front and side. Combine them with **Body → Age** and **Body → Complexion**. Try the longest hair or horns with a helmet and a high collar. Verify that an existing male Gotal retains skin color and body shape after login.
 13. For Gran and Gungan, switch genders and try **Next** and **Random All**. Try the largest eyes and longest stalks with the widest horns or ears. Check helmets, high collars and gloves. Test the four patterns on the hands independently of the horns or ears. With an Image Designer, adjust the colors, shape and age, then check the result after logging back in. Confirm that an existing male Gungan retains his skin color and can equip and remove a shirt.
 14. Switch genders on Iktotchi and Ishi Tib, select **Next** and try **Random All**. Use the side and rear views to check each marking separately. Test eye color, winks and yawns, then try the longest horns, stalks and fins with helmets and high collars. Check bare wrists and gloves at different distances. Use Image Designer to change the patterns and the face accent, then confirm that the saved colors and patterns persist after logging back in.
 15. Try both genders of Kel Dor and Klatooinian. Select **Next**, try **Random All** and compare the four age and pattern settings. Change the lens, mask and trim colors independently, then switch between the three masks. Check the fit at maximum horn and tendril sizes with a helmet and high collar. Try a wink, a smile and a yawn. Have an Image Designer change a mask, the colors and a pattern, then verify the appearance after logging back in.
-16. Compare existing and newly created characters for Abyssin through Gungan. In both menus, try body and head markings independently with contrasting swatches, then change age. On Chiss, check complexion, hairstyle changes and the eight skin and eye colors. On Aqualish, check that tusk colors stay off the neck. Test a wink, a scowl and a yawn before and after saving the new appearance.
+16. Compare existing and newly created characters for Abyssin through Gungan. In both menus, try body and head markings independently with contrasting swatches, then change age. On Chiss, check complexion, hairstyle changes and all 32 skin and 32 eye swatches. On Aqualish, check that tusk colors stay off the neck. Test a wink, a scowl and a yawn before and after saving the new appearance.
 17. Switch genders on Kubaz and Marauder and try **Next** and **Random All**. Remove and replace the goggles, then test frame, lens and eye dyes independently. Compare the snout in profile at both extremes. For Marauder, turn to the side to check hair length and sweep and try contrasting hair, beard and highlight colors. Check age, a wink and a yawn on all four models. Change goggles and markings in Image Designer, save and check the results after logging back in.
 18. Try both genders of Nautolan and Neimoidian in creation and Image Designer. Check **Next** and **Random All**, then compare eye detail, eye color, complexion and age. Turn the Nautolan to check the bands and tendril tips at the shortest and longest settings. Check the Neimoidian lip, cheek and crown colors separately. Try a wink, smile and yawn, check gloves and clothing, then log back in to confirm the saved settings.
 19. Try **Next**, **Random All** and Image Designer on both genders of Nikto and Quarren. Set different colors on each Nikto horn and tip, then try Quarren fin trim, fang color, neck markings and tendril tips. Compare Age with Eye Detail and complexion held fixed. Check gloves and starter clothes, try a wink and yawn at close range, then log back in to check the saved colors and shapes.
-20. Select Nightsister, Palliduvan and Singing Mountain Clan Witch. Confirm the female icon stays locked through **Next** and **Random All**. Check all 12 face pattern positions, the eye color picker and age in both menus. Switch witch hairstyles, dye the hair and zoom out. Adjust the Palliduvan ponytail and try gloves and a different shirt. Check a wink, smile and yawn at close range, then log back in to verify the saved choices.
+20. Select Nightsister, Palliduvan and Singing Mountain Clan Witch. Confirm the female icon stays locked through **Next** and **Random All**. Check all 18 face pattern positions, the eye color picker and age in both menus. Switch witch hairstyles, dye the hair and zoom out. Adjust the Palliduvan ponytail and try gloves and a different shirt. Check a wink, smile and yawn at close range, then log back in to verify the saved choices.
 21. Try both models of Togruta and Weequay in creation and Image Designer. Compare the shortest and longest lekku in side view. Change braid style through the shaved setting and check that all bands disappear. Test **Next**, **Random All**, a wink and a yawn. Check armor clearance during a turn and confirm the saved shapes and colors after logging back in.
+22. In both menus, try a Chiss hairstyle with a cloth tie, then metal trim and a style without trim. Check that the second picker follows the selected item. On Gran, change the middle eye independently. Try each Kel Dor mask and Kubaz goggles. Save an Image Designer change and check it again after relogging.
