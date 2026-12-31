@@ -1737,16 +1737,6 @@ object_creature_player_shared_nightsister_female = SharedCreatureObjectTemplate:
 	clientTemplateFileName = "object/creature/player/shared_nightsister_female.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_nightsister_female, "object/creature/player/shared_nightsister_female.iff")
 
---Nikto male
-object_creature_player_shared_nikto_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_nikto_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_nikto_male, "object/creature/player/shared_nikto_male.iff")
-
---Quarren male
-object_creature_player_shared_quarren_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_quarren_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_quarren_male, "object/creature/player/shared_quarren_male.iff")
-
 --SMC female
 object_creature_player_shared_smc_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_smc_female.iff"}

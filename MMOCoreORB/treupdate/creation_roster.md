@@ -2,19 +2,19 @@
 
 ## Available for new characters
 
-The menu offers 37 species and 67 models. Only species with both models have an active gender toggle.
+The menu offers 37 species and 69 models. Only species with both models have an active gender toggle.
 
 | Available models | Species |
 | --- | --- |
-| Both (30) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Kel Dor, Klatooinian, Kubaz, Marauder, Mon Calamari, Nautolan, Neimoidian, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
-| Male only (3) | Nikto, Quarren, Weequay |
+| Both (32) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Kel Dor, Klatooinian, Kubaz, Marauder, Mon Calamari, Nautolan, Neimoidian, Nikto, Quarren, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
+| Male only (1) | Weequay |
 | Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
 
 ## Full catalog
 
 The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
-All 167 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 169 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests, masks or goggles and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
@@ -155,11 +155,13 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Neimoidian | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, crown height, crown depth, chin depth, cheek height, brow depth, eye detail, cheek pattern, crown pattern | skin, skin accent, eye, face accent, lip, cheek pattern, crown accent | — |
 | Neimoidian | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, crown height, crown depth, chin depth, cheek height, brow depth, eye detail, cheek pattern, crown pattern | skin, skin accent, eye, face accent, lip, cheek pattern, crown accent | — |
 | Nightsister | Female | 0.83–1.08 | muscle, weight, eye size, eye angle, nose length, nose width, nose protrusion, lips, mouth, chin, jaw, cheeks, ears, pattern | skin, hair, marking | 18 |
-| Nikto | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Nikto | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, brow horn length, cheek horn length, chin depth, horn spread, horn sweep, eye detail, cheek pattern, crown pattern, brow horn pattern, cheek horn pattern | skin, skin accent, eye, face accent, lip, brow horn tip, cheek horn tip, cheek pattern, crown accent, brow horn, cheek horn | — |
+| Nikto | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, brow horn length, cheek horn length, chin depth, horn spread, horn sweep, eye detail, cheek pattern, crown pattern, brow horn pattern, cheek horn pattern | skin, skin accent, eye, face accent, lip, brow horn tip, cheek horn tip, cheek pattern, crown accent, brow horn, cheek horn | — |
 | Ortolan | Male | 0.73–0.87 | — | skin | — |
 | Palliduvan | Female | 0.90–1.10 | — | — | — |
 | Palowick | Female | 0.90–1.10 | — | primary, secondary | — |
-| Quarren | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Quarren | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, fin height, fin sweep, cheek width, jaw width, chin length, mouth width, fin length, head width, head height, tendril length, tendril spread, chin depth, tendril volume, tendril sweep, eye detail, tendril pattern, tip pattern, fin pattern, neck pattern | skin, skin accent, eye, face accent, neck accent, tendril tip, fang, tendril, tendril accent, fin, fin trim | — |
+| Quarren | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, fin height, fin sweep, cheek width, jaw width, chin length, mouth width, fin length, head width, head height, tendril length, tendril spread, chin depth, tendril volume, tendril sweep, eye detail, tendril pattern, tip pattern, fin pattern, neck pattern | skin, skin accent, eye, face accent, neck accent, tendril tip, fang, tendril, tendril accent, fin, fin trim | — |
 | Rodian | Male | 0.81–0.94 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, jaw, cheeks, ears, sensors | skin, eye, nose, frill tip | 9 |
 | Rodian | Female | 0.78–0.92 | muscle, weight, torso, eye size, eye shape, nose length, nose width, nose protrusion, lips, mouth, jaw, cheeks, ears, sensors | skin, eye, nose, hair, hair trim | 8 |
 | Selonian | Both | 0.90–1.10 | — | fur | — |
