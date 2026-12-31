@@ -2455,6 +2455,11 @@ void CreatureObjectImplementation::notifyLoadFromDatabase() {
 		// Preserve the original Duros skin swatch on the new shared player materials.
 		constexpr uint8 privateSkin = 42, sharedSkin = 20;
 		customizationVariables.migrateVariable(privateSkin, sharedSkin);
+	} else if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/gungan_male.iff")) {
+		// The original Gungan used private color 1 for skin and a fixed white accent.
+		constexpr uint8 privateSkin = 2, sharedSkin = 20, fixedAccent = 34;
+		customizationVariables.migrateVariable(privateSkin, sharedSkin);
+		customizationVariables.removeVariable(fixedAccent);
 	} else if (getServerObjectCRC() == STRING_HASHCODE("object/creature/player/cerean_male.iff")) {
 		// The original player mesh used private skin and tinted the beard with the hair.
 		constexpr uint8 privateSkin = 42, sharedSkin = 20, hair = 1, beard = 31;

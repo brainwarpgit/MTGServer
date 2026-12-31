@@ -2,19 +2,19 @@
 
 ## Available for new characters
 
-The menu offers 37 species and 58 models. Only species with both models have an active gender toggle.
+The menu offers 37 species and 60 models. Only species with both models have an active gender toggle.
 
 | Available models | Species |
 | --- | --- |
-| Both (21) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Human, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
-| Male only (12) | Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
+| Both (23) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
+| Male only (10) | Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
 | Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
 
 ## Full catalog
 
 The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
-All 158 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 160 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
@@ -120,8 +120,10 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Geonosian | Male | 0.90–1.10 | — | body | — |
 | Gotal | Male | 0.89–1.11 | muscle, weight, complexion, age, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, muzzle length, muzzle protrusion, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, horn length, horn spread, horn thickness, beard length, beard fullness, horn pattern | skin, skin accent, eye, fur tuft, horn, horn accent | — |
 | Gotal | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, muzzle length, muzzle protrusion, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, horn length, horn spread, horn thickness, beard length, beard fullness, horn pattern | skin, skin accent, eye, fur tuft, horn, horn accent | — |
-| Gran | Male | 0.89–1.11 | muscle, weight | skin | — |
-| Gungan | Male | 0.89–1.11 | — | skin | — |
+| Gran | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, stalk tilt, stalk length, top eye height, stalk thickness, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, ear length, ear spread, ear width, horn length, horn spread, horn pattern | skin, skin accent, eye, eye stalk, ear, horn, horn accent | — |
+| Gran | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, stalk tilt, stalk length, top eye height, stalk thickness, muzzle length, muzzle width, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, ear length, ear spread, ear width, horn length, horn spread, horn pattern | skin, skin accent, eye, eye stalk, ear, horn, horn accent | — |
+| Gungan | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, stalk length, stalk angle, brow height, snout width, snout length, snout depth, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, ear length, ear spread, ear width, ear sweep, ear tip curl, ear pattern | skin, skin accent, eye, eye stalk, ear, ear accent | — |
+| Gungan | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, stalk length, stalk angle, brow height, snout width, snout length, snout depth, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, ear length, ear spread, ear width, ear sweep, ear tip curl, ear pattern | skin, skin accent, eye, eye stalk, ear, ear accent | — |
 | Human | Male | 0.89–1.11 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyebrows, facial hair | skin, eye, hair, facial hair | 20 |
 | Human | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyeshadow, eyebrows | skin, eye, eye shadow, lip, hair, eyebrow | 15 |
 | Hutt | Male | 0.89–1.11 | — | skin | — |
