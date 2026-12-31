@@ -1712,11 +1712,6 @@ object_creature_player_shared_hutt_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_hutt_female.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_hutt_female, "object/creature/player/shared_hutt_female.iff")
 
---Togruta female
-object_creature_player_shared_togruta_female = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_togruta_female.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_togruta_female, "object/creature/player/shared_togruta_female.iff")
-
 --Chiss female
 object_creature_player_shared_chiss_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_chiss_female.iff"}
@@ -1731,11 +1726,6 @@ ObjectTemplates:addClientTemplate(object_creature_player_shared_chiss_male, "obj
 object_creature_player_shared_devaronian_male = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_devaronian_male.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_devaronian_male, "object/creature/player/shared_devaronian_male.iff")
-
---Weequay male
-object_creature_player_shared_weequay_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_weequay_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_weequay_male, "object/creature/player/shared_weequay_male.iff")
 
 --Aqualish female
 object_creature_player_shared_aqualish_female = SharedCreatureObjectTemplate:new {

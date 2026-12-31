@@ -68,12 +68,10 @@ includeFile("creature/player/rodian_male.lua")
 includeFile("creature/player/sullustan_female.lua")
 includeFile("creature/player/sullustan_male.lua")
 includeFile("creature/player/talz_male.lua") --Talz male
-includeFile("creature/player/togruta_female.lua") --Togruta female
 includeFile("creature/player/trandoshan_female.lua")
 includeFile("creature/player/trandoshan_male.lua")
 includeFile("creature/player/twilek_female.lua")
 includeFile("creature/player/twilek_male.lua")
-includeFile("creature/player/weequay_male.lua") --Weequay male
 includeFile("creature/player/wookiee_female.lua")
 includeFile("creature/player/wookiee_male.lua")
 includeFile("creature/player/zabrak_female.lua")

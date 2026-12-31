@@ -2,21 +2,22 @@
 
 ## Available for new characters
 
-The menu offers 37 species and 69 models. Only species with both models have an active gender toggle.
+The menu offers 37 species and 71 models. Only species with both models have an active gender toggle.
 
 | Available models | Species |
 | --- | --- |
-| Both (32) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Kel Dor, Klatooinian, Kubaz, Marauder, Mon Calamari, Nautolan, Neimoidian, Nikto, Quarren, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
-| Male only (1) | Weequay |
-| Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
+| Both (34) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Kel Dor, Klatooinian, Kubaz, Marauder, Mon Calamari, Nautolan, Neimoidian, Nikto, Quarren, Rodian, Sullustan, Togruta, Trandoshan, Twi'lek, Weequay, Wookiee, Zabrak |
+| Female only (3) | Nightsister, Palliduvan, Singing Mountain Clan Witch |
 
 ## Full catalog
 
 The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
-All 169 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 171 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests, masks or goggles and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
+
+Weequay braids are part of the head mesh. The **Braid Style** slider includes eleven arrangements and a shaved option. The style count below covers separate wearable items.
 
 The first two tables cover 43 experimental choices currently disabled for creation.
 
@@ -170,7 +171,8 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Sullustan | Female | 0.89–1.03 | muscle, weight, torso, eye size, eye shape, nose length, nose width, age, brow, head shape, jaw, cheeks, ear shape, ears, chin, chin length, lips, mouth, jowl, freckles, eyeshadow, pattern | skin, eye, eye shadow, lip, pattern | — |
 | Talz | Male | 1.10–1.30 | — | skin, fur | — |
 | Togorian | Male | 0.90–1.10 | pattern | fur, marking | — |
-| Togruta | Female | 0.83–1.08 | muscle, weight, torso | skin, marking | — |
+| Togruta | Male | 0.89–1.11 | muscle, weight, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, cheek width, jaw width, chin length, mouth width, lip fullness, nose length, nose tip width, head width, head height, chin depth, montral height, montral spread, eye detail, complexion, pattern, eyeshadow, lip style, neck pattern, front lekku length, rear lekku length, montral pattern, front lekku, rear lekku | skin, skin accent, eye, eye shadow, face accent, lip, montral stripes, montral base, neck accent, marking, front stripes, rear stripes | — |
+| Togruta | Female | 0.83–1.08 | muscle, weight, torso, age, body pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, cheek width, jaw width, chin length, mouth width, lip fullness, nose length, nose tip width, head width, head height, chin depth, montral height, montral spread, eye detail, complexion, pattern, eyeshadow, lip style, neck pattern, front lekku length, rear lekku length, montral pattern, front lekku, rear lekku | skin, skin accent, eye, eye shadow, face accent, lip, montral stripes, montral base, neck accent, marking, front stripes, rear stripes | — |
 | Toydarian | Male | 0.90–1.10 | — | primary, secondary, eye | — |
 | Trandoshan | Male | 1.03–1.25 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, chin, jaw, cheeks | skin, eye | 5 |
 | Trandoshan | Female | 1.00–1.22 | muscle, weight, eye size, eye shape, nose length, nose width, nose protrusion, chin, jaw, cheeks | skin, eye | 8 |
@@ -179,7 +181,8 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Twi'lek | Male | 0.92–1.11 | muscle, weight, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, pattern | skin, marking, eye | 4 |
 | Twi'lek | Female | 0.89–1.08 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyeshadow, eyebrows, pattern | skin, marking, eye, eye shadow, lip, eyebrow | 4 |
 | Ugnaught | Male | 0.80–0.97 | — | skin, hair | — |
-| Weequay | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Weequay | Male | 0.89–1.11 | muscle, weight, age, body pattern, hand pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, cheek width, jaw width, chin length, mouth width, lip fullness, nose length, nose tip width, head width, head height, chin depth, braid length, braid spread, braid sweep, ridge depth, eye detail, complexion, pattern, eyeshadow, lip style, neck pattern, ridge pattern, braid style | skin, skin accent, eye, eye shadow, face accent, lip, ridge, band, neck accent, marking, hair, hair tips | — |
+| Weequay | Female | 0.83–1.08 | muscle, weight, torso, age, body pattern, hand pattern, eye size, eye shape, eye spacing, eye tilt, eye depth, brow height, bridge width, cheek width, jaw width, chin length, mouth width, lip fullness, nose length, nose tip width, head width, head height, chin depth, braid length, braid spread, braid sweep, ridge depth, eye detail, complexion, pattern, eyeshadow, lip style, neck pattern, ridge pattern, braid style | skin, skin accent, eye, eye shadow, face accent, lip, ridge, band, neck accent, marking, hair, hair tips | — |
 | Whiphid | Both | 0.90–1.10 | — | fur, skin | — |
 | Wookiee | Male | 1.11–1.28 | muscle, weight, head size, eye size, eye shape, nose length, nose width, mouth, chin, jaw, cheeks, brow, pattern, nose protrusion | fur, marking, eye | — |
 | Wookiee | Female | 1.08–1.25 | muscle, weight, head size, eye size, eye shape, nose length, nose width, mouth, chin, jaw, cheeks, brow, pattern, nose protrusion | fur, marking, eye | — |

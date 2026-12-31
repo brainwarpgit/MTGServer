@@ -748,7 +748,7 @@ def check_face_controls(key, appearance, panels, palettes, *, complexion=False, 
         tiers = [columns, size, 16, 96, 16, 128, 16, 160, 16, 192, 16, 224, 16, 256] if tiered else [columns, size] * 7
         if bindings[variable_path(variable)] != (path, default) or settings != [tiers]:
             raise ValueError(f"Incorrect palette or swatch count for {key}/{variable}")
-        if (palette.startswith("pc_") and not tiered) or palette in ("npc_skin_nikto", "npc_skin_quarren"):
+        if (palette.startswith("pc_") and not tiered) or palette in ("npc_skin_nikto", "npc_skin_quarren", "npc_weequay_m"):
             data = read(path)
             header = struct.pack("<4sI8sIHH", b"RIFF", 16 + size * 4, b"PAL data", 4 + size * 4, 0x300, size)
             if len(data) != 24 + size * 4 or not data.startswith(header):
@@ -889,7 +889,7 @@ def check_bith(gender, appearance):
 
 BODY_PATTERN_SPECIES = ("gran", "gungan", "iktotchi", "ishi_tib", "kel_dor", "klatooinian",
                         "kubaz", "marauder", "nautolan", "neimoidian", "nikto", "quarren",
-                        "nightsister", "smc", "palliduvan")
+                        "nightsister", "smc", "palliduvan", "togruta", "weequay")
 
 
 def player_map_dimensions(species, part, suffix):
@@ -1727,6 +1727,164 @@ def check_nikto_quarren(species, gender, appearance):
     check_humanoid_meshes(species, gender, appearance, facial, palettes)
 
 
+def check_togruta_weequay(species, gender, appearance):
+    """Check the player faces, built-in braids and head-tails at every detail level."""
+    togruta = species == "togruta"
+    female = gender == "female"
+    key = f"{species}_{gender}"
+    base = f"pc_{species}"
+    player = f"{base}_{gender[0]}"
+    if appearance != f"appearance/{player}.sat":
+        raise ValueError(f"Wrong player appearance for {key}")
+    panels = {
+        "eyes_nose": {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+                      "eye_tilt": "sensor", "eye_depth": "nosedepth", "brow_height": "brow", "bridge_width": "nosewidth"},
+        "face": {"cheek_width": "cheeks", "jaw_width": "jaw", "chin_length": "chinsize", "mouth_width": "lipwidth",
+                 "nose_length": "noselength", "nose_tip_width": "nosesize", "lip_volume": "lipfullness"},
+        "cosmetic": {"head_width": "headsize", "head_height": "head", "chin_depth": "chin"},
+    }
+    # The original Togruta saves use the private marking dye, not the shared slot of the same name.
+    ink = "2" if togruta else "tat"
+    controls = {
+        "body_pattern": ("body", "hslider", "index_texture"),
+        "color_eyes": ("eyes_nose", "color", "index_color_eye"),
+        "color_eye_shadow": ("eyes_nose", "color", "index_color_eyeshadow"),
+        "color_lip": ("face", "color", "index_color_lips"),
+        "color_face_accent": ("face", "color", "index_color_4"),
+        "complexion": ("markings", "hslider", "index_style_beard"),
+        "eye_detail": ("markings", "hslider", "index_style_eyebrow"),
+        "eyeshadow": ("markings", "hslider", "index_style_eyeshadow"),
+        "lip_style": ("markings", "hslider", "index_style_freckles"),
+        "pattern": ("markings", "hslider", "index_texture_1"),
+        "neck_pattern": ("markings", "hslider", "index_style_beard_2"),
+        "color_neck_accent": ("markings", "color", "index_color_patterns"),
+        "color_markings": ("markings", "color", f"index_color_{ink}"),
+    }
+    white = "npc_dark_trooper_phase2"
+    palettes = [
+        ("index_color_pattern", white, 0, 8, 64),
+        ("index_color_4", white, 0, 8, 64),
+        ("index_color_eye", "pc_eye_arcona", 11 if togruta else 12, 16, 256),
+    ]
+    accents = {"eyeshadow": 3, "lips": 14 if togruta else 7, "patterns": 12 if togruta else 6}
+    painted = {"head", "eyeshadow", "lips"}
+    materials = {
+        "body": ("index_texture", ("skin", "pattern")),
+        "hands": ("index_texture" if togruta else "index_style_tattoo", ("skin", "pattern")),
+        "head": ("index_style_beard", ("skin", "4")),
+        "eyes": ("index_style_eyebrow", ("eye",)),
+        "eyeshadow": ("index_style_eyeshadow", ("skin", "eyeshadow")),
+        "lips": ("index_style_freckles", ("skin", "lips")),
+        "neck": ("index_style_beard_2", ("skin", "patterns")),
+    }
+    if togruta:
+        panels["cosmetic"].update(montral_height="ears", montral_spread="ear")
+        panels["grooming"] = {"front_lekku_length": "beard", "rear_lekku_length": "lipfulness"}
+        controls.update(montral_pattern=("grooming", "hslider", "index_style_tattoo"),
+                        front_lekku_pattern=("grooming", "hslider", "index_patterns"),
+                        rear_lekku_pattern=("grooming", "hslider", "index_style_hair"),
+                        color_montral_stripes=("cosmetic", "color", "index_color_tattoo"),
+                        color_crest_base=("cosmetic", "color", "index_color_tat"),
+                        color_front_stripes=("grooming", "color", "index_color_3"),
+                        color_rear_stripes=("grooming", "color", "index_color_5"))
+        palettes.extend([("index_color_skin", "npc_togruta", 23, 8, 64),
+                         ("index_color_2", "npc_togruta", 1, 8, 64),
+                         ("index_color_tat", white, 0, 8, 64)])
+        accents.update({"tattoo": 27, "3": 27, "5": 27})
+        materials.update(montrals=("index_style_tattoo", ("tat", "tattoo")),
+                         lekku=("index_patterns", ("2", "3")), back=("index_style_hair", ("2", "5")))
+    else:
+        panels["cosmetic"].update(braid_length="ears", braid_spread="ear", braid_sweep="beard", ridge_depth="lipfulness")
+        controls.update(hand_pattern=("body", "hslider", "index_style_tattoo"),
+                        ridge_pattern=("markings", "hslider", "index_patterns"),
+                        braid_style=("grooming", "hslider", "index_style_hair"),
+                        color_ridges=("cosmetic", "color", "index_color_tattoo"),
+                        color_bands=("cosmetic", "color", "index_color_3"),
+                        color_hair=("grooming", "color", "index_color_hair"),
+                        color_hair_tips=("grooming", "color", "index_color_5"))
+        palettes.extend([("index_color_skin", "npc_weequay_m", 6 if female else 1, 8, 64),
+                         ("index_color_tat", "pc_tat_zab", 6, 8, 64)])
+        accents.update({"tattoo": 6, "hair": 7, "3": 8, "5": 7})
+        painted.add("ridges")
+        materials["ridges"] = ("index_patterns", ("skin", "tattoo"))
+        for part, color in (("hair", "hair"), ("bands", "3"), ("tips", "5")):
+            materials[part] = ("index_style_hair", (color,))
+    palettes.extend((f"index_color_{n}", "pc_arcona_accent", default, 4, 32) for n, default in accents.items())
+    dyes = {name: (pal, default) for name, pal, default, _, _ in palettes}
+    private = {"index_texture_1", "index_patterns", "index_age", "index_style_freckles", "index_style_eyebrow",
+               "index_style_eyeshadow", "index_style_tattoo"}
+    private.update(dyes.keys() - {"index_color_skin", "index_color_pattern", "index_color_3"})
+    counts = {"index_texture_1": 12, "index_style_hair": 4 if togruta else 12}
+    sizes = {("/private/" if var in private else "/shared_owner/") + var: counts.get(var, 4)
+             for _, kind, var in controls.values() if kind == "hslider"}
+    facial = check_face_controls(key, appearance, panels, palettes, extra_controls=controls,
+                                 texture_counts=sizes, private=private)
+
+    def stem(part):
+        if part == "body" or (not togruta and female and part not in ("eyes", "mouth")):
+            return f"{player}_{part}"
+        return f"{base}_{part}"
+
+    for part, level, suffix, mesh, shaders, blends in player_meshes(appearance):
+        head = part == "head"
+        parts = (set(materials) - {"body"}) | {"mouth"} if head else {"body"}
+        expected = {f"shader/{stem(p)}{suffix}.sht" for p in parts}
+        shapes = set(facial) if head else set()
+        # Togruta head-tails follow body shape changes at the shoulders and chest.
+        if part == "body" or (head and (togruta or (not female and level < 3))):
+            shapes.add("blend_fat")
+            if level < 3:
+                shapes.update(("blend_skinny", "blend_muscle"))
+                if female:
+                    shapes.add("blend_flat_chest")
+        if expected != shaders or shapes != blends:
+            raise ValueError(f"Incorrect surfaces or shape controls in {mesh}: {expected ^ shaders}, {shapes ^ blends}")
+
+    for suffix in ("", "_sm"):
+        mouth = read(f"shader/{stem('mouth')}{suffix}.sht")
+        texture = "togruta_f_mouth" if togruta else f"pc_weequay_mouth{suffix}"
+        if mouth[8:12] != b"SSHT" or f"texture/{texture}.dds\0".encode() not in mouth:
+            raise ValueError(f"Incorrect mouth texture for {key}")
+        for part, (selector, colors) in materials.items():
+            path = f"shader/{stem(part)}{suffix}.sht"
+            forms = {v[:4]: v[4:] for tag, v in chunks(read(path), 24) if tag == b"FORM"}
+            braid = part in ("hair", "bands", "tips")
+            texture = stem("body") if part == "body" else f"{base}_{'braid' if braid else part}"
+            layers = [(b"NIAM", selector, texture)]
+            if part in painted:
+                colors = (*colors, ink)
+                layers += [(b"ATED", "index_age", base + "_age"), (b"KNIF", "index_texture_1", base + "_paint")]
+                if f"effect\\pc_face_paint{suffix}.eft\0".encode() not in forms[b"SSHT"]:
+                    raise ValueError(f"Missing face paint effect in {path}")
+            slots = []
+            for tag, color in zip((b"NIAM", b"BEUH", b"KNIF"), colors):
+                name = f"index_color_{color}"
+                palette, default = dyes[name]
+                slots.append((b"PAL ", name.encode() + bytes((0, name in private)) + tag
+                              + f"palette/{palette}.pal\0".encode() + struct.pack("<i", default)))
+            if list(chunks(forms[b"TFAC"])) != slots:
+                raise ValueError(f"Incorrect dye slots in {path}")
+            names, selectors = [], []
+            for tag, variable, series in layers:
+                count = counts.get(variable, 4)
+                images = player_texture_series(series, suffix, 1, count)
+                if braid:
+                    # All three sections switch together, including the fully shaved style.
+                    if female:
+                        images[0], images[9] = images[9], images[0]
+                    if b"h_alpha.eft" not in forms[b"SSHT"] or any(read(images[-1][:-1].decode())[131::4]):
+                        raise ValueError(f"Incorrect braid visibility in {path}")
+                if images[0] not in forms[b"SSHT"]:
+                    raise ValueError(f"Incorrect default texture in {path}")
+                if variable == "index_age":
+                    size = 64 if suffix else 256
+                    check_age_maps([n[:-1].decode() for n in images], (size, size))
+                selectors.append(tag + struct.pack("<hh", len(names), count) + variable.encode()
+                                 + bytes((0, variable in private, 0, 0)))
+                names.extend(images)
+            check_texture_selectors(path, forms, names, selectors)
+
+
 def check_duros_feeorin(species, gender, appearance):
     key = f"{species}_{gender}"
     duros = species == "duros"
@@ -2143,7 +2301,7 @@ def check_templates(models):
     # The shared registration also grants access to gender-appropriate humanoid gear.
     witches = ("nightsister", "smc")
     female_only = (*witches, "palliduvan")
-    human_templates = ("nautolan", "neimoidian", "nikto", "quarren", *female_only)
+    human_templates = ("nautolan", "neimoidian", "nikto", "quarren", "togruta", "weequay", *female_only)
     for name in human_templates:
         required = {"female"} if name in female_only else {"male", "female"}
         if {gender for species, gender in players if species == name} != required:
@@ -2358,6 +2516,8 @@ def check_templates(models):
             check_nautolan_neimoidian(name, gender, appearance.decode())
         elif name in ("nikto", "quarren"):
             check_nikto_quarren(name, gender, appearance.decode())
+        elif name in ("togruta", "weequay"):
+            check_togruta_weequay(name, gender, appearance.decode())
         elif name in ("nightsister", "smc", "palliduvan"):
             check_female_customization(name, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))

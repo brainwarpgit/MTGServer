@@ -36,15 +36,15 @@ The client reads both appearance fields in `ui/ui_avatardata.inc` before the sel
 
 The species list in `ui/ui_avatar_creation.inc` keeps the original button visible. It sets `Enabled` and `GetsInput` together and uses `RStyleDisabled` for the fixed icon. The normal button style retains the player's choice for species with both options.
 
-To check the menu, select Duros, Weequay, Togruta and Feeorin in order. Weequay should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Feeorin should retain the gender selected on Duros and allow switching again. Repeat starting with the other Duros gender.
+To check the menu, switch genders on Togruta and Weequay, then select Nightsister. Clicking the fixed female icon or pressing Space should leave it unchanged. Return to Togruta and check that the toggle works again.
 
 ### Roster and customization
 
-The menu offers **37 species and 69 models**. Thirty-two species have both models. Weequay is male only and four species are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+The menu offers **37 species and 71 models**. Thirty-four species have both models. Nightsister, Palliduvan and Singing Mountain Clan Witch remain female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 137 player templates for 109 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The eight earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 141 player templates for 111 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The six earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
@@ -52,12 +52,12 @@ Models that offer both hairstyles and a bald option need a starting hairstyle in
 
 ### Age in character creation and Image Designer
 
-Both models of each species below have four age settings. The first uses the base face for that model. Random and Random All leave age alone. The control uses `/private/index_age` (ID 36, values 0–3) and requires face skill 12 in Image Designer.
+Each available model of the species below has four age settings. The first uses the base face for that model. Random and Random All leave age alone. The control uses `/private/index_age` (ID 36, values 0–3) and requires face skill 12 in Image Designer.
 
 | Menu location | Species |
 | --- | --- |
 | Face → Age | Cerean |
-| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch |
+| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta, Weequay |
 
 Age is under Body on models that use all seven Face sliders for shape controls. Both menus keep Cerean age under Face.
 
@@ -316,11 +316,28 @@ The two witches share 38 Human styles and 30 dyeable player styles. The latter i
 
 Palliduvan keeps the species' face, white skin, hands, hair and antenna. A separate player body replaces the fixed costume. New characters receive starter clothing and profession equipment. Existing characters keep their inventory and may need to equip clothes.
 
+### Togruta and Weequay
+
+Both species have 47 controls on the male model and 48 on the female model. Character creation and Image Designer share these controls, including 12 color pickers, 21 paired shape sliders, four ages and 12 face patterns. The female models also have a torso slider. The male Togruta has shorter lekku and taller montrals. The female Weequay has a narrower jaw and softer brow.
+
+| Panel | Shared controls | Togruta | Weequay |
+| --- | --- | --- | --- |
+| Body | Height, muscle, weight, female torso, age, body pattern, skin and skin accent colors | Hands follow body pattern | Independent hand pattern |
+| Eyes and Nose | Eye size, shape, spacing, tilt and depth, brow height, bridge width, eye and eye shadow colors | — | — |
+| Face | Nose length and tip width, cheeks, jaw, chin, mouth and lip shapes, face accent and lip colors | — | — |
+| Cosmetic | Head width and height, chin depth | Montral height, spread, base and stripe colors | Ridge depth and color, braid length, spread, sweep and band color |
+| Markings | Complexion, eye detail, eye shadow, lip style, face and neck patterns and their colors | The first face pattern keeps the original markings. The second clears them. | Ridge pattern. The first face pattern is unmarked. |
+| Grooming | — | Montral pattern, front and rear lekku lengths, patterns and stripe colors | Braid style, hair and tip colors |
+
+Choose **Grooming** to compare the Togruta head-tails from the front and back. The light areas of the lekku follow Marking Color. The original female Togruta keeps her private marking dye and skin indices. Both species have 64 skin colors and 256 eye colors. The first 32 Weequay skin colors retain their original order.
+
+Each Weequay has 11 braid arrangements and a shaved setting at the end of the slider. Males start with all seven braids and females with two. The hair, metal bands and tips use the same visibility mask. The braids belong to the head mesh and use player variables in Image Designer.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan and Singing Mountain Clan Witch use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta and Weequay use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
 - The first expansion from 44 to 84 choices added 47 player models. Firrerreo, Gungan and Palliduvan use the normal profession wardrobe. The other 44 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
 - The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
@@ -349,15 +366,17 @@ Nikto and Quarren use the head and neck reaction cues and a gender-specific face
 
 Nightsister, Palliduvan and Singing Mountain Clan Witch use the full player gesture table. Their close-up heads have 14 facial joints for eye, lid, brow, lip and jaw motion.
 
+Togruta and Weequay combine the player head and neck reactions with 14 facial joints on each close-up mesh. A small opening may remain during blinks on wide eye settings. The longer braids and lekku follow the chest and head during motion.
+
 Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
 
 `verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
 
-For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto and Quarren. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
+For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Togruta and Weequay. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
 
 ### In-game checks
 
-1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Try Duros, Weequay, Togruta and Feeorin to test all three gender settings.
+1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Switch between Togruta and Weequay and check the fixed female icon on Nightsister.
 2. Try both Sullustans. Check the bare head, randomization, the original age slider and the absence of a hairstyle picker in creation and Image Designer. Try a shared Human and Chiss style and the Kel Dor masks.
 3. Log in with an existing character from a disabled species and check equipment and stats.
 
@@ -378,3 +397,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 18. Try both genders of Nautolan and Neimoidian in creation and Image Designer. Check **Next** and **Random All**, then compare eye detail, eye color, complexion and age. Turn the Nautolan to check the bands and tendril tips at the shortest and longest settings. Check the Neimoidian lip, cheek and crown colors separately. Try a wink, smile and yawn, check gloves and clothing, then log back in to confirm the saved settings.
 19. Try **Next**, **Random All** and Image Designer on both genders of Nikto and Quarren. Set different colors on each Nikto horn and tip, then try Quarren fin trim, fang color, neck markings and tendril tips. Compare Age with Eye Detail and complexion held fixed. Check gloves and starter clothes, try a wink and yawn at close range, then log back in to check the saved colors and shapes.
 20. Select Nightsister, Palliduvan and Singing Mountain Clan Witch. Confirm the female icon stays locked through **Next** and **Random All**. Check all 12 face pattern positions, the eye color picker and age in both menus. Switch witch hairstyles, dye the hair and zoom out. Adjust the Palliduvan ponytail and try gloves and a different shirt. Check a wink, smile and yawn at close range, then log back in to verify the saved choices.
+21. Try both models of Togruta and Weequay in creation and Image Designer. Compare the shortest and longest lekku in side view. Change braid style through the shaved setting and check that all bands disappear. Test **Next**, **Random All**, a wink and a yawn. Check armor clearance during a turn and confirm the saved shapes and colors after logging back in.
