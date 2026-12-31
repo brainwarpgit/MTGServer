@@ -44,7 +44,7 @@ The menu offers **37 species and 69 models**. Thirty-two species have both model
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 135 player templates for 107 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 10 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 137 player templates for 109 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The eight earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
@@ -57,7 +57,7 @@ Both models of each species below have four age settings. The first uses the bas
 | Menu location | Species |
 | --- | --- |
 | Face → Age | Cerean |
-| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren |
+| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch |
 
 Age is under Body on models that use all seven Face sliders for shape controls. Both menus keep Cerean age under Face.
 
@@ -296,13 +296,33 @@ Character creation and Image Designer share 43 controls per male and 44 per fema
 
 Quarren fins and tendrils have separate base colors. Select the same swatch as the skin to match them. The trim and pattern cover both sides of each fin. Turn the model to see the neck markings behind the fins.
 
+### Nightsister, Palliduvan and Singing Mountain Clan Witch
+
+All three choices stay locked to the female icon. Each witch has 46 controls and a separate hairstyle picker. Palliduvan has 48 controls and a built-in ponytail. Character creation and Image Designer share the controls.
+
+| Panel | What to adjust |
+| --- | --- |
+| Body | Height, muscle, weight, torso, age, complexion, body pattern, skin and skin accent colors |
+| Eyes and Nose | Eye and nose shapes, eye color and eye shadow color |
+| Face | Mouth, chin, jaw and cheek shapes, lip and cheek colors |
+| Cosmetic | Additional head and facial proportions, eyebrows and face accent colors. The Palliduvan ponytail length and volume are here. |
+| Markings | Face pattern and marking color, eye detail, eyeshadow, eyebrows, lip style, cheek pattern and neck pattern. The second color changes the witches' neck accent or the Palliduvan hair band and antenna. |
+| Hair | Each witch has 29 styles at creation and 68 with Image Designer, plus a bald option. Hair color belongs to the selected item. |
+| Grooming | Palliduvan hair pattern, base color and tip color |
+
+**Pattern** has 12 positions including an unmarked face. The first seven Nightsister and first six Singing Mountain Clan Witch positions retain their original order and saved marking colors. The new face paint effects add a separate pass over the face, lips, brows, eye makeup and cheeks. This lets markings cross these regions while age and complexion change independently. Keep both sizes of the `pc_face_paint` effect with the `pc_face_age` pixel programs.
+
+The two witches share 38 Human styles and 30 dyeable player styles. The latter include replacements for the three fixed-color clan styles. A character wearing an old fixed-color item can select the replacement in Image Designer to dye it. The original NPC items and the Human hairstyle menu are unchanged. Some thin braids lose detail at the farthest viewing distance.
+
+Palliduvan keeps the species' face, white skin, hands, hair and antenna. A separate player body replaces the fixed costume. New characters receive starter clothing and profession equipment. Existing characters keep their inventory and may need to equip clothes.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto and Quarren use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan and Singing Mountain Clan Witch use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
-- The first expansion from 44 to 84 choices added 47 player models. Firrerreo and Gungan use the normal profession wardrobe. The other 45 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
+- The first expansion from 44 to 84 choices added 47 player models. Firrerreo, Gungan and Palliduvan use the normal profession wardrobe. The other 44 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
 - The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
 - The male Dulok uses player-only loincloth and shoulder meshes. Both original garments hide the hand regions, even though neither garment contains replacement hand geometry. Their player copies no longer hide the hands or the front of the torso.
 - Gorax, Graul, Rancor and Wampa have smaller player meshes, skeletons and animation clips. Keep the matching player `.ans` files under `appearance/animation/` when packaging this group.
@@ -326,6 +346,8 @@ Kubaz pair head and neck reactions with facial motion at close range. Their eyel
 Nautolan use the glance cues. Neimoidian use the head and neck reaction cues. At close range, both have moving eyes, lids, brows, lips and jaws. The eyelids share the edges of the eye sockets, so blinking narrows the eyes without closing them completely.
 
 Nikto and Quarren use the head and neck reaction cues and a gender-specific face skeleton. The closest head meshes use 14 facial joints. Blinks and winks narrow the eyes and may leave them partly open. Watch the Nikto jaw and the base of the Quarren tendrils during mouth movements.
+
+Nightsister, Palliduvan and Singing Mountain Clan Witch use the full player gesture table. Their close-up heads have 14 facial joints for eye, lid, brow, lip and jaw motion.
 
 Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
 
@@ -355,3 +377,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 17. Switch genders on Kubaz and Marauder and try **Next** and **Random All**. Remove and replace the goggles, then test frame, lens and eye dyes independently. Compare the snout in profile at both extremes. For Marauder, turn to the side to check hair length and sweep and try contrasting hair, beard and highlight colors. Check age, a wink and a yawn on all four models. Change goggles and markings in Image Designer, save and check the results after logging back in.
 18. Try both genders of Nautolan and Neimoidian in creation and Image Designer. Check **Next** and **Random All**, then compare eye detail, eye color, complexion and age. Turn the Nautolan to check the bands and tendril tips at the shortest and longest settings. Check the Neimoidian lip, cheek and crown colors separately. Try a wink, smile and yawn, check gloves and clothing, then log back in to confirm the saved settings.
 19. Try **Next**, **Random All** and Image Designer on both genders of Nikto and Quarren. Set different colors on each Nikto horn and tip, then try Quarren fin trim, fang color, neck markings and tendril tips. Compare Age with Eye Detail and complexion held fixed. Check gloves and starter clothes, try a wink and yawn at close range, then log back in to check the saved colors and shapes.
+20. Select Nightsister, Palliduvan and Singing Mountain Clan Witch. Confirm the female icon stays locked through **Next** and **Random All**. Check all 12 face pattern positions, the eye color picker and age in both menus. Switch witch hairstyles, dye the hair and zoom out. Adjust the Palliduvan ponytail and try gloves and a different shirt. Check a wink, smile and yawn at close range, then log back in to verify the saved choices.

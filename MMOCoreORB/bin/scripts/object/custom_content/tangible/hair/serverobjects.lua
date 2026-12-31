@@ -46,3 +46,4 @@
 includeFile("custom_content/tangible/hair/gungan/serverobjects.lua")
 includeFile("custom_content/tangible/hair/kel_dor/serverobjects.lua")
 includeFile("custom_content/tangible/hair/kubaz/serverobjects.lua")
+includeFile("custom_content/tangible/hair/witch/serverobjects.lua")

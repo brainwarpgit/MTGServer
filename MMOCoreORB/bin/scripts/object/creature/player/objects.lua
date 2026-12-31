@@ -1732,16 +1732,6 @@ object_creature_player_shared_devaronian_male = SharedCreatureObjectTemplate:new
 	clientTemplateFileName = "object/creature/player/shared_devaronian_male.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_devaronian_male, "object/creature/player/shared_devaronian_male.iff")
 
---Nightsister female
-object_creature_player_shared_nightsister_female = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_nightsister_female.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_nightsister_female, "object/creature/player/shared_nightsister_female.iff")
-
---SMC female
-object_creature_player_shared_smc_female = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_smc_female.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_smc_female, "object/creature/player/shared_smc_female.iff")
-
 --Weequay male
 object_creature_player_shared_weequay_male = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_weequay_male.iff"}
