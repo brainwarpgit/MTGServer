@@ -36,15 +36,15 @@ The client reads both appearance fields in `ui/ui_avatardata.inc` before the sel
 
 The species list in `ui/ui_avatar_creation.inc` keeps the original button visible. It sets `Enabled` and `GetsInput` together and uses `RStyleDisabled` for the fixed icon. The normal button style retains the player's choice for species with both options.
 
-To check the menu, select Duros, Kel Dor, Togruta and Feeorin in order. Kel Dor should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Feeorin should retain the gender selected on Duros and allow switching again. Repeat starting with the other Duros gender.
+To check the menu, select Duros, Kubaz, Togruta and Feeorin in order. Kubaz should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Feeorin should retain the gender selected on Duros and allow switching again. Repeat starting with the other Duros gender.
 
 ### Roster and customization
 
-The menu offers **37 species and 62 models**. Twenty-five species have both models, eight are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+The menu offers **37 species and 64 models**. Twenty-seven species have both models, six are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 125 player templates for 104 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 13 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 127 player templates for 104 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 13 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview.
 
@@ -57,11 +57,11 @@ Both models of each species below have four age settings. The first keeps the or
 | Menu location | Species |
 | --- | --- |
 | Face → Age | Abyssin, Aqualish, Cerean, Chiss |
-| Body → Age | Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib |
+| Body → Age | Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian |
 
-Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi and Ishi Tib use all seven Face slider slots. Their Age slider appears under Body in both menus.
+Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian use all seven Face slider slots. Their Age slider appears under Body in both menus.
 
-Abyssin and Arcona switch face textures at both resolutions. Aqualish, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi and Ishi Tib use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
+Abyssin and Arcona switch face textures at both resolutions. Aqualish, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
 
 Chiss retain their existing slider, saved age, skin palette and hairstyles. Their player-only heads switch face textures and the existing wrinkle maps together. This makes age visible even when bump mapping is off. The player appearances reuse the original Chiss customization records and use matching clothing skin shaders.
 
@@ -211,11 +211,28 @@ Character creation and Image Designer share 36 male and 37 female Iktotchi contr
 
 Each of the five selectors for complexion, age, body pattern and the two markings has four independent settings. Rotate the preview to see the crown or crest. The body pattern continues onto the hands. Neither species requires a hair item. Both have 32 eye swatches. Iktotchi keep their 64 skin swatches. The Ishi Tib skin picker now matches the 28 colors in its original palette at every Image Designer tier.
 
+### Kel Dor and Klatooinian
+
+Character creation and Image Designer share 38 male and 39 female Kel Dor controls, plus a choice of three masks. Klatooinian have 36 male and 37 female controls. Both species use their own hands and skin on the player body. The female models have reshaped heads and a separate torso adjustment. Existing male characters keep their shared skin, weight and muscle settings.
+
+| Panel | Both species | Kel Dor | Klatooinian |
+| --- | --- | --- | --- |
+| Body | Muscle, height, weight, female torso, complexion, age, body pattern, skin color and skin accent color | — | — |
+| Eyes and Nose | Brow height | Lens size, shape, spacing, tilt, depth and color, bridge width | Eye size, shape, spacing, tilt and color, nose protrusion and width |
+| Face | Cheek width, jaw width, chin length and face accent color | Respirator depth, width and height, bridge height | Muzzle length and width, mouth width and lip fullness |
+| Cosmetic | Head width and height, horn spread | Horn height and thickness, tendril length and curl, frill accent color | Front and rear horn length, chin depth, crown ridge height and crown accent color |
+| Markings | Horn pattern, horn color and horn accent color | Frill pattern | Crown pattern |
+| Mask | — | Style, mask color and trim color | — |
+
+Complexion, age, body pattern and both marking patterns each have four settings. The body pattern extends to the hands. Turn the model around to see the frills or the crown. Kel Dor have 64 skin swatches and Klatooinian have 28. Both lens and eye color pickers have 32 swatches.
+
+Kel Dor masks use the hair slot. Each gender has three fitted styles that follow the head controls. The player carries the lens, shell and trim colors so the same dyes apply across styles. An empty slot shows the first mask. Equipping a mask hides that fallback at all four detail levels. Klatooinian have no hair item.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi and Ishi Tib use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
 - The first expansion from 44 to 84 choices added 47 player models. Firrerreo and Gungan use the normal profession wardrobe. The other 45 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
 - The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
@@ -234,15 +251,17 @@ Gran use the glance cues and Gungans use the reaction cues. The closest heads al
 
 Iktotchi use the standard player body table. Ishi Tib pair the glance cues with the standard facial table. At the closest detail level the eyelids, eyes, brows and jaw respond to facial actions. A small gap can remain between the Iktotchi eyelids at large eye sizes. The Ishi Tib beak opens with the jaw.
 
+Kel Dor and Klatooinian use the reaction cues and the standard facial table. At close range, the Kel Dor mask moves with the brow, eyes and jaw. The mask covers much of the face, so the head and neck reactions help convey the expression. Klatooinian have moving eyelids, eyes, brows, lips and jaws. A few pixels of the eye can remain visible during a blink at extreme settings.
+
 Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
 
 `verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
 
-For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi and Ishi Tib. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
+For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
 
 ### In-game checks
 
-1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Try Duros, Kel Dor, Togruta and Feeorin to test all three gender settings.
+1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Try Duros, Kubaz, Togruta and Feeorin to test all three gender settings.
 2. Try both Sullustans. Check the bare head, randomization, the original age slider and the absence of a hairstyle picker in creation and Image Designer. Try a shared Human and Chiss style and the Kel Dor masks.
 3. Log in with an existing character from a disabled species and check equipment and stats.
 
@@ -257,3 +276,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 12. For Firrerreo and Gotal, try both genders and all four patterns under **Markings**. Check color changes from the front and side. Combine them with **Body → Age** and **Body → Complexion**. Try the longest hair or horns with a helmet and a high collar. Verify that an existing male Gotal retains skin color and body shape after login.
 13. For Gran and Gungan, switch genders and try **Next** and **Random All**. Try the largest eyes and longest stalks with the widest horns or ears. Check helmets, high collars and gloves. Test the four patterns on the hands independently of the horns or ears. With an Image Designer, adjust the colors, shape and age, then check the result after logging back in. Confirm that an existing male Gungan retains his skin color and can equip and remove a shirt.
 14. Switch genders on Iktotchi and Ishi Tib, select **Next** and try **Random All**. Use the side and rear views to check each marking separately. Test eye color, winks and yawns, then try the longest horns, stalks and fins with helmets and high collars. Check bare wrists and gloves at different distances. Use Image Designer to change the patterns and the face accent, then confirm that the saved colors and patterns persist after logging back in.
+15. Try both genders of Kel Dor and Klatooinian. Select **Next**, try **Random All** and compare the four age and pattern settings. Change the lens, mask and trim colors independently, then switch between the three masks. Check the fit at maximum horn and tendril sizes with a helmet and high collar. Try a wink, a smile and a yawn. Have an Image Designer change a mask, the colors and a pattern, then verify the appearance after logging back in.

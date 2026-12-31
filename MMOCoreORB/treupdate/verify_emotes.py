@@ -141,6 +141,7 @@ PLAYER_BODY_TABLES = {
     "firrerreo": "pc_all_m", "gotal": "pc_glance",
     "gran": "pc_glance", "gungan": "pc_react",
     "iktotchi": "pc_all_m", "ishi_tib": "pc_glance",
+    "kel_dor": "pc_react", "klatooinian": "pc_react",
 }
 
 

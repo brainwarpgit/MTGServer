@@ -593,7 +593,7 @@ def check_arcona_shader(stem, part, suffix):
 
 
 def check_face_controls(key, appearance, panels, palettes, *, complexion=False, extra_controls=None,
-                        four_step_textures=(), private=()):
+                        four_step_textures=(), private=(), eye_color="color_eyes"):
     """Check the slider layout and color pickers in both menus."""
     controls = {
         "muscle": ("body", "hslider", "blend_muscle"),
@@ -601,7 +601,7 @@ def check_face_controls(key, appearance, panels, palettes, *, complexion=False, 
         "weight": ("body", "hslider", "blend_skinny,blend_fat"),
         "age": ("body", "hslider", "index_age"),
         "color_skin": ("body", "color", "index_color_skin"),
-        "color_eyes": ("eyes_nose", "color", "index_color_1"),
+        eye_color: ("eyes_nose", "color", "index_color_1"),
     }
     if key.endswith("_female"):
         controls["chest"] = ("body", "hslider", "blend_flat_chest")
@@ -751,19 +751,19 @@ def check_bith(gender, appearance):
             raise ValueError(f"Incorrect Bith morphs in {mesh}: {blends ^ expected}")
 
 
-BODY_PATTERN_SPECIES = ("gran", "gungan", "iktotchi", "ishi_tib")
+BODY_PATTERN_SPECIES = ("gran", "gungan", "iktotchi", "ishi_tib", "kel_dor", "klatooinian")
 
 
 def player_map_dimensions(species, part, suffix):
     """Return DDS height and width for the model's full or distant texture sheet."""
-    if species == "iktotchi" and part == "body":
+    if species in ("iktotchi", "kel_dor", "klatooinian") and part == "body":
         return (256, 256) if suffix else (512, 512)
-    if species in ("duros", "gotal", "iktotchi"):
+    if species in ("duros", "gotal", "iktotchi", "kel_dor"):
         return (64, 128) if suffix else (256, 512)
     if part == "body" and species in ("gran", "gungan"):
         return (256, 128) if suffix else (512, 256)
     if part == "hands":
-        if species == "ishi_tib":
+        if species in ("ishi_tib", "klatooinian"):
             return (32, 32) if suffix else (64, 64)
         if species == "gran":
             return (64, 64) if suffix else (128, 128)
@@ -776,10 +776,17 @@ def check_player_material(species, path, suffix, palettes):
     data = read(path)
     stem = Path(path).stem.removesuffix("_sm")
     part = stem.rsplit("_", 1)[1]
+    if species == "kel_dor" and part in ("s01", "s02", "s03"):
+        part = stem.split("_")[-2]
+        if b"LMRN" in data or b"bump" in data:
+            raise ValueError(f"Unexpected bump map on mask in {path}")
+        # The lens dye uses MAIN. Opaque alpha would select the undyed HUEB instead.
+        if part == "lens" and min(read(f"texture/{stem}.dds")[131::4]) >= 128:
+            raise ValueError(f"Lens texture hides the color swatch in {path}")
     if part == "mouth":
         if data[8:12] != b"SSHT":
             raise ValueError(f"Expected uncolored mouth in {path}")
-        if species in ("iktotchi", "ishi_tib"):
+        if species in ("iktotchi", "ishi_tib", "kel_dor", "klatooinian"):
             texture = f"texture/{stem}{suffix}.dds"
             if texture.encode() + b"\0" not in data or not read(texture).startswith(b"DDS "):
                 raise ValueError(f"Incorrect mouth texture in {path}")
@@ -787,18 +794,20 @@ def check_player_material(species, path, suffix, palettes):
 
     forms = {v[:4]: v[4:] for tag, v in chunks(data, 24) if tag == b"FORM"}
     markings = part in ("hair", "horns", "crest") or (species == "gungan" and part == "ears")
-    secondary = part == "crown" or (species == "ishi_tib" and part == "stalks")
-    if part == "eyes":
+    secondary = part in ("crown", "frills") or (species == "ishi_tib" and part == "stalks")
+    if part in ("eyes", "lens"):
         slots = {"index_color_1": b"NIAM"}
         if species == "gungan" and (b"LMRN" in forms[b"SSHT"] or b"bump" in forms[b"SSHT"]):
             raise ValueError(f"Unexpected bump map on Gungan eyes in {path}")
-    elif markings:
+    elif species == "kel_dor" and part == "horns":
+        slots = {"index_color_tattoo": b"NIAM", "index_color_patterns": b"BEUH"}
+    elif markings or part == "mask":
         slots = {"index_color_2": b"NIAM", "index_color_3": b"BEUH"}
     elif part in ("stalks", "crown"):
         slots = {"index_color_skin": b"NIAM", "index_color_0": b"BEUH"}
-    elif part == "ears" or (part == "head" and species in ("iktotchi", "ishi_tib")):
+    elif part == "ears" or (part == "head" and species in ("iktotchi", "ishi_tib", "kel_dor", "klatooinian")):
         slots = {"index_color_skin": b"NIAM", "index_color_4": b"BEUH"}
-    elif part == "beak":
+    elif part in ("beak", "frills"):
         slots = {"index_color_skin": b"NIAM", "index_color_5": b"BEUH"}
     elif part == "fur":
         slots = {"index_color_0": b"NIAM"}
@@ -809,8 +818,8 @@ def check_player_material(species, path, suffix, palettes):
     else:
         primary = "index_color_2" if part == "tendrils" else "index_color_skin"
         slots = {primary: b"NIAM", "index_color_pattern": b"BEUH"}
-    # Ear, face and beak accents are private to the head. Clothing reads the shared skin colors.
-    private = {"index_color_4", "index_color_5"}
+    # The Kel Dor mask reads shared colors. Its wearer's horn colors stay on the head.
+    private = {"index_color_4", "index_color_5", "index_color_tattoo", "index_color_patterns"}
     expected = [(b"PAL ", key.encode() + bytes((0, key in private)) + slots[key]
                  + f"palette/{palette}.pal\0".encode() + struct.pack("<i", default))
                 for key, palette, default, _, _ in palettes if key in slots]
@@ -991,6 +1000,104 @@ def check_iktotchi_ishi_tib(species, gender, appearance):
     check_humanoid_meshes(species, gender, appearance, facial, palettes)
 
 
+def check_kel_dor_klatooinian(species, gender, appearance):
+    kel_dor = species == "kel_dor"
+    face = {"cheek_width": "cheeks", "jaw_width": "jaw", "chin_length": "chinsize"}
+    cosmetic = {"head_width": "headsize", "head_height": "head"}
+    extras = {
+        "body_pattern": ("body", "hslider", "index_texture"),
+        "color_face_accent": ("face", "color", "index_color_4"),
+        "horn_pattern": ("markings", "hslider", "index_patterns"),
+        "frill_pattern" if kel_dor else "crown_pattern": ("markings", "hslider", "index_style_tattoo"),
+        "color_horns": ("markings", "color", "index_color_tattoo" if kel_dor else "index_color_2"),
+        "color_horn_tips": ("markings", "color", "index_color_patterns" if kel_dor else "index_color_3"),
+    }
+    palettes = [
+        ("index_color_pattern", "pc_arcona_accent", 0, 4, 32),
+        ("index_color_1", "pc_arcona_accent", 13 if kel_dor else 16, 4, 32),
+        ("index_color_3", "pc_arcona_accent", 5 if kel_dor else 1, 4, 32),
+        ("index_color_4", "pc_arcona_accent", 0, 4, 32),
+    ]
+    private = {"index_color_4", "index_patterns", "index_style_tattoo"}
+    if kel_dor:
+        eyes = {"lens_size": "eyesize", "lens_shape": "eyeshape", "lens_spacing": "eyedirection",
+                "lens_tilt": "sensor", "lens_depth": "nosedepth", "brow_height": "brow", "bridge_width": "nosewidth"}
+        face.update(respirator_depth="noselength", bridge_height="nosesize", respirator_width="lipwidth",
+                    respirator_height="lipfullness")
+        cosmetic.update(horn_height="ears", horn_spread="ear", horn_thickness="chin", tendril_length="beard",
+                        tendril_curl="lipfulness")
+        extras["color_frills"] = ("cosmetic", "color", "index_color_5")
+        # These belong to the player so they persist across mask changes.
+        extras["color_mask"] = ("mask", "color", "index_color_2")
+        extras["color_mask_trim"] = ("mask", "color", "index_color_3")
+        private.update(("index_color_5", "index_color_tattoo", "index_color_patterns"))
+        palettes.extend([("index_color_skin", "npc_character_species_kel_dor", 1, 8, 64),
+                         ("index_color_2", "pc_arcona_accent", 1, 4, 32),
+                         ("index_color_5", "pc_arcona_accent", 1, 4, 32),
+                         ("index_color_tattoo", "npc_character_species_kel_dor", 1, 8, 64),
+                         ("index_color_patterns", "pc_arcona_accent", 0, 4, 32)])
+    else:
+        eyes = {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+                "eye_tilt": "sensor", "nose_protrusion": "nosedepth", "brow_height": "brow", "nose_width": "nosewidth"}
+        face.update(muzzle_length="noselength", muzzle_width="nosesize", mouth_width="lipwidth",
+                    lip_volume="lipfullness")
+        cosmetic.update(front_horn_length="ears", rear_horn_length="ear", chin_depth="chin",
+                        crown_ridge_height="beard", horn_spread="lipfulness")
+        extras["color_crown"] = ("cosmetic", "color", "index_color_0")
+        palettes.extend([("index_color_skin", "npc_skin_barada", 0, 4, 28),
+                         ("index_color_0", "pc_arcona_accent", 1, 4, 32),
+                         ("index_color_2", "npc_togorian", 7, 8, 64)])
+    panels = {"eyes_nose": eyes, "face": face, "cosmetic": cosmetic}
+    textures = ("/shared_owner/index_texture_1", "/shared_owner/index_texture",
+                "/private/index_patterns", "/private/index_style_tattoo")
+    facial = check_face_controls(f"{species}_{gender}", appearance, panels, palettes, complexion=True,
+                                 extra_controls=extras, four_step_textures=textures, private=private,
+                                 eye_color="color_lenses" if kel_dor else "color_eyes")
+    check_humanoid_meshes(species, gender, appearance, facial, palettes)
+    if kel_dor:
+        check_kel_dor_masks(gender, appearance, facial, palettes)
+
+
+def check_kel_dor_masks(gender, appearance, facial, palettes):
+    player = dict(chunks(read(appearance), 24))
+    prefix = "pc_kel_dor_f_mask" if gender == "female" else "pc_kel_dor_mask"
+    body = b"appearance/skeleton/all_b.skt\0"
+    face = f"appearance/skeleton/hum_{gender[0]}_face.skt\0".encode()
+    for style in ("base", "s01", "s02", "s03"):
+        # The head includes a fallback for characters with an empty hair slot.
+        # Equipping any fitted mask must hide that fallback at every distance.
+        stem = f"{prefix}_{style}"
+        base = f"appearance/mesh/{stem}"
+        link = f"{base}.lmg".encode()
+        fallback = style == "base"
+        if fallback:
+            if link not in player[b"MSGN"].split(b"\0"):
+                raise ValueError(f"Missing default mask in {appearance}")
+        else:
+            sat = dict(chunks(read(f"appearance/{stem}.sat"), 24))
+            if sat[b"MSGN"] != link + b"\0" or sat[b"SKTI"] != player[b"SKTI"]:
+                raise ValueError(f"Incorrect mask attachment for {stem}")
+        levels = [v[:-1].decode() for t, v in chunks(read(link.decode()), 24) if t == b"NAME"]
+        if levels != [f"{base}_l{i}.mgn" for i in range(4)]:
+            raise ValueError(f"Missing mask detail level in {stem}")
+        color = "s01" if fallback else style
+        expected = {f"shader/pc_kel_dor_{part}_{color}.sht" for part in ("mask", "lens")}
+        for path in expected:
+            check_player_material("kel_dor", path, "", palettes)
+        for level, mesh in enumerate(levels):
+            fields = dict(chunks(read(mesh), 24))
+            # The mask follows facial joints only at the closest level, like the head.
+            if fields[b"SKTM"] != (body + face if level == 0 else body) or mesh_controls(mesh) != (expected, facial):
+                raise ValueError(f"Incorrect mask skeleton, morphs or materials for {mesh}")
+            zone = fields[b"OZN "].split(b"\0").index(b"pc_kel_dor_mask")
+            if fallback:
+                valid = fields.get(b"FOZC") == struct.pack("<HH", 1, zone) and b"ZTO " not in fields
+            else:
+                valid = fields.get(b"ZTO ") == struct.pack("<H", zone) and b"FOZC" not in fields
+            if not valid:
+                raise ValueError(f"Incorrect fallback mask occlusion in {mesh}")
+
+
 def check_duros_feeorin(species, gender, appearance):
     key = f"{species}_{gender}"
     duros = species == "duros"
@@ -1026,7 +1133,7 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
     stem = f"pc_{species}_{gender[0]}"
     if appearance != f"appearance/{stem}.sat":
         raise ValueError(f"Incorrect player appearance for {species}_{gender}")
-    embedded_hands = species in ("duros", "gotal", "gran", "iktotchi", "ishi_tib")
+    embedded_hands = species in ("duros", "gotal", "gran", "iktotchi", "ishi_tib", "kel_dor", "klatooinian")
     parts = ("body", "arms", "head") if embedded_hands else ("body", "arms", "hands", "head")
     face = "f_head" if gender == "female" else "head"
     surfaces = {
@@ -1038,6 +1145,8 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
         "gungan": ("head", "eyes", "ears", "stalks", "mouth"),
         "iktotchi": (face, "eyes", "hands", "horns", "crown"),
         "ishi_tib": ("head", "eyes", "hands", "stalks", "beak", "crest", "mouth"),
+        "kel_dor": ("head", "eyes", "hands", "horns", "frills", "mouth"),
+        "klatooinian": (face, "eyes", "hands", "horns", "crown", "mouth"),
     }[species]
     checked = set()
     for part, level, suffix, mesh, materials, blends in player_meshes(appearance, parts):
@@ -1333,8 +1442,32 @@ def check_templates(models):
     for name in BODY_PATTERN_SPECIES:
         if models.get(name) != {"male", "female"}:
             raise ValueError(f"Missing male or female player model for {name}")
-        if any(bald.get(f"{name}_{gender}") != 1 for gender in models[name]):
+        allow_bald = 0 if name == "kel_dor" else 1
+        if any(bald.get(f"{name}_{gender}") != allow_bald for gender in models[name]):
             raise ValueError(f"Unexpected hair requirement for {name}")
+    # Kel Dor use the hair slot for a required mask. Each model has its own
+    # three styles, selectable both at creation and by an Image Designer.
+    groups = [row for row in table_rows("customization/customization_group_shared") if row[0] == "mask"]
+    if groups != [["mask", 0, 1]]:
+        raise ValueError("The Kel Dor mask panel must show the style picker")
+    masks = {}
+    permissions = set()
+    for gender in ("male", "female"):
+        owner = f"object/creature/player/shared_kel_dor_{gender}.iff"
+        paths = []
+        for style in ("s01", "s02", "s03"):
+            item = f"object/tangible/hair/kel_dor/shared_hair_kel_dor_{gender}_{style}.iff"
+            stem = "pc_kel_dor" if gender == "male" else "pc_kel_dor_f"
+            appearance = f"appearance/{stem}_mask_{style}.sat"
+            if b"appearanceFilename\0\x01" + appearance.encode() + b"\0" not in read(item):
+                raise ValueError(f"Incorrect Kel Dor mask appearance for {item}")
+            permissions.add((item, owner, 1, 1))
+            paths.append(item.encode() + b"\0")
+        masks[gender] = [(b"DEFA", paths[0]), (b"ITMS", b"".join(paths))]
+    actual = {tuple(row[:4]) for row in table_rows("customization/hair_assets_skill_mods")
+              if "/kel_dor/" in row[0] or "/shared_kel_dor_" in row[1]}
+    if actual != permissions:
+        raise ValueError("Incorrect Kel Dor mask permissions for creation or Image Designer")
     for table, contents in loadouts.items():
         paths = Counter()
         items = {}
@@ -1348,11 +1481,12 @@ def check_templates(models):
             items[Path(path[:-1].decode()).stem] = gear
         if paths != registered_paths:
             raise ValueError(f"Loadout mismatch in {table}: {registered_paths - paths}, {paths - registered_paths}")
-        # These species have no hair object and wear standard gender-specific clothes.
         hair = table == "default_pc_hairstyles.iff"
         for gender in ("male", "female"):
-            expected = [] if hair else items[f"shared_human_{gender}"]
             for name in BODY_PATTERN_SPECIES:
+                expected = items[f"shared_human_{gender}"]
+                if hair:
+                    expected = masks[gender] if name == "kel_dor" else []
                 if (not hair and not expected) or items[f"shared_{name}_{gender}"] != expected:
                     raise ValueError(f"Incorrect {table} loadout for {name}_{gender}")
     print(f"Verified {len(loadouts)} loadout lists for all {len(registered_paths)} models")
@@ -1398,6 +1532,8 @@ def check_templates(models):
             check_gran_gungan(name, gender, appearance.decode())
         elif name in ("iktotchi", "ishi_tib"):
             check_iktotchi_ishi_tib(name, gender, appearance.decode())
+        elif name in ("kel_dor", "klatooinian"):
+            check_kel_dor_klatooinian(name, gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")
