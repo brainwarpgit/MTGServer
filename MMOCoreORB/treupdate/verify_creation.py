@@ -642,7 +642,7 @@ def check_pattern_layers(path, forms, first, stem, suffix, variable, *, age=None
             or names[0].encode() + b"\0" not in forms[b"SSHT"]):
         raise ValueError(f"Incorrect or repeated texture in {path}")
     paths = [name.encode() + b"\0" for name in names]
-    private = variable in ("index_style_tattoo", "index_patterns")
+    private = variable in ("index_style_tattoo", "index_patterns", "index_style_eyebrow")
     selector = b"NIAM" + struct.pack("<hh", 0, 4) + variable.encode() + bytes((0, private, 0, 0))
     if age:
         check_complexion_age(path, forms, paths, selector, age, suffix, dimensions)
@@ -707,7 +707,8 @@ def check_face_controls(key, appearance, panels, palettes, *, complexion=False, 
     for (panel, widget), count in Counter((r[1], r[2]) for r in rows).items():
         if count > (2 if widget == "color" else 7):
             raise ValueError(f"Too many {widget} controls for {key}/{panel}")
-    selectors = {"index_texture_1", "index_texture", "index_patterns", "index_style_tattoo", "index_age", "index_style_beard"}
+    selectors = {"index_texture_1", "index_texture", "index_patterns", "index_style_tattoo",
+                 "index_age", "index_style_beard", "index_style_eyebrow"}
     for row in rows:
         if (row[5] != (row[3] == "height") or row[6] != (row[3] == "chest")
                 or row[11] != (row[2] == "hslider" and row[4] in selectors)
@@ -871,7 +872,8 @@ def check_bith(gender, appearance):
             raise ValueError(f"Incorrect Bith morphs in {mesh}: {blends ^ expected}")
 
 
-BODY_PATTERN_SPECIES = ("gran", "gungan", "iktotchi", "ishi_tib", "kel_dor", "klatooinian", "kubaz", "marauder")
+BODY_PATTERN_SPECIES = ("gran", "gungan", "iktotchi", "ishi_tib", "kel_dor", "klatooinian",
+                        "kubaz", "marauder", "nautolan", "neimoidian")
 
 
 def player_map_dimensions(species, part, suffix):
@@ -962,7 +964,7 @@ def check_player_material(species, path, suffix, palettes):
     if part == "mouth" and species != "marauder":
         if data[8:12] != b"SSHT":
             raise ValueError(f"Expected uncolored mouth in {path}")
-        if species in ("iktotchi", "ishi_tib", "kel_dor", "klatooinian"):
+        if species in ("iktotchi", "ishi_tib", "kel_dor", "klatooinian", "nautolan", "neimoidian"):
             texture = f"texture/{stem}{suffix}.dds"
             if texture.encode() + b"\0" not in data or not read(texture).startswith(b"DDS "):
                 raise ValueError(f"Incorrect mouth texture in {path}")
@@ -986,6 +988,20 @@ def check_player_material(species, path, suffix, palettes):
             "mouth": {"index_color_skin": b"NIAM"},
             "hair": {"index_color_hair": b"NIAM", "index_color_3": b"BEUH"},
             "beard": {"index_color_facial_hair": b"NIAM"},
+        }[part]
+    elif species == "nautolan" and part in ("eyes", "tendrils", "tips", "bands"):
+        slots = {
+            "eyes": {"index_color_eye": b"NIAM"},
+            "tendrils": {"index_color_2": b"NIAM", "index_color_3": b"BEUH"},
+            "tips": {"index_color_2": b"NIAM", "index_color_5": b"BEUH"},
+            "bands": {"index_color_tattoo": b"NIAM", "index_color_patterns": b"BEUH"},
+        }[part]
+    elif species == "neimoidian" and part in ("eyes", "cheek", "crown", "lips"):
+        slots = {
+            "eyes": {"index_color_eye": b"NIAM", "index_color_skin": b"BEUH"},
+            "cheek": {"index_color_skin": b"NIAM", "index_color_tattoo": b"BEUH"},
+            "crown": {"index_color_skin": b"NIAM", "index_color_patterns": b"BEUH"},
+            "lips": {"index_color_skin": b"NIAM", "index_color_lips": b"BEUH"},
         }[part]
     elif part in ("eyes", "lens"):
         slots = {"index_color_1": b"NIAM"}
@@ -1013,7 +1029,7 @@ def check_player_material(species, path, suffix, palettes):
         slots = {"index_color_skin": b"NIAM", "index_color_pattern": b"BEUH"}
     # Wearable masks and goggles read shared dyes. Built-in hair uses the player's private dyes.
     private = {"index_color_4", "index_color_5", "index_color_tattoo", "index_color_patterns",
-               "index_color_eye", "index_color_hair", "index_color_facial_hair"}
+               "index_color_eye", "index_color_hair", "index_color_facial_hair", "index_color_lips"}
     expected = [(b"PAL ", key.encode() + bytes((0, key in private)) + slots[key]
                  + f"palette/{palette}.pal\0".encode() + struct.pack("<i", default))
                 for key, palette, default, _, _ in palettes if key in slots]
@@ -1022,15 +1038,23 @@ def check_player_material(species, path, suffix, palettes):
     for texture in re.findall(rb"texture/pc_[a-z0-9_]+\.dds\0", forms[b"SSHT"]):
         if not read(texture[:-1].decode()).startswith(b"DDS "):
             raise ValueError(f"Invalid texture {texture} in {path}")
-    if species in ("kubaz", "marauder"):
+    if species in ("kubaz", "marauder", "nautolan", "neimoidian"):
         selector = {"head": "index_texture_1", "body": "index_texture", "hands": "index_texture",
                     "snout": "index_patterns", "hair": "index_patterns",
-                    "ears": "index_style_tattoo", "cheek": "index_style_tattoo"}.get(part)
+                    "ears": "index_style_tattoo", "tendrils": "index_patterns", "tips": "index_style_tattoo",
+                    "crown": "index_style_tattoo", "bands": "index_style_beard",
+                    "cheek": "index_patterns" if species == "neimoidian" else "index_style_tattoo"}.get(part)
+        if part == "eyes" and species in ("nautolan", "neimoidian"):
+            selector = "index_style_eyebrow"
+            # The original eye discs have no tangent data. Use a tintable non-bump effect.
+            effect = b"h_envmask.eft" if species == "nautolan" else b"h_color2.eft"
+            if b"LMRN" in data or effect + b"\0" not in forms[b"SSHT"]:
+                raise ValueError(f"Incorrect eye effect in {path}")
         if selector:
             base = stem.removesuffix("_head") + "_face" if part == "head" else stem
             age = None
-            if part in ("head", "snout", "ears", "cheek"):
-                age = "kubaz" if species == "kubaz" else stem[3:].rsplit("_", 1)[0]
+            if part in ("head", "snout", "ears", "cheek", "crown"):
+                age = stem[3:].rsplit("_", 1)[0] if species == "marauder" else species
             check_pattern_layers(path, forms, base + "_s01", base, suffix, selector, age=age)
         elif part in ("goggles", "lenses"):
             lens = "_lens" if part == "lenses" else ""
@@ -1391,6 +1415,63 @@ def check_kubaz_goggles(gender, palettes):
             raise ValueError(f"Incorrect goggles materials or fit in {mesh}")
 
 
+def check_nautolan_neimoidian(species, gender, appearance):
+    nautolan = species == "nautolan"
+    eyes = {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+            "eye_tilt": "sensor", "eye_depth": "nosedepth", "brow_height": "brow", "bridge_width": "nosewidth"}
+    face = {"cheek_width": "cheeks", "jaw_width": "jaw", "chin_length": "chinsize",
+            "mouth_width": "lipwidth", "lip_volume": "lipfullness"}
+    cosmetic = {"head_width": "headsize", "head_height": "head", "chin_depth": "chin"}
+    extras = {"body_pattern": ("body", "hslider", "index_texture"),
+              "color_face_accent": ("face", "color", "index_color_4"),
+              "color_eyes": ("eyes_nose", "color", "index_color_eye"),
+              "eye_detail": ("markings", "hslider", "index_style_eyebrow")}
+    palettes = [
+        ("index_color_skin", f"npc_skin_{species}", 1 if nautolan else 32, 8, 64),
+        ("index_color_pattern", "npc_dark_trooper_phase2", 0, 8, 64),
+        ("index_color_4", "npc_dark_trooper_phase2", 0, 8, 64),
+        ("index_color_eye", "pc_arcona_accent", 3 if nautolan else 9, 4, 32),
+        ("index_color_tattoo", "pc_arcona_accent", 6 if nautolan else 2, 4, 32),
+        ("index_color_patterns", "pc_arcona_accent", 8 if nautolan else 1, 4, 32),
+    ]
+    private = {"index_color_4", "index_color_eye", "index_color_tattoo", "index_color_patterns",
+               "index_patterns", "index_style_tattoo", "index_style_eyebrow"}
+    selectors = ["/shared_owner/index_texture_1", "/shared_owner/index_texture",
+                 "/private/index_patterns", "/private/index_style_tattoo", "/private/index_style_eyebrow"]
+    if nautolan:
+        face.update(nose_length="noselength", nose_tip="nosesize")
+        cosmetic.update(tendril_length="ears", tendril_spread="ear", tendril_volume="beard",
+                        tendril_sweep="lipfulness")
+        extras.update(tendril_pattern=("markings", "hslider", "index_patterns"),
+                      tip_pattern=("markings", "hslider", "index_style_tattoo"),
+                      color_tendrils=("markings", "color", "index_color_2"),
+                      color_tendril_accent=("markings", "color", "index_color_3"),
+                      color_tendril_tips=("cosmetic", "color", "index_color_5"),
+                      band_pattern=("grooming", "hslider", "index_style_beard"),
+                      color_bands=("grooming", "color", "index_color_tattoo"),
+                      color_band_trim=("grooming", "color", "index_color_patterns"))
+        private.add("index_color_5")
+        selectors.append("/shared_owner/index_style_beard")
+        palettes.extend([("index_color_2", "npc_skin_nautolan", 1, 8, 64),
+                         ("index_color_3", "pc_arcona_accent", 2, 4, 32),
+                         ("index_color_5", "pc_arcona_accent", 3, 4, 32)])
+    else:
+        # The earlier robe's private dye slots must not become skin or eye dyes.
+        face.update(muzzle_length="noselength", muzzle_width="nosesize")
+        cosmetic.update(crown_height="ears", crown_depth="ear", cheek_height="beard", brow_depth="lipfulness")
+        extras.update(color_lip=("face", "color", "index_color_lips"),
+                      cheek_pattern=("markings", "hslider", "index_patterns"),
+                      crown_pattern=("markings", "hslider", "index_style_tattoo"),
+                      color_cheek_pattern=("markings", "color", "index_color_tattoo"),
+                      color_crown=("markings", "color", "index_color_patterns"))
+        private.add("index_color_lips")
+        palettes.append(("index_color_lips", "pc_arcona_accent", 7, 4, 32))
+    panels = {"eyes_nose": eyes, "face": face, "cosmetic": cosmetic}
+    facial = check_face_controls(f"{species}_{gender}", appearance, panels, palettes, complexion=True,
+                                 extra_controls=extras, four_step_textures=selectors, private=private)
+    check_humanoid_meshes(species, gender, appearance, facial, palettes)
+
+
 def check_duros_feeorin(species, gender, appearance):
     key = f"{species}_{gender}"
     duros = species == "duros"
@@ -1444,6 +1525,8 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
         "klatooinian": (face, "eyes", "hands", "horns", "crown", "mouth"),
         "kubaz": ("head", "eyes", "hands", "snout", "tip", "ears"),
         "marauder": ("head", "eyes", "hands", "mouth", "hair", "cheek"),
+        "nautolan": ("head", "eyes", "hands", "bands", "tendrils", "tips"),
+        "neimoidian": ("head", "eyes", "hands", "mouth", "cheek", "crown", "lips"),
     }[species]
     checked = set()
     for part, level, suffix, mesh, materials, blends in player_meshes(appearance, parts):
@@ -1454,7 +1537,7 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
                 expected.add(f"shader/{stem}_beard{suffix}.sht")
             if species == "gotal" and level < 3:
                 expected.add("shader/pc_gotal_fur.sht")
-            if species in ("gran", "iktotchi") and level < 2:
+            if (species in ("gran", "iktotchi") and level < 2) or (species == "nautolan" and level == 0):
                 expected.add(f"shader/pc_{species}_mouth.sht")
         else:
             # Clothing resolves skin_body through the SAT basename. The most
@@ -1468,12 +1551,13 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
             check_player_material(species, material, suffix, palettes)
             checked.add(material)
         shapes = set(facial) if part == "head" else set()
-        neck_blends = not embedded_hands or species == "marauder" or (gender == "male" and level < 3)
+        full_neck = species in ("marauder", "neimoidian")
+        neck_blends = not embedded_hands or full_neck or (gender == "male" and level < 3)
         if part == "body" or (part == "head" and neck_blends):
             shapes.add("blend_fat")
             if level < 3:
                 shapes.update(("blend_muscle", "blend_skinny"))
-                if gender == "female" and (part == "body" or species not in ("gungan", "marauder")):
+                if gender == "female" and (part == "body" or (not full_neck and species != "gungan")):
                     shapes.add("blend_flat_chest")
         if blends != shapes:
             raise ValueError(f"Incorrect morphs in {mesh}: {shapes ^ blends}")
@@ -1799,8 +1883,14 @@ def check_templates(models):
     scripts = SOURCE.parents[1] / "bin/scripts/object"
     lua = scripts / "creature/player/humanoid_players.lua"
     players = re.findall(r'^addAppearance\("([a-z0-9_]+)", "(male|female)"\)', lua.read_text(), re.M)
+    # The shared registration also grants access to gender-appropriate humanoid gear.
+    for name in ("nautolan", "neimoidian"):
+        if any((name, gender) not in players for gender in ("male", "female")):
+            raise ValueError(f"Missing humanoid player registration for {name}")
     # These species predate the bulk helper and have their own Lua templates.
     includes = (lua.parent / "serverobjects.lua").read_text()
+    if "nautolan_male.lua" in includes or "shared_nautolan_male.iff" in (lua.parent / "objects.lua").read_text():
+        raise ValueError("Duplicate standalone Nautolan template registration")
     for species in ("aqualish", "bith", "chiss"):
         for gender in ("male", "female"):
             key = f"{species}_{gender}"
@@ -1879,11 +1969,12 @@ def check_templates(models):
                 permissions.add((item, owner, 1, 1))
                 paths.append(item.encode() + b"\0")
             masks[name, gender] = [(b"DEFA", paths[0]), (b"ITMS", b"".join(paths))]
-    # Marauder hair is part of the head, with no separate object to equip.
+    # Integrated hair and tendrils have no separate object to equip.
+    without_styles = ("marauder", "nautolan", "neimoidian")
     actual = {tuple(row[:4]) for row in table_rows("customization/hair_assets_skill_mods")
-              if any(f"/{name}/" in row[0] or f"/shared_{name}_" in row[1] for name in (*styles, "marauder"))}
+              if any(f"/{name}/" in row[0] or f"/shared_{name}_" in row[1] for name in (*styles, *without_styles))}
     if actual != permissions:
-        raise ValueError("Incorrect Kel Dor, Kubaz or Marauder style permissions for creation or Image Designer")
+        raise ValueError(f"Incorrect style permissions for creation or Image Designer: {actual ^ permissions}")
     for table, contents in loadouts.items():
         paths = Counter()
         items = {}
@@ -1910,7 +2001,7 @@ def check_templates(models):
     body_age = ("abyssin", "aqualish", "chiss", "arcona", "bith", "duros", "feeorin", "firrerreo", "gotal", *BODY_PATTERN_SPECIES)
     appearances = set()
     assets = set()
-    species_ids = {"kubaz": 39, "marauder": 40}
+    species_ids = {"kubaz": 39, "marauder": 40, "nautolan": 0, "neimoidian": 0}
     for path in (SOURCE / "object/tangible/hair").rglob("shared_*.iff"):
         assets.add(re.search(rb"appearanceFilename\x00\x01([^\x00]+)", path.read_bytes())[1])
         check_crc(path.relative_to(SOURCE).as_posix())
@@ -1927,6 +2018,11 @@ def check_templates(models):
             label = b"objectName\0\x01\x01species\0\x01" + name.encode() + b"\0"
             if species_field not in template or label not in template:
                 raise ValueError(f"Incorrect species ID or name for {key}")
+        if name in ("nautolan", "neimoidian"):
+            # A baked NPC outfit would hide the starter equipment checked above.
+            data = f"clientdata/player/client_shared_player_human_{gender[0]}.cdf"
+            if b"clientDataFile\0\x01" + data.encode() + b"\0" not in template:
+                raise ValueError(f"Incorrect wearable client data for {key}")
         appearances.add(appearance)
         if name in body_age:
             panel = "body"
@@ -1958,6 +2054,8 @@ def check_templates(models):
             check_kel_dor_klatooinian(name, gender, appearance.decode())
         elif name in ("kubaz", "marauder"):
             check_kubaz_marauder(name, gender, appearance.decode())
+        elif name in ("nautolan", "neimoidian"):
+            check_nautolan_neimoidian(name, gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

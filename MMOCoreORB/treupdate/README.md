@@ -36,15 +36,15 @@ The client reads both appearance fields in `ui/ui_avatardata.inc` before the sel
 
 The species list in `ui/ui_avatar_creation.inc` keeps the original button visible. It sets `Enabled` and `GetsInput` together and uses `RStyleDisabled` for the fixed icon. The normal button style retains the player's choice for species with both options.
 
-To check the menu, select Duros, Nautolan, Togruta and Feeorin in order. Nautolan should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Feeorin should retain the gender selected on Duros and allow switching again. Repeat starting with the other Duros gender.
+To check the menu, select Duros, Nikto, Togruta and Feeorin in order. Nikto should show the male icon and Togruta the female icon. Clicking or pressing Space should leave both fixed icons unchanged. Feeorin should retain the gender selected on Duros and allow switching again. Repeat starting with the other Duros gender.
 
 ### Roster and customization
 
-The menu offers **37 species and 65 models**. Twenty-eight species have both models, five are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+The menu offers **37 species and 67 models**. Thirty species have both models, three are male only and four are female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 128 player templates for 104 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 13 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 131 player templates for 105 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The 12 earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
@@ -57,11 +57,11 @@ Both models of each species below have four age settings. The first uses the bas
 | Menu location | Species |
 | --- | --- |
 | Face → Age | Cerean |
-| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder |
+| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian |
 
 Age is under Body on models that use all seven Face sliders for shape controls. Both menus keep Cerean age under Face.
 
-Abyssin, Aqualish, Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz and Marauder use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
+Abyssin, Aqualish, Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan and Neimoidian use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
 
 ### Body patterns and facial markings
 
@@ -260,18 +260,37 @@ Kubaz keep the original 64 skin tones and 12 eye colors. Goggles occupy the hair
 
 Marauder hair shares vertices with the scalp. The shape controls adjust the ponytail or long hair in place. The beard and sideburns have their own dye. Both models retain the original skin and hair color variables. Creation offers 48 skin, 20 hair and 32 eye colors. Image Designer unlocks up to 256 colors for each. The male age detail uses the difference between the native young and old faces.
 
+### Nautolan and Neimoidian
+
+Creation and Image Designer share 40 male and 41 female Nautolan controls, and 37 male and 38 female Neimoidian controls. Each model has 21 paired shape sliders. The female bodies have a separate torso slider. Both species keep their own hands.
+
+| Panel | Shared controls | Nautolan | Neimoidian |
+| --- | --- | --- | --- |
+| Body | Height, weight, muscle, female torso, age, complexion, body pattern, skin and skin accent colors | — | — |
+| Eyes and Nose | Eye color, size, shape, spacing, tilt and depth, brow height and bridge width | — | — |
+| Face | Cheek width, jaw width, chin length, mouth width, lip fullness and face accent color | Nose length and tip | Muzzle length and width, lip color |
+| Cosmetic | Head width and height, chin depth | Tendril length, spread, volume, sweep and tip color | Crown height and depth, cheek height and brow depth |
+| Markings | Eye detail | Tendril and tip patterns, tendril color and accent | Cheek and crown patterns with independent colors |
+| Grooming | — | Band pattern, band and trim colors | — |
+
+**Eye Color** has 32 swatches. **Eye Detail** changes the iris or pupil pattern independently of the color. Each pattern selector has four positions. Turn the Nautolan to see the tendril tips and the bands behind the shoulders. The bands are part of the tendrils and use the character's dyes. Neither species needs a hair item.
+
+Both native skin palettes contain 64 colors. Nautolan skin keeps its existing indices. The Neimoidian skin palette is entry 255 in the one-byte range table in the asset customization manager. All 255 entries are now in use. Reuse existing types for additional bindings.
+
+The player Neimoidian now wears regular equipment in place of the fixed robe. New characters get the starter outfit and profession gear. Older characters retain their inventory and may need to equip clothing. The former robe's private color slots are unused, so an old clothing tint cannot change skin or eye color.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz and Marauder use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan and Neimoidian use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
 - The first expansion from 44 to 84 choices added 47 player models. Firrerreo and Gungan use the normal profession wardrobe. The other 45 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
 - The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
 - The male Dulok uses player-only loincloth and shoulder meshes. Both original garments hide the hand regions, even though neither garment contains replacement hand geometry. Their player copies no longer hide the hands or the front of the torso.
 - Gorax, Graul, Rancor and Wampa have smaller player meshes, skeletons and animation clips. Keep the matching player `.ans` files under `appearance/animation/` when packaging this group.
 - Each new model has both weapon attachment points. Some grips are mirrored or approximate. Most of the specialist rigs have fewer actions than Human. Tulgah and Palowick use walking motion at running speed. Palowick, Tulgah, Chevin, Kowakian Monkey-Lizard and Yoda’s Species have particularly limited attack or incapacitation poses. Some models use fallback poses for swimming, sitting and weapon actions.
-- Jenet and Neimoidian use NGE appearance definitions with MTG meshes. Gungan, Gamorrean and Kitonak retain the standard equipment joints at every detail level.
+- Jenet uses an NGE appearance definition with MTG meshes. Gungan, Gamorrean and Kitonak retain the standard equipment joints at every detail level.
 
 ### Social emotes
 
@@ -287,6 +306,8 @@ Kel Dor and Klatooinian use the reaction cues and the standard facial table. At 
 
 Kubaz pair head and neck reactions with facial motion at close range. Their eyelids share the eye sockets and close partway. Marauders use the standard player gestures and facial animations. A small opening can remain when blinking at wide eye settings. Both species have moving eyes, lids, brows, jaw and mouth at close range.
 
+Nautolan use the glance cues. Neimoidian use the head and neck reaction cues. At close range, both have moving eyes, lids, brows, lips and jaws. The eyelids share the edges of the eye sockets, so blinking narrows the eyes without closing them completely.
+
 Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
 
 `verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
@@ -295,7 +316,7 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 
 ### In-game checks
 
-1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Try Duros, Nautolan, Togruta and Feeorin to test all three gender settings.
+1. Confirm the menu starts at Abyssin, ends at Zabrak and has no droids. Try Duros, Nikto, Togruta and Feeorin to test all three gender settings.
 2. Try both Sullustans. Check the bare head, randomization, the original age slider and the absence of a hairstyle picker in creation and Image Designer. Try a shared Human and Chiss style and the Kel Dor masks.
 3. Log in with an existing character from a disabled species and check equipment and stats.
 
@@ -313,3 +334,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 15. Try both genders of Kel Dor and Klatooinian. Select **Next**, try **Random All** and compare the four age and pattern settings. Change the lens, mask and trim colors independently, then switch between the three masks. Check the fit at maximum horn and tendril sizes with a helmet and high collar. Try a wink, a smile and a yawn. Have an Image Designer change a mask, the colors and a pattern, then verify the appearance after logging back in.
 16. Compare existing and newly created characters for Abyssin through Gungan. In both menus, try body and head markings independently with contrasting swatches, then change age. On Chiss, check complexion, hairstyle changes and the eight skin and eye colors. On Aqualish, check that tusk colors stay off the neck. Test a wink, a scowl and a yawn before and after saving the new appearance.
 17. Switch genders on Kubaz and Marauder and try **Next** and **Random All**. Remove and replace the goggles, then test frame, lens and eye dyes independently. Compare the snout in profile at both extremes. For Marauder, turn to the side to check hair length and sweep and try contrasting hair, beard and highlight colors. Check age, a wink and a yawn on all four models. Change goggles and markings in Image Designer, save and check the results after logging back in.
+18. Try both genders of Nautolan and Neimoidian in creation and Image Designer. Check **Next** and **Random All**, then compare eye detail, eye color, complexion and age. Turn the Nautolan to check the bands and tendril tips at the shortest and longest settings. Check the Neimoidian lip, cheek and crown colors separately. Try a wink, smile and yawn, check gloves and clothing, then log back in to confirm the saved settings.

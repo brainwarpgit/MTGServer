@@ -63,7 +63,6 @@ includeFile("creature/player/ithorian_female.lua")
 includeFile("creature/player/ithorian_male.lua")
 includeFile("creature/player/moncal_female.lua")
 includeFile("creature/player/moncal_male.lua")
-includeFile("creature/player/nautolan_male.lua") --Nautolan male
 includeFile("creature/player/nightsister_female.lua") --Nightsister female
 includeFile("creature/player/nikto_male.lua") --Nikto male
 includeFile("creature/player/quarren_male.lua") --Quarren male

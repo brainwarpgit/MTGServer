@@ -1712,11 +1712,6 @@ object_creature_player_shared_hutt_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_hutt_female.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_hutt_female, "object/creature/player/shared_hutt_female.iff")
 
---Nautolan male
-object_creature_player_shared_nautolan_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_nautolan_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_nautolan_male, "object/creature/player/shared_nautolan_male.iff")
-
 --Togruta female
 object_creature_player_shared_togruta_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_togruta_female.iff"}
