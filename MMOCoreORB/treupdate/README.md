@@ -56,22 +56,34 @@ Both models of each species below have four age settings. The first keeps the or
 
 | Menu location | Species |
 | --- | --- |
-| Face → Age | Abyssin, Aqualish, Cerean, Chiss |
-| Body → Age | Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian |
+| Face → Age | Cerean |
+| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian |
 
-Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian use all seven Face slider slots. Their Age slider appears under Body in both menus.
+Age is under Body on models that use all seven Face sliders for shape controls. Both menus keep Cerean age under Face.
 
-Abyssin and Arcona switch face textures at both resolutions. Aqualish, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
+Abyssin, Aqualish, Arcona, Bith, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor and Klatooinian use a separate detail layer so Skin Pattern and Complexion remain independent. Their player head materials select the original pattern with `MAIN` and the matching age detail with `DETA`. Keep the `pc_face_age` effects, pixel programs and detail textures together. The full-size and distant detail maps use gray 128 for neutral skin.
 
-Chiss retain their existing slider, saved age, skin palette and hairstyles. Their player-only heads switch face textures and the existing wrinkle maps together. This makes age visible even when bump mapping is off. The player appearances reuse the original Chiss customization records and use matching clothing skin shaders.
+### Body patterns and facial markings
+
+The [roster](creation_roster.md) lists the individual sliders and colors on each model. For Abyssin through Gungan, both menus offer 21 paired controls for the head and face, including built-in hair and fur shapes where available. Test facial shapes at close range. The lower detail levels simplify the face, most visibly on Chiss and Cerean.
+
+**Body Pattern** has four settings independent of Age and Complexion. The first uses the original skin. Skin Accent Color controls the tint on exposed body skin and hands. Abyssin and Aqualish keep their original Body pickers, with Skin Accent Color under Markings. The other models have it under Body. The shared body pattern variable is `index_texture` except on Firrerreo and Gotal, where hair or horns already use that variable. Those models use `index_style_beard` for their body pattern to retain the original saved selections.
+
+**Markings** uses a separate four-position selector for the species-specific pattern. The dye for a marking is easiest to see after choosing one of the patterned settings. Face Accent Color affects facial details independently of the body. Changes to the 12 custom species leave the ten original playable species' controls, player models and hair styles alone.
+
+### Chiss
+
+The male model has 32 controls and the female model has 33. Both retain their existing hairstyles and hair colors. Skin Color appears once under Body. The skin and eye pickers use the eight real swatches in each Chiss palette. The new controls include complexion, body pattern, skin and face accents, brow height, eye tilt and depth, bridge width, nose tip, cheek height, chin depth, lower face height and ear tilt.
+
+Chiss have player-only customization records, mesh links and skin shaders. Their face and wrinkle maps change together. Age stays visible with bump mapping off, and complexion can change without affecting age.
 
 ### Abyssin
 
-Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. Both models have 11 facial shape sliders for the single eye and muzzle, plus Age.
+Both player models use species ID 8, the shared `all_b` body skeleton and the corresponding Human face skeleton. The female body uses Human female geometry with the original Abyssin skin material. Its neck and wrists meet a fitted Abyssin head and hands. The male model has 34 controls and the female has 35. The new shape sliders cover brow height and depth, eye depth, chin and dome depth, head width and height, ear tilt, cheek height and muzzle depth. The ear markings and complexion have separate selectors and dyes.
 
-Both models use the NGE Abyssin head texture at `texture/pc_abyssin_head.dds` through `shader/pc_abyssin_head.sht` and `shader/pc_abyssin_head_sm.sht`. These player-only paths preserve the original NPC appearance. The existing small texture and normal map already match NGE.
+Both models use the NGE Abyssin head texture at `texture/pc_abyssin_head.dds` through `shader/pc_abyssin_head.sht` and `shader/pc_abyssin_head_sm.sht`. These player-only paths preserve the original NPC appearance. Complexion and age have separate texture layers. The native skin is the first setting for both.
 
-The client derives the skin shader for clothing from the wearer's appearance name. Keep both `_body.sht` and `_body_sm.sht` for each `pc_abyssin_` appearance. These copies of the original Abyssin shaders use the existing skin palette. The male starts in the Human outfit with shirt `s04`. Only the female has `blend_flat_chest` in the creation table, appearance variables and body meshes. This keeps the male torso out of initial randomization, Random, Random All and Image Designer. Profession outfits are unchanged.
+The client derives the skin shader for clothing from the wearer's appearance name. Keep both `_body.sht` and `_body_sm.sht` for each `pc_abyssin_` appearance. The body meshes and clothing use the player skin shader and the original Abyssin palette. The male starts in the Human outfit with shirt `s04`. Only the female has `blend_flat_chest` in the creation table, appearance variables and body meshes. This keeps the male torso out of initial randomization, Random, Random All and Image Designer. Profession outfits are unchanged.
 
 Character creation and Image Designer share the following controls.
 
@@ -84,15 +96,11 @@ Character creation and Image Designer share the following controls.
 
 Both player appearances use copies of the Aqualish 01 meshes. The existing Aqualish Lua registrations load the new shared player templates. NPCs retain their original models. Character creation and Image Designer read the same controls.
 
-| Panel | Both models | Male only | Female only |
-| --- | --- | --- | --- |
-| Body | Height, weight, muscle, skin color | Hair color | Torso |
-| Eyes and nose | Eye size, shape, spacing and color, muzzle width and protrusion | — | — |
-| Face | Brow height, cheek width, tusk width and length, skin pattern and age | Facial fur length | — |
+Both models have 35 controls. Eye tilt and depth, jaw width, tusk sweep, head width and height, dome depth, cheek height, chin depth, muzzle length and bridge width supplement the original shapes. The male keeps facial fur length and color. The female has chin length and torso controls.
 
-**Eyes and Nose → Eye Color** offers three clickable swatches in character creation and Image Designer. The male choices are black, green and violet. The female choices are black, teal and violet. The palettes use the existing `/private/index_patterns` indices 0–2 so saved eye colors still select the same textures.
+**Eyes and Nose → Eye Color** offers 32 clickable swatches in both menus. Existing eye indices 0–2 retain the original black, green or teal, and violet choices. Skin Color uses the 48 swatches in the original palette.
 
-**Face → Skin Pattern** remains a three-position slider. It uses `/shared_owner/index_texture_1` to select Aqualish textures 01, 02 or 03 on the head, hands, arms, body and exposed skin on clothing. The spotted male pattern retains the original fur underneath the sideburns at the closest two detail levels.
+**Body → Skin Pattern** retains the three original choices for the face, body, hands and tusks. The four Body Pattern settings add markings on top of these choices. Markings includes Tusk Pattern and Tusk Accent Color. Cosmetic includes Tusk Color. The tusk surfaces have their own material at all four detail levels. The spotted male pattern retains the original fur underneath the sideburns at the closest two detail levels.
 
 The male length slider affects the facial strands and leaves the hand fur in place. The female torso uses the matching Human torso adjustment on the Aqualish body, retaining the Aqualish textures. The most distant model omits the strands and torso adjustment just as the base meshes do.
 
@@ -100,27 +108,31 @@ The male length slider affects the facial strands and leaves the hand fur in pla
 
 Both models use species ID 10 and player-specific appearances. The female uses the Human female body shape with a fitted Arcona head, hands and feet. Both models use Arcona textures, including exposed skin on clothing. The male starts in shirt `s04` and the female in dress `s06`.
 
-Character creation and Image Designer share 21 controls on the male and 22 on the female.
+Character creation and Image Designer share 33 controls on the male and 34 on the female.
 
 | Panel | Both models | Female only |
 | --- | --- | --- |
-| Body | Height, weight, muscle, age, skin color and skin accent color | Torso |
+| Body | Height, weight, muscle, age, complexion, body pattern, skin color and skin accent color | Torso |
 | Eyes and Nose | Eye size, shape, spacing, tilt and color, brow height, nose width and protrusion | — |
-| Face | Crest width and height, cheek width, jaw width, chin, mouth width and lip fullness | — |
+| Face | Crest width and height, cheek width, jaw width, chin, mouth width, lip fullness and face accent color | — |
+| Cosmetic | Crest depth, sweep and tip curl, eye depth, nose length, lower face height and head height | — |
+| Markings | Crest pattern and crest accent color | — |
 
-**Skin Accent Color** offers 32 swatches for the highlights and ridges. Index 0 preserves the original neutral tint. **Eye Color** has 256 swatches and keeps the original Arcona eye indices. Both palettes are specific to Arcona players. The original 64 skin colors remain available. All 14 facial sliders work at all four detail levels. As on the base bodies, the most distant mesh omits the muscle, skinny and female torso adjustments.
+**Skin Accent Color** offers 32 swatches for the highlights and ridges. Index 0 preserves the original neutral tint. **Eye Color** has 256 swatches and keeps the original Arcona eye indices. Both palettes are specific to Arcona players. The original 64 skin colors remain available. All 21 facial sliders work at all four detail levels. As on the base bodies, the most distant mesh omits the muscle, skinny and female torso adjustments.
 
 ### Bith
 
-The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 22 controls on the male and 23 on the female.
+The existing Bith Lua templates use the player appearances `pc_bith_m` and `pc_bith_f`. NPCs keep the original assets. Character creation and Image Designer offer 33 controls on the male and 34 on the female.
 
 | Panel | Both models | Female only |
 | --- | --- | --- |
-| Body | Height, muscle, weight, complexion, age, skin color and skin accent color | Torso |
+| Body | Height, muscle, weight, complexion, age, body pattern, skin color and skin accent color | Torso |
 | Eyes and Nose | Eye size, shape, spacing, tilt, depth and color, brow height and bridge width | — |
-| Face | Dome width, height and depth, cheek width, fold depth, mouth width and jaw width | — |
+| Face | Dome width, height and depth, cheek width, fold depth, mouth width, jaw width and face accent color | — |
+| Cosmetic | Dome slope, temple width, bridge height and depth, cheek height, chin length and fold width | — |
+| Markings | Dome pattern and dome accent color | — |
 
-**Complexion** switches the face between the two native Bith textures. Position 0 keeps the original appearance, weathered on the male and smooth on the female. Position 1 selects the other texture. The eye triangles have their own material at all four detail levels, so the eye reflections keep their tint when the face changes.
+**Complexion** retains the two native Bith faces at positions 0 and 1. The first uses the original face for that model and the second uses the other model's skin. The last two choices add mottling and bands. Dome markings and eye reflections have their own materials.
 
 The skin picker uses one 32-color entry for `npc_species_bith`. The 64 skin accents use `npc_dark_trooper_phase2` and the 16 eye colors use `hologram_rim`. Their neutral swatches are 0 and 10 respectively. These palettes affect only color. The models retain the original Bith textures on the body, hands, eyes and exposed skin on clothing.
 
@@ -128,15 +140,16 @@ The male neck and wrists follow the adjoining meshes at all weights. The female 
 
 ### Cerean
 
-The male keeps the native Cerean textures and starter shirt. The female uses the Human female rig and starter dress with a reshaped Cerean crown and skin detail fitted from the male texture. Her skin and highlight palettes keep the same 48 creation slots with adjusted tones. Both models have a separate 32-color eye picker. Character creation and Image Designer offer 29 male controls and 30 female controls.
+The male keeps the native Cerean textures and starter shirt. The female uses the Human female rig and starter dress with a reshaped Cerean crown and skin detail fitted from the male texture. Her skin and highlight palettes keep the same 48 creation slots with adjusted tones. Both models have a separate 32-color eye picker. Character creation and Image Designer offer 33 male controls and 38 female controls.
 
 | Panel | Both models | Male only | Female only |
 | --- | --- | --- | --- |
-| Body | Height, muscle, weight, cranial height and width, skin color | — | Torso |
+| Body | Height, muscle, weight, cranial height and width, body pattern, skin and skin accent colors | — | Torso |
 | Eyes and Nose | Eye size, shape, spacing and color, brow height, nose length, width and protrusion | — | — |
 | Face | Cheek width, jaw width, chin size, ear size, mouth width, lip fullness and age | — | — |
-| Cosmetic | — | Ponytail length and width, beard length and fullness, moustache length, eyebrow fullness, hair and beard colors | Eyeshadow style and color, lip color |
+| Cosmetic | — | Ponytail length and width, beard length and fullness, moustache length, eyebrow fullness, hair and beard colors | Eyeshadow style and color, lip color, chin depth, ear tilt, nose tip and cheek height |
 | Grooming | — | — | Ponytail length and width, hair color, eyebrow style and color |
+| Markings | Crown pattern and crown accent color | — | — |
 
 Both models have a fixed ponytail. The female appearance includes the ponytail mesh, which follows cranial height and width. The old female hair templates remain registered only to load existing saves. Those items are invisible. On load, the server preserves an existing ponytail color or copies the old hair dye and removes the obsolete freckle value. The creation hairstyle list and Image Designer style list must remain empty for both models.
 
@@ -150,14 +163,15 @@ Use the matching server code with this TRE. On load, existing male Cerean player
 
 Both species have distinct male and female player appearances. The female models use reshaped species heads fitted to the female player skeleton and body. Duros keep their native hands. Feeorin use the head and tendrils from Nym with a separate player body and hands. The skin visible through clothing uses the `body` and `body_sm` shaders named after each player appearance.
 
-Character creation and Image Designer share 25 male and 26 female Duros controls, and 27 male and 28 female Feeorin controls.
+Character creation and Image Designer share 33 male and 34 female Duros controls, and 34 male and 35 female Feeorin controls.
 
 | Panel | Both species | Duros | Feeorin |
 | --- | --- | --- | --- |
-| Body | Height, muscle, weight, complexion, age, skin and skin accent colors, plus female torso | — | — |
+| Body | Height, muscle, weight, complexion, age, body pattern, skin and skin accent colors, plus female torso | — | — |
 | Eyes and Nose | Eye size, shape, spacing, tilt, depth and color, brow height and bridge width | — | — |
-| Face | Cheek width, jaw width, mouth width and lip fullness | Chin size, bridge height and depth | Chin length, head width and crest height |
-| Cosmetic | — | Dome width, height and depth | Tendril length, spread, thickness and color, plus chin tendril length |
+| Face | Cheek width, jaw width, mouth width, lip fullness and face accent color | Chin size, bridge height and depth | Chin length, head width and crest height |
+| Cosmetic | — | Dome width, height, depth and slope, temple width, cheek height and lower face height | Tendril length, spread, thickness, curl, sweep and color, chin tendril length and chin depth |
+| Markings | — | Dome pattern and accent color | Tendril pattern and accent color |
 
 Each model has four complexions and four independent ages. The two skin controls have 64 base and 32 accent swatches. Eye Color has 32 swatches. The 64 Feeorin tendril colors apply to the long strands. The short chin tendrils follow skin color. All colors are stored on the player. Neither species requires a hair item.
 
@@ -165,15 +179,15 @@ On login, Core3 moves a saved male Duros skin color from private ID 42 to shared
 
 ### Firrerreo and Gotal
 
-Character creation and Image Designer share 31 male and 32 female Firrerreo controls, plus 33 male and 34 female Gotal controls. Both species use player-specific heads and clothing materials. The female models use the female player skeleton with fitted heads, necks and hands. Gotal now has a single Lua registration for each gender in `humanoid_players.lua`. The male keeps the previous template path, skills and attributes.
+Character creation and Image Designer share 35 male and 36 female Firrerreo controls, plus 37 male and 38 female Gotal controls. Both species use player-specific heads and clothing materials. The female models use the female player skeleton with fitted heads, necks and hands. Gotal now has a single Lua registration for each gender in `humanoid_players.lua`. The male keeps the previous template path, skills and attributes.
 
 | Panel | Firrerreo | Gotal |
 | --- | --- | --- |
-| Body | Height, weight, muscle, female torso, complexion, age and skin color | Same, plus skin accent color |
+| Body | Height, weight, muscle, female torso, complexion, age, body pattern, skin and skin accent colors | Same |
 | Eyes and Nose | Eye size, shape, spacing, tilt and color, nose width, length and protrusion | Eye size, shape, spacing, tilt, depth and color, brow height and bridge width |
-| Face | Cheek width, jaw width, chin length, mouth width, lip fullness, brow height and ear size | Cheek width, jaw width, chin length, mouth width, lip fullness, muzzle length and protrusion |
-| Cosmetic | Head width, chin depth, nose tip, ear tilt, hair length, volume and sweep | Head width and height, horn length, spread and thickness, beard length and fullness, and fur tuft color |
-| Markings | Hair pattern, hair color and highlight color | Horn pattern, horn color and horn accent color |
+| Face | Cheek width, jaw width, chin length, mouth width, lip fullness, brow height, ear size and face accent color | Cheek width, jaw width, chin length, mouth width, lip fullness, muzzle length, protrusion and face accent color |
+| Cosmetic | Head width, chin depth, nose tip, ear tilt, hair length, volume and sweep | Head width and height, horn length, spread and thickness, beard length and fullness, fur tuft color and forehead accent color |
+| Markings | Hair and cheek patterns, hair color and highlight color | Horn and forehead patterns, horn color and horn accent color |
 
 Each model has four ages, four complexions and four hair or horn patterns. These selectors use separate variables. The swept hair, horns and fur are built into the models. Their colors are saved on the character without a hair item. Turn the preview sideways to see the highlight patterns. The Gotal fur tufts appear at the first three detail levels. Age also lightens the beard and cheek fur.
 
@@ -181,15 +195,15 @@ Both species have 32 eye swatches and 64 base skin swatches. The Gotal palette k
 
 ### Gran and Gungan
 
-Gran have 35 male and 36 female controls. Gungans have 34 male and 35 female controls. Both menus use the same settings. The female models have reshaped heads fitted to the female face and body skeletons. Gran retain their three eyes and native hands. The standard Gungan uses a wearable player body with a fitted neck and long ears. The separate Ankura Gungan remains disabled for new characters.
+Gran have 37 male and 38 female controls. Gungans have 36 male and 37 female controls. Both menus use the same settings. The female models have reshaped heads fitted to the female face and body skeletons. Gran retain their three eyes and native hands. The standard Gungan uses a wearable player body with a fitted neck and long ears. The separate Ankura Gungan remains disabled for new characters.
 
 | Panel | Both species | Gran | Gungan |
 | --- | --- | --- | --- |
 | Body | Muscle, height, weight, female torso, complexion, age, body pattern, skin color and skin accent color | — | — |
 | Eyes and Nose | Eye size, shape and spacing, stalk length, eye color and stalk color | Stalk tilt and thickness, top eye height | Stalk angle, brow height and snout width |
-| Face | Cheek width, jaw width, chin length, mouth width and lip fullness | Muzzle length and width | Snout length and depth |
+| Face | Cheek width, jaw width, chin length, mouth width, lip fullness and face accent color | Muzzle length and width | Snout length and depth |
 | Cosmetic | Head width and height, ear length, spread and width | Horn length and spread, ear color | Ear sweep and tip curl |
-| Markings | Pattern, base color and accent color | Horns | Ears |
+| Markings | Two patterns, base color and accent color | Horns and ears | Ears and eye stalks |
 
 Each model has four complexions, four ages, four body patterns and four horn or ear patterns. Change them independently. To see a body pattern, check the hands and exposed skin. Turn a Gungan around to see the outer ear markings. The colors and markings are saved on the character without a hair item.
 
@@ -277,3 +291,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 13. For Gran and Gungan, switch genders and try **Next** and **Random All**. Try the largest eyes and longest stalks with the widest horns or ears. Check helmets, high collars and gloves. Test the four patterns on the hands independently of the horns or ears. With an Image Designer, adjust the colors, shape and age, then check the result after logging back in. Confirm that an existing male Gungan retains his skin color and can equip and remove a shirt.
 14. Switch genders on Iktotchi and Ishi Tib, select **Next** and try **Random All**. Use the side and rear views to check each marking separately. Test eye color, winks and yawns, then try the longest horns, stalks and fins with helmets and high collars. Check bare wrists and gloves at different distances. Use Image Designer to change the patterns and the face accent, then confirm that the saved colors and patterns persist after logging back in.
 15. Try both genders of Kel Dor and Klatooinian. Select **Next**, try **Random All** and compare the four age and pattern settings. Change the lens, mask and trim colors independently, then switch between the three masks. Check the fit at maximum horn and tendril sizes with a helmet and high collar. Try a wink, a smile and a yawn. Have an Image Designer change a mask, the colors and a pattern, then verify the appearance after logging back in.
+16. Compare existing and newly created characters for Abyssin through Gungan. In both menus, try body and head markings independently with contrasting swatches, then change age. On Chiss, check complexion, hairstyle changes and the eight skin and eye colors. On Aqualish, check that tusk colors stay off the neck. Test a wink, a scowl and a yawn before and after saving the new appearance.
