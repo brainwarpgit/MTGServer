@@ -25,7 +25,8 @@ def archive_index(path):
         raise ValueError(f"Bad index in {path}")
     for _, size, pos, codec, compressed, start in RECORD.iter_unpack(records):
         key = names[start:names.index(0, start)].decode("latin1").lower().replace("\\", "/")
-        if key.startswith(("appearance/", "object/creature/player/", "datatables/chat/", "string/")):
+        if key.startswith(("appearance/", "object/creature/player/", "datatables/chat/",
+                           "datatables/creation/", "string/")):
             yield key, (path, pos, size, codec, compressed)
 
 
@@ -41,7 +42,7 @@ def resource(record):
     return data
 
 
-def load_archives():
+def load_archives(include_patch=True):
     conf = Path(__file__).resolve().parents[1] / "bin/conf"
     paths = {}
     for name in ("config-local.lua", "config.lua"):
@@ -58,7 +59,8 @@ def load_archives():
     for filename in reversed(files[1:]):
         paths.update(archive_index(OUTPUT.parent / filename))
     original = {k: v for k, v in paths.items() if k.endswith("/socials.stf")}
-    paths.update(archive_index(OUTPUT))
+    if include_patch:
+        paths.update(archive_index(OUTPUT))
     return paths, original
 
 

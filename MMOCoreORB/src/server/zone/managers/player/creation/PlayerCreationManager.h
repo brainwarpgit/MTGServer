@@ -80,6 +80,7 @@ class PlayerCreationManager : public Singleton<PlayerCreationManager>, public Lo
 
 	void loadLuaConfig();
 	void loadRacialCreationData();
+	Reference<RacialCreationData*> getAttributeLimits(const String& race) const;
 	void loadDefaultCharacterItems();
 	void loadProfessionDefaultsInfo();
 	void loadHairStyleInfo();

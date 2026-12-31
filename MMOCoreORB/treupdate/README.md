@@ -8,6 +8,7 @@ From `MMOCoreORB`, run the following command with Python 3.9 or newer.
 
 ```sh
 python3 treupdate/build.py
+python3 treupdate/sync_species_features.py --check
 python3 treupdate/verify_creation.py
 python3 treupdate/verify_emotes.py
 ```
@@ -49,6 +50,14 @@ The server registers 141 player templates for 111 choices in `bin/scripts/object
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Stock Sullustans use their original head meshes and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
 Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. The retained Undead models start with their respective `s01` styles and still allow baldness.
+
+### Species features
+
+The [species guide](species_features.md) contains the full creation descriptions, nine attribute offsets, skill modifiers, research sources and two in-game checks for the 27 custom species. Edit [species_features.ini](species_features.ini) and run `python3 treupdate/sync_species_features.py` before packaging to change a profile. The same command regenerates the guide. Its research notes come from the `basis` field and stay outside the game.
+
+Each profile supplies 900 attribute points and 25 skill modifier points. The sync tool updates the English creation description and its attribute list, the species skill name and help text, the skill modifiers, the racial offsets and the migration limits. The client lists the modifiers under the skill name. The tool leaves starter certifications and unrelated records intact. The read-only `--check` option checks for stale files, validates modifier names and tests each model against the starting professions in the configured TREs.
+
+Use the updated client patch and a server built with the female-only migration lookup fix. New characters get the species skill and attributes during creation. Existing characters retain their saved attributes and may lack newly added skill modifiers. No saved characters are converted by this patch.
 
 ### Age in character creation and Image Designer
 

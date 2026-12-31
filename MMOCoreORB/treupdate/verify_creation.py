@@ -62,6 +62,9 @@ def check_menu():
             raise ValueError(f"Duplicate species {name}")
         if row.get("skill") != f"species_{name}":
             raise ValueError(f"Incorrect species skill for {name}")
+        if (row.get("description") != f"@player_species:desc_{name}"
+                or row.get("Text") != f"@player_species:name_{name}"):
+            raise ValueError(f"Incorrect species name or description for {name}")
         male = row.attrib["appearancemale"]
         female = row.attrib["appearancefemale"]
         genders = {"male", "female"} if male != female else {Path(male).stem.rsplit("_", 1)[1]}
@@ -108,8 +111,9 @@ def read_registry():
     return dict(zip(crcs, offsets)), fields[b"STNG"]
 
 
-def table_rows(name):
-    data = read(f"datatables/{name}.iff")
+def table_rows(name, data=None):
+    if data is None:
+        data = read(f"datatables/{name}.iff")
     if data[8:12] != b"DTII" or data[20:24] != b"0001":
         raise ValueError(f"Unexpected datatable format for {name}")
     fields = dict(chunks(data, 24))
@@ -120,12 +124,13 @@ def table_rows(name):
     for _ in range(count):
         row = []
         for kind in types:
-            if kind.startswith(b"s"):
+            code = kind[:1].lower()
+            if code == b"s":
                 end = rows.index(0, pos)
                 row.append(rows[pos:end].decode("latin1"))
                 pos = end + 1
             else:
-                fmt = {b"b": "<i", b"i": "<i", b"e": "<i", b"f": "<f"}[kind[:1]]
+                fmt = {b"b": "<i", b"i": "<i", b"e": "<i", b"f": "<f"}[code]
                 row.append(struct.unpack_from(fmt, rows, pos)[0])
                 pos += 4
         yield row

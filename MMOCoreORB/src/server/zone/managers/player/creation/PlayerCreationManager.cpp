@@ -651,55 +651,36 @@ bool PlayerCreationManager::createCharacter(ClientCreateCharacterCallback* callb
 	return true;
 }
 
+Reference<RacialCreationData*> PlayerCreationManager::getAttributeLimits(const String& race) const {
+	// Both models share one limits row. Female-only species have no male key.
+	auto data = racialCreationData.get(race + "_male");
+	if (data == nullptr)
+		data = racialCreationData.get(race + "_female");
+
+	if (data == nullptr)
+		data = racialCreationData.get("human_male");
+
+	return data;
+}
+
 int PlayerCreationManager::getMaximumAttributeLimit(const String& race,
 		int attributeNumber) const {
-	String maleRace = race + "_male";
-
-	if (attributeNumber < 0 || attributeNumber > 8) {
+	if (attributeNumber < 0 || attributeNumber > 8)
 		attributeNumber = 0;
-	}
 
-	Reference<RacialCreationData*> racialData = racialCreationData.get(
-			maleRace);
-
-	if (racialData != nullptr) {
-		return racialData->getAttributeMax(attributeNumber);
-	} else {
-		return racialCreationData.get("human_male")->getAttributeMax(
-				attributeNumber);
-	}
+	return getAttributeLimits(race)->getAttributeMax(attributeNumber);
 }
 
 int PlayerCreationManager::getMinimumAttributeLimit(const String& race,
 		int attributeNumber) const {
-	String maleRace = race + "_male";
-
-	if (attributeNumber < 0 || attributeNumber > 8) {
+	if (attributeNumber < 0 || attributeNumber > 8)
 		attributeNumber = 0;
-	}
 
-	Reference<RacialCreationData*> racialData = racialCreationData.get(
-			maleRace);
-
-	if (racialData != nullptr) {
-		return racialData->getAttributeMin(attributeNumber);
-	} else {
-		return racialCreationData.get("human_male")->getAttributeMin(
-				attributeNumber);
-	}
+	return getAttributeLimits(race)->getAttributeMin(attributeNumber);
 }
 
 int PlayerCreationManager::getTotalAttributeLimit(const String& race) const {
-	String maleRace = race + "_male";
-
-	Reference<RacialCreationData*> racialData = racialCreationData.get(
-			maleRace);
-
-	if (racialData != nullptr) {
-		return racialData->getAttributeTotal();
-	} else {
-		return racialCreationData.get("human_male")->getAttributeTotal();
-	}
+	return getAttributeLimits(race)->getAttributeTotal();
 }
 
 bool PlayerCreationManager::validateCharacterName(const String& characterName) const {
