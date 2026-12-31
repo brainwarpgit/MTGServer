@@ -59,7 +59,6 @@ includeFile("creature/player/human_female.lua")
 includeFile("creature/player/human_male.lua")
 includeFile("creature/player/hutt_female.lua") --Hutt female
 includeFile("creature/player/hutt_male.lua") --Hutt male
-includeFile("creature/player/ishi_tib_male.lua") --Ishi Tib male
 includeFile("creature/player/ithorian_female.lua")
 includeFile("creature/player/ithorian_male.lua")
 includeFile("creature/player/moncal_female.lua")

@@ -613,8 +613,6 @@ def check_face_controls(key, appearance, panels, palettes, *, complexion=False, 
         controls.update(extra_controls)
     facial = set()
     for panel, labels in panels.items():
-        if len(labels) > 7:
-            raise ValueError(f"Too many slider rows for {key}/{panel}")
         for label, name in labels.items():
             pair = [f"blend_{name}_{side}" for side in (0, 1)]
             facial.update(pair)
@@ -622,10 +620,14 @@ def check_face_controls(key, appearance, panels, palettes, *, complexion=False, 
     rows = [r for r in table_rows("customization/customization_data") if r[0] == key]
     if len(rows) != len(controls) or {r[3]: (r[1], r[2], r[4]) for r in rows} != controls:
         raise ValueError(f"Incorrect creation or Image Designer controls for {key}")
+    # Count all widgets, including the extra skin and marking selectors.
+    for (panel, widget), count in Counter((r[1], r[2]) for r in rows).items():
+        if count > (2 if widget == "color" else 7):
+            raise ValueError(f"Too many {widget} controls for {key}/{panel}")
+    selectors = {"index_texture_1", "index_texture", "index_patterns", "index_style_tattoo", "index_age"}
     for row in rows:
         if (row[5] != (row[3] == "height") or row[6] != (row[3] == "chest")
-                or row[11] != (row[4] in ("index_texture_1", "index_texture", "index_patterns", "index_age"))
-                or row[14]):
+                or row[11] != (row[4] in selectors) or row[14]):
             raise ValueError(f"Incorrect slider or hair setting for {key}/{row[3]}")
 
     def variable_path(name):
@@ -749,6 +751,27 @@ def check_bith(gender, appearance):
             raise ValueError(f"Incorrect Bith morphs in {mesh}: {blends ^ expected}")
 
 
+BODY_PATTERN_SPECIES = ("gran", "gungan", "iktotchi", "ishi_tib")
+
+
+def player_map_dimensions(species, part, suffix):
+    """Return DDS height and width for the model's full or distant texture sheet."""
+    if species == "iktotchi" and part == "body":
+        return (256, 256) if suffix else (512, 512)
+    if species in ("duros", "gotal", "iktotchi"):
+        return (64, 128) if suffix else (256, 512)
+    if part == "body" and species in ("gran", "gungan"):
+        return (256, 128) if suffix else (512, 256)
+    if part == "hands":
+        if species == "ishi_tib":
+            return (32, 32) if suffix else (64, 64)
+        if species == "gran":
+            return (64, 64) if suffix else (128, 128)
+        return (128, 64) if suffix else (256, 128)
+    size = 128 if suffix else (512 if species == "feeorin" else 256)
+    return size, size
+
+
 def check_player_material(species, path, suffix, palettes):
     data = read(path)
     stem = Path(path).stem.removesuffix("_sm")
@@ -756,20 +779,27 @@ def check_player_material(species, path, suffix, palettes):
     if part == "mouth":
         if data[8:12] != b"SSHT":
             raise ValueError(f"Expected uncolored mouth in {path}")
+        if species in ("iktotchi", "ishi_tib"):
+            texture = f"texture/{stem}{suffix}.dds"
+            if texture.encode() + b"\0" not in data or not read(texture).startswith(b"DDS "):
+                raise ValueError(f"Incorrect mouth texture in {path}")
         return
 
     forms = {v[:4]: v[4:] for tag, v in chunks(data, 24) if tag == b"FORM"}
-    markings = part in ("hair", "horns") or (species == "gungan" and part == "ears")
+    markings = part in ("hair", "horns", "crest") or (species == "gungan" and part == "ears")
+    secondary = part == "crown" or (species == "ishi_tib" and part == "stalks")
     if part == "eyes":
         slots = {"index_color_1": b"NIAM"}
         if species == "gungan" and (b"LMRN" in forms[b"SSHT"] or b"bump" in forms[b"SSHT"]):
             raise ValueError(f"Unexpected bump map on Gungan eyes in {path}")
     elif markings:
         slots = {"index_color_2": b"NIAM", "index_color_3": b"BEUH"}
-    elif part == "stalks":
+    elif part in ("stalks", "crown"):
         slots = {"index_color_skin": b"NIAM", "index_color_0": b"BEUH"}
-    elif part == "ears":
+    elif part == "ears" or (part == "head" and species in ("iktotchi", "ishi_tib")):
         slots = {"index_color_skin": b"NIAM", "index_color_4": b"BEUH"}
+    elif part == "beak":
+        slots = {"index_color_skin": b"NIAM", "index_color_5": b"BEUH"}
     elif part == "fur":
         slots = {"index_color_0": b"NIAM"}
     elif species == "firrerreo":
@@ -779,8 +809,9 @@ def check_player_material(species, path, suffix, palettes):
     else:
         primary = "index_color_2" if part == "tendrils" else "index_color_skin"
         slots = {primary: b"NIAM", "index_color_pattern": b"BEUH"}
-    # The ear tint on the Gran head is private to the player, unlike shared clothing colors.
-    expected = [(b"PAL ", key.encode() + bytes((0, key == "index_color_4")) + slots[key]
+    # Ear, face and beak accents are private to the head. Clothing reads the shared skin colors.
+    private = {"index_color_4", "index_color_5"}
+    expected = [(b"PAL ", key.encode() + bytes((0, key in private)) + slots[key]
                  + f"palette/{palette}.pal\0".encode() + struct.pack("<i", default))
                 for key, palette, default, _, _ in palettes if key in slots]
     if len(expected) != len(slots) or sorted(chunks(forms[b"TFAC"])) != sorted(expected):
@@ -788,22 +819,13 @@ def check_player_material(species, path, suffix, palettes):
     for texture in re.findall(rb"texture/pc_[a-z0-9_]+\.dds\0", forms[b"SSHT"]):
         if not read(texture[:-1].decode()).startswith(b"DDS "):
             raise ValueError(f"Invalid texture {texture} in {path}")
-    if species in ("gran", "gungan") and part in ("eyes", "stalks", "ears") and not markings:
-        if f"texture/{stem}{suffix}.dds\0".encode() not in forms[b"SSHT"]:
-            raise ValueError(f"Missing {part} texture in {path}")
     if part == "fur":
         stages = [f"texture/pc_gotal_fur_age_s0{i}.dds" for i in range(2, 5)]
         check_age_maps(stages, (64, 64))
         names = [b"texture/gotal_hair_hue.dds\0"] + [s.encode() + b"\0" for s in stages]
         check_texture_selectors(path, forms, names, [b"NIAM" + struct.pack("<hh", 0, 4) + b"index_age\0\x01\0\0"])
-    elif part == "head" or markings or (species in ("gran", "gungan") and part in ("body", "hands")):
-        width = 128 if suffix else (256 if species in ("firrerreo", "gran", "gungan") else 512)
-        height = width // 2 if species in ("duros", "gotal") else width
-        if part == "body":
-            height = width * 2
-        elif part == "hands":
-            width //= 2
-            height = width if species == "gran" else width * 2
+    elif part == "head" or markings or secondary or (species in BODY_PATTERN_SPECIES and part in ("body", "hands")):
+        height, width = player_map_dimensions(species, part, suffix)
         texture = stem.replace("_head", "_face").replace("pc_gran_m_body", "pc_gran_body")
         names = [f"texture/{texture}_s0{i}{suffix}.dds" for i in range(1, 5)]
         images = [read(name) for name in names]
@@ -816,10 +838,14 @@ def check_player_material(species, path, suffix, palettes):
         if part == "head":
             check_complexion_age(path, forms, paths, selector + b"index_texture_1\0\0\0\0",
                                  species, suffix, (height, width))
-        elif markings and species in ("gran", "gungan"):
+        elif secondary:
+            check_texture_selectors(path, forms, paths, [selector + b"index_style_tattoo\0\x01\0\0"])
+        elif markings and species in BODY_PATTERN_SPECIES:
             check_texture_selectors(path, forms, paths, [selector + b"index_patterns\0\x01\0\0"])
         else:
             check_texture_selectors(path, forms, paths, [selector + b"index_texture\0\0\0\0"])
+    elif species in BODY_PATTERN_SPECIES and f"texture/{stem}{suffix}.dds\0".encode() not in forms[b"SSHT"]:
+        raise ValueError(f"Missing {part} texture in {path}")
 
 
 def check_firrerreo_gotal(species, gender, appearance):
@@ -915,6 +941,56 @@ def check_gran_gungan(species, gender, appearance):
     check_humanoid_meshes(species, gender, appearance, facial, palettes)
 
 
+def check_iktotchi_ishi_tib(species, gender, appearance):
+    iktotchi = species == "iktotchi"
+    eyes = {"eye_size": "eyesize", "eye_shape": "eyeshape", "eye_spacing": "eyedirection",
+            "eye_tilt": "sensor", "nose_width": "nosewidth"}
+    face = {"cheek_width": "cheeks", "jaw_width": "jaw", "chin_length": "chinsize"}
+    cosmetic = {"head_width": "headsize", "head_height": "head"}
+    extras = {
+        "body_pattern": ("body", "hslider", "index_texture"),
+        "color_face_accent": ("face", "color", "index_color_4"),
+        "horn_pattern" if iktotchi else "crest_pattern": ("markings", "hslider", "index_patterns"),
+        "crown_pattern" if iktotchi else "stalk_pattern": ("markings", "hslider", "index_style_tattoo"),
+        "color_horns" if iktotchi else "color_crest": ("markings", "color", "index_color_2"),
+        "color_horn_tips" if iktotchi else "color_crest_markings": ("markings", "color", "index_color_3"),
+    }
+    palettes = [
+        ("index_color_pattern", "pc_arcona_accent", 0, 4, 32),
+        ("index_color_0", "pc_arcona_accent", 1 if iktotchi else 0, 4, 32),
+        ("index_color_1", "pc_arcona_accent", 9 if iktotchi else 13, 4, 32),
+        ("index_color_3", "pc_arcona_accent", 1 if iktotchi else 4, 4, 32),
+        ("index_color_4", "pc_arcona_accent", 1 if iktotchi else 0, 4, 32),
+    ]
+    if iktotchi:
+        eyes.update(nose_protrusion="nosedepth", brow_height="brow")
+        face.update(nose_length="noselength", nose_tip_size="nosesize", mouth_width="lipwidth",
+                    lip_volume="lipfullness")
+        cosmetic.update(horn_length="ears", horn_spread="ear", horn_thickness="chin", horn_sweep="beard",
+                        horn_tip_curl="lipfulness")
+        extras["color_crown"] = ("cosmetic", "color", "index_color_0")
+        palettes.extend([("index_color_skin", "npc_character_species_iktotchi", 1, 8, 64),
+                         ("index_color_2", "npc_togorian", 7, 8, 64)])
+    else:
+        eyes.update(stalk_length="nosedepth", stalk_height="brow")
+        face.update(beak_length="noselength", nose_depth="nosesize", beak_width="lipwidth",
+                    beak_depth="lipfullness")
+        cosmetic.update(fin_length="ears", fin_spread="ear", chin_spike="chin", crest_length="beard",
+                        crest_width="lipfulness")
+        extras["color_stalks"] = ("eyes_nose", "color", "index_color_0")
+        extras["color_beak"] = ("face", "color", "index_color_5")
+        palettes.extend([("index_color_skin", "npc_skin_ishi_tib", 1, 4, 28),
+                         ("index_color_2", "npc_skin_ishi_tib", 1, 4, 28),
+                         ("index_color_5", "pc_arcona_accent", 8, 4, 32)])
+    panels = {"eyes_nose": eyes, "face": face, "cosmetic": cosmetic}
+    textures = ("/shared_owner/index_texture_1", "/shared_owner/index_texture",
+                "/private/index_patterns", "/private/index_style_tattoo")
+    facial = check_face_controls(f"{species}_{gender}", appearance, panels, palettes, complexion=True,
+                                 extra_controls=extras, four_step_textures=textures,
+                                 private=("index_color_4", "index_color_5", "index_patterns", "index_style_tattoo"))
+    check_humanoid_meshes(species, gender, appearance, facial, palettes)
+
+
 def check_duros_feeorin(species, gender, appearance):
     key = f"{species}_{gender}"
     duros = species == "duros"
@@ -950,15 +1026,18 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
     stem = f"pc_{species}_{gender[0]}"
     if appearance != f"appearance/{stem}.sat":
         raise ValueError(f"Incorrect player appearance for {species}_{gender}")
-    embedded_hands = species in ("duros", "gotal", "gran")
+    embedded_hands = species in ("duros", "gotal", "gran", "iktotchi", "ishi_tib")
     parts = ("body", "arms", "head") if embedded_hands else ("body", "arms", "hands", "head")
+    face = "f_head" if gender == "female" else "head"
     surfaces = {
         "duros": ("head", "eyes", "hands"),
         "feeorin": ("head", "eyes", "tendrils"),
-        "firrerreo": ("f_head" if gender == "female" else "head", "eyes", "mouth", "hair"),
+        "firrerreo": (face, "eyes", "mouth", "hair"),
         "gotal": ("head", "eyes", "mouth", "hands", "horns"),
         "gran": ("head", "eyes", "ears", "stalks", "hands", "horns"),
         "gungan": ("head", "eyes", "ears", "stalks", "mouth"),
+        "iktotchi": (face, "eyes", "hands", "horns", "crown"),
+        "ishi_tib": ("head", "eyes", "hands", "stalks", "beak", "crest", "mouth"),
     }[species]
     checked = set()
     for part, level, suffix, mesh, materials, blends in player_meshes(appearance, parts):
@@ -966,8 +1045,8 @@ def check_humanoid_meshes(species, gender, appearance, facial, palettes):
             expected = {f"shader/pc_{species}_{s}{suffix}.sht" for s in surfaces}
             if species == "gotal" and level < 3:
                 expected.add("shader/pc_gotal_fur.sht")
-            if species == "gran" and level < 2:
-                expected.add("shader/pc_gran_mouth.sht")
+            if species in ("gran", "iktotchi") and level < 2:
+                expected.add(f"shader/pc_{species}_mouth.sht")
         else:
             # Clothing resolves skin_body through the SAT basename. The most
             # distant female Feeorin and Gungan hands share the body UV sheet.
@@ -1250,9 +1329,12 @@ def check_templates(models):
         f"object/creature/player/shared_{name}_{gender}.iff".encode()
         for name, genders in models.items() for gender in genders
     )
-    for name in ("gran", "gungan"):
+    bald = dict(table_rows("customization/allow_bald"))
+    for name in BODY_PATTERN_SPECIES:
         if models.get(name) != {"male", "female"}:
             raise ValueError(f"Missing male or female player model for {name}")
+        if any(bald.get(f"{name}_{gender}") != 1 for gender in models[name]):
+            raise ValueError(f"Unexpected hair requirement for {name}")
     for table, contents in loadouts.items():
         paths = Counter()
         items = {}
@@ -1266,17 +1348,16 @@ def check_templates(models):
             items[Path(path[:-1].decode()).stem] = gear
         if paths != registered_paths:
             raise ValueError(f"Loadout mismatch in {table}: {registered_paths - paths}, {paths - registered_paths}")
-        # Neither species has a hair object. All other loadouts use standard
-        # gender-specific clothes, including the formerly unequipped Gungan.
+        # These species have no hair object and wear standard gender-specific clothes.
         hair = table == "default_pc_hairstyles.iff"
         for gender in ("male", "female"):
             expected = [] if hair else items[f"shared_human_{gender}"]
-            for name in ("gran", "gungan"):
+            for name in BODY_PATTERN_SPECIES:
                 if (not hair and not expected) or items[f"shared_{name}_{gender}"] != expected:
                     raise ValueError(f"Incorrect {table} loadout for {name}_{gender}")
     print(f"Verified {len(loadouts)} loadout lists for all {len(registered_paths)} models")
     age_rows = [r for r in table_rows("customization/customization_data") if r[3] == "age" or r[4] == "index_age"]
-    body_age = ("arcona", "bith", "duros", "feeorin", "firrerreo", "gotal", "gran", "gungan")
+    body_age = ("arcona", "bith", "duros", "feeorin", "firrerreo", "gotal", *BODY_PATTERN_SPECIES)
     appearances = set()
     assets = set()
     for path in (SOURCE / "object/tangible/hair").rglob("shared_*.iff"):
@@ -1315,6 +1396,8 @@ def check_templates(models):
             check_firrerreo_gotal(name, gender, appearance.decode())
         elif name in ("gran", "gungan"):
             check_gran_gungan(name, gender, appearance.decode())
+        elif name in ("iktotchi", "ishi_tib"):
+            check_iktotchi_ishi_tib(name, gender, appearance.decode())
         assets.update(re.findall(rb"clientdata/player/pc_[a-z0-9_]+\.cdf", template))
         check_crc(shared)
     print(f"{len(players)} patch player templates have distinct appearances and valid CRCs")

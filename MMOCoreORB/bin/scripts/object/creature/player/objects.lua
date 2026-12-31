@@ -1737,11 +1737,6 @@ object_creature_player_shared_devaronian_male = SharedCreatureObjectTemplate:new
 	clientTemplateFileName = "object/creature/player/shared_devaronian_male.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_devaronian_male, "object/creature/player/shared_devaronian_male.iff")
 
---Ishi Tib male
-object_creature_player_shared_ishi_tib_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_ishi_tib_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_ishi_tib_male, "object/creature/player/shared_ishi_tib_male.iff")
-
 --Nightsister female
 object_creature_player_shared_nightsister_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_nightsister_female.iff"}

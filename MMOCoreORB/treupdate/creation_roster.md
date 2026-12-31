@@ -2,19 +2,19 @@
 
 ## Available for new characters
 
-The menu offers 37 species and 60 models. Only species with both models have an active gender toggle.
+The menu offers 37 species and 62 models. Only species with both models have an active gender toggle.
 
 | Available models | Species |
 | --- | --- |
-| Both (23) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
-| Male only (10) | Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
+| Both (25) | Abyssin, Aqualish, Arcona, Bith, Bothan, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Human, Iktotchi, Ishi Tib, Ithorian, Marauder, Mon Calamari, Rodian, Sullustan, Trandoshan, Twi'lek, Wookiee, Zabrak |
+| Male only (8) | Kel Dor, Klatooinian, Kubaz, Nautolan, Neimoidian, Nikto, Quarren, Weequay |
 | Female only (4) | Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta |
 
 ## Full catalog
 
 The tables below include all 127 registered species. The other 90 choices, including all 45 droids, are disabled for new characters. Existing characters keep their models and starting data.
 
-All 160 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
+All 162 models have a **height** slider. The range is a multiplier on the playable model. For example, 0.90–1.10 allows a ten percent change in either direction. The tables list other controls once even when they appear in multiple panels. A dash means the model has no additional option in that column.
 
 The style count includes selectable hair, horns, crests or masks and excludes bald and Image Designer unlocks. Colors depend on the selected style. Male Zabrak styles available at creation have a horn tint. Hair tint requires a later style with hair.
 
@@ -128,8 +128,10 @@ The first two tables cover 43 experimental choices currently disabled for creati
 | Human | Female | 0.83–1.08 | muscle, weight, torso, eye size, eye shape, eye angle, nose length, nose width, nose protrusion, age, lips, mouth, chin, jaw, cheeks, ears, freckles, eyeshadow, eyebrows | skin, eye, eye shadow, lip, hair, eyebrow | 15 |
 | Hutt | Male | 0.89–1.11 | — | skin | — |
 | Hutt | Female | 0.83–1.08 | — | skin | — |
-| Iktotchi | Male | 0.89–1.11 | muscle, weight | skin | — |
-| Ishi Tib | Male | 0.89–1.11 | muscle, weight | skin | — |
+| Iktotchi | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, nose protrusion, brow height, nose width, nose length, nose tip size, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, horn length, horn spread, horn thickness, horn sweep, horn tip curl, horn pattern, crown pattern | skin, skin accent, eye, face accent, crown accent, horn, horn accent | — |
+| Iktotchi | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, nose protrusion, brow height, nose width, nose length, nose tip size, cheek width, jaw width, chin length, mouth width, lip fullness, head width, head height, horn length, horn spread, horn thickness, horn sweep, horn tip curl, horn pattern, crown pattern | skin, skin accent, eye, face accent, crown accent, horn, horn accent | — |
+| Ishi Tib | Male | 0.89–1.11 | muscle, weight, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, stalk length, stalk height, nose width, beak length, nose depth, cheek width, jaw width, chin length, beak width, beak depth, head width, head height, fin length, fin spread, chin spike, crest length, crest width, crest pattern, stalk pattern | skin, skin accent, eye, eye stalk, face accent, beak, crest, crest accent | — |
+| Ishi Tib | Female | 0.83–1.08 | muscle, weight, torso, complexion, age, body pattern, eye size, eye shape, eye spacing, eye tilt, stalk length, stalk height, nose width, beak length, nose depth, cheek width, jaw width, chin length, beak width, beak depth, head width, head height, fin length, fin spread, chin spike, crest length, crest width, crest pattern, stalk pattern | skin, skin accent, eye, eye stalk, face accent, beak, crest, crest accent | — |
 | Ithorian | Male | 0.92–1.06 | muscle, weight, trunk height, trunk length, trunk slope, trunk width, lips, mouth, head size, head shape, hump size, eye size, eye shape, eye angle, pattern, center beard, side beard | skin, pattern, center beard, side beard | — |
 | Ithorian | Female | 0.89–1.03 | muscle, weight, trunk height, trunk length, trunk slope, trunk width, lips, mouth, head size, head shape, hump size, eye size, eye shape, eye angle, pattern, hair style, eyebrows | skin, pattern, hair, eyebrow | — |
 | Jawa | Male | 0.90–1.10 | — | — | — |
