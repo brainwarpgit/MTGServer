@@ -1722,11 +1722,6 @@ object_creature_player_shared_chiss_male = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_chiss_male.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_chiss_male, "object/creature/player/shared_chiss_male.iff")
 
---Devaronian male
-object_creature_player_shared_devaronian_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_devaronian_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_devaronian_male, "object/creature/player/shared_devaronian_male.iff")
-
 --Aqualish female
 object_creature_player_shared_aqualish_female = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_aqualish_female.iff"}

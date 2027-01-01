@@ -7,7 +7,7 @@ import struct
 import zlib
 
 from build import HEADER, OUTPUT, RECORD, filename_crc
-from verify_creation import ORIGINAL_MODELS, check_menu, chunks, registered_models, table_rows
+from verify_creation import HUMANOID_CONTROLS, ORIGINAL_MODELS, check_menu, chunks, registered_models, table_rows
 
 
 def archive_index(path):
@@ -139,6 +139,7 @@ def fields(data):
 
 
 PLAYER_BODY_TABLES = {
+    "dantari": "all_m", "devaronian": "pc_all_m", "undead": "pc_zombie",
     "duros": "pc_glance", "feeorin": "pc_react",
     "firrerreo": "pc_all_m", "gotal": "pc_glance",
     "gran": "pc_glance", "gungan": "pc_react",
@@ -193,6 +194,10 @@ def check_original_face(read, sat, paths, actions, bones, table, moving):
     base = sat.replace("/pc_", "/")
     if dict(chunks(read(sat), 24))[b"LATX"] != dict(chunks(read(base), 24))[b"LATX"]:
         raise ValueError(f"Changed native animation tables for {sat}")
+    check_face_motion(read, sat, paths, actions, bones, table, moving)
+
+
+def check_face_motion(read, sat, paths, actions, bones, table, moving):
     head = f"appearance/mesh/{Path(sat).stem}_head_l0.mgn"
     parts = dict(chunks(read(head), 24))
     names = parts[b"XFNM"].rstrip(b"\0").lower().split(b"\0")
@@ -302,6 +307,12 @@ def main():
                 raise ValueError(f"Incomplete animation links in {sat}")
             if species in PLAYER_BODY_TABLES:
                 check_player_face(read, species, gender, sat, paths)
+            if species in HUMANOID_CONTROLS:
+                check_face_motion(read, sat, paths, faces, bones, table, moving)
+                if species == "undead":
+                    for action in ("emt_drink_01_ag", "emt_claw", "emt_search"):
+                        if table(paths[1]).get(action) != table("appearance/lat/all_m.lat").get(action):
+                            raise ValueError(f"Unexpected Undead emote mapping for {action}")
             if species in ORIGINAL_MODELS:
                 check_original_face(read, sat, paths, faces, bones, table, moving)
                 checked += 1
@@ -315,6 +326,7 @@ def main():
             if required - resolved:
                 raise ValueError(f"Unresolved actions on {sat} {sorted(required - resolved)}")
     print(f"{len(faces)} facial actions drive weighted joints on all {checked} original player models")
+    print(f"Verified facial motion on both models of {', '.join(HUMANOID_CONTROLS)}")
     print(f"{len(requested)} actions, {len(required)} logical animations and "
           f"{tracks.cache_info().currsize} clips resolved across the roster")
 

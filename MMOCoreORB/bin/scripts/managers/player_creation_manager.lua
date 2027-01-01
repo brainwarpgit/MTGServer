@@ -19,6 +19,8 @@ creationSpecies = {
 	"bothan",
 	"cerean",
 	"chiss",
+	"dantari",
+	"devaronian",
 	"duros",
 	"feeorin",
 	"firrerreo",
@@ -46,6 +48,7 @@ creationSpecies = {
 	"togruta",
 	"trandoshan",
 	"twilek",
+	"undead",
 	"weequay",
 	"wookiee",
 	"zabrak"

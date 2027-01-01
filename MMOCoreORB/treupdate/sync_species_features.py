@@ -73,7 +73,7 @@ def guide(config, player_strings, labels):
                         f"**Design notes and sources**\n\n{profile['basis']}"])
 
     return "\n\n".join([
-        "# Character creation for the 27 custom species",
+        f"# Character creation for the {len(config.sections())} custom species",
         "Select a species in either table to read its creation text, skill description and sources. "
         "The numbers are MTG balance choices informed by the lore. Both models share the same profile. "
         "Nightsister, Palliduvan and Singing Mountain Clan Witch are female only.",
@@ -107,8 +107,8 @@ def profiles():
     config.read_string(PROFILES.read_text(encoding="utf-8"))
     models = registered_models()
     names = config.sections()
-    if len(names) != 27 or set(names) & STOCK or set(names) - models.keys():
-        raise ValueError("Expected 27 registered custom species")
+    if len(names) != 30 or set(names) & STOCK or set(names) - models.keys():
+        raise ValueError("Expected 30 registered custom species")
 
     # Only use base TREs for resources missing from the unpacked folder.
     archives, _ = load_archives(include_patch=False)

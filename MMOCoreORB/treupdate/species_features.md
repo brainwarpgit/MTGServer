@@ -1,4 +1,4 @@
-# Character creation for the 27 custom species
+# Character creation for the 30 custom species
 
 Select a species in either table to read its creation text, skill description and sources. The numbers are MTG balance choices informed by the lore. Both models share the same profile. Nightsister, Palliduvan and Singing Mountain Clan Witch are female only.
 
@@ -14,6 +14,8 @@ Each species adds **900 points** to a starting template of 4,500. Strength, Quic
 | [Bith](#bith) | 0 | 0 | 0 | 100 | 100 | 50 | 300 | 250 | 100 |
 | [Cerean](#cerean) | 0 | 0 | 50 | 50 | 100 | 0 | 300 | 250 | 150 |
 | [Chiss](#chiss) | 50 | 0 | 0 | 100 | 100 | 50 | 250 | 200 | 150 |
+| [Dantari](#dantari) | 150 | 150 | 100 | 100 | 50 | 150 | 50 | 100 | 50 |
+| [Devaronian](#devaronian) | 100 | 50 | 150 | 150 | 100 | 100 | 100 | 100 | 50 |
 | [Duros](#duros) | 0 | 0 | 0 | 150 | 200 | 50 | 250 | 200 | 50 |
 | [Feeorin](#feeorin) | 200 | 300 | 200 | 50 | 0 | 100 | 0 | 0 | 50 |
 | [Firrerreo](#firrerreo) | 150 | 100 | 250 | 100 | 50 | 150 | 0 | 0 | 100 |
@@ -34,6 +36,7 @@ Each species adds **900 points** to a starting template of 4,500. Strength, Quic
 | [Quarren](#quarren) | 100 | 50 | 200 | 100 | 50 | 200 | 100 | 50 | 50 |
 | [Singing Mountain Clan Witch](#singing-mountain-clan-witch) | 50 | 0 | 100 | 50 | 50 | 100 | 100 | 200 | 250 |
 | [Togruta](#togruta) | 50 | 0 | 50 | 150 | 200 | 100 | 50 | 200 | 100 |
+| [Undead](#undead) | 250 | 100 | 200 | 100 | 0 | 150 | 0 | 0 | 100 |
 | [Weequay](#weequay) | 150 | 150 | 150 | 100 | 50 | 150 | 0 | 50 | 100 |
 
 ## Species features
@@ -48,6 +51,8 @@ Each species has **25 skill modifier points**, following Human's Leadership +10 
 | [Bith](#bith) | Instrument Assembly +10, Wound Healing (Music) +10, Battle Fatigue Healing (Music) +5 |
 | [Cerean](#cerean) | Artisan Experimentation +15, Counterattack +10 |
 | [Chiss](#chiss) | Defense Vs. Blind +10, Defense Vs. Intimidate +10, Group Ranged Defense +5 |
+| [Dantari](#dantari) | Medical Foraging +15, Wound Treatment  +10 |
+| [Devaronian](#devaronian) | Poison Resistance +15, Intimidation +10 |
 | [Duros](#duros) | Engine Assembly +15, Artisan Assembly +10 |
 | [Feeorin](#feeorin) | Defense Vs. Knockdown +10, Defense Vs. Stun +10, Enhanced Melee Accuracy +5 |
 | [Firrerreo](#firrerreo) | Defense Vs. Blind +15, Bleeding Dissipation +10 |
@@ -68,6 +73,7 @@ Each species has **25 skill modifier points**, following Human's Leadership +10 
 | [Quarren](#quarren) | Surveying +15, Defense Vs. Blind +10 |
 | [Singing Mountain Clan Witch](#singing-mountain-clan-witch) | Creature Taming Bonus +10, Medical Foraging +15 |
 | [Togruta](#togruta) | Defense Vs. Blind +10, Camouflage +10, Creature To-Hit Bonus +5 |
+| [Undead](#undead) | Defense Vs. Intimidate +15, Bleeding Dissipation +10 |
 | [Weequay](#weequay) | Polearm Accuracy +10, Defense Vs. Stun +10, Group Melee Defense +5 |
 
 ## Descriptions and sources
@@ -167,6 +173,38 @@ Chiss resist blindness and intimidation. Trained Chiss squad leaders also improv
 **Design notes and sources**
 
 The [Chiss profile in Enter the Unknown](https://arhickox.github.io/SWTTP/Species/species_chiss.html) links intellect, composure and infrared vision to the species. Mind and Focus lead, while group defense reflects Ascendancy doctrine. [Thrawn's introduction](https://www.starwars.com/news/thrawn-alliances-exclusive-excerpt) illustrates a core name.
+
+### Dantari
+
+Follow the coast of Dantooine long enough and you may find the traces of a Dantari camp. By the time you reach the next inlet, the families who left those tracks may have put another day's journey behind them. Generations on the move have made these near-Humans strong walkers and keen observers of the land.
+
+A Dantari healer knows which plants grow in the shelter of a bank and which animals are likely to have eaten them first. Among the most prized remedies is the root of the vincha plant. Finding one in the wild takes experience. Knowing when to part with one takes judgment.
+
+Gifts link Dantari families across great distances. A carved figure, a well-balanced weapon or a handful of roots may open a friendship that lasts for years. A traveler heading offworld for the first time might be carrying something of great value in a simple leather pouch.
+
+**Species features**
+
+Dantari have a better chance of finding medical supplies while foraging and a bonus to wound treatment.
+
+**Design notes and sources**
+
+[Dantari life on Dantooine](https://epd6.com/index.php/Dantari) connects their robust build and coastal migrations to Strength and Stamina. Their knowledge of local remedies supports medical foraging and wound treatment.
+
+### Devaronian
+
+The river valleys of Devaron lie a long way from some of the spaceports where a traveler might meet a Devaronian. Their people took to the stars early, and generations of pilots, scouts and merchants have carried news and credits back to the jungle world.
+
+A pair of horns and long, pointed ears give a male Devaronian an unmistakable profile. Females lack the horns. On Devaron, women have traditionally led the government and managed many of the interests that keep a far-flung family together. An offworld venture may owe as much to the person who financed it as to the one at the controls.
+
+Devaronians can tolerate poisons that would put many other travelers in a medical center. In a rough port, a Devaronian who calmly finishes a suspect drink may find that a few quiet words carry more weight than a drawn blaster.
+
+**Species features**
+
+Devaronians resist poison and have a bonus to intimidation.
+
+**Design notes and sources**
+
+The [Star Wars Databank](https://www.starwars.com/databank/devaronian) describes Devaron and the differences between males and females. [Spacefaring traditions](https://epd6.com/index.php/Devaronian) inform the balanced Action and Mind bonuses. The [Devaronian species profile](https://github.com/ponofrei/swrpg-dataset/blob/master/DataSet_Full%20DataSet/Species/Devaronian.xml) supports Constitution and poison resistance. Intimidation represents composure in a confrontation.
 
 ### Duros
 
@@ -487,6 +525,22 @@ Togruta resist blinding attacks, make good use of camouflage and strike creature
 **Design notes and sources**
 
 [Montrals, Shili's grasses, akul trophies and the art of Kiros](https://www.starwars.com/news/much-to-learn-you-still-have-7-things-you-might-not-know-about-togrutas) inform this profile. Quickness and Focus suit a coordinated hunt, while the skills emphasize sensing movement, hiding and striking prey.
+
+### Undead
+
+The Empire drew a perimeter around a stretch of Dathomir and called it a quarantine zone. Biologists had gone missing. Patrols sent to investigate came back with stories of figures in battered armor walking through blaster fire. Some of those figures wore the insignia of units already listed among the dead.
+
+Out there, a familiar face can be the worst possible sight. The dead remember enough to handle a weapon and follow a target. A scavenger who mistakes their slow gait for helplessness may learn too late how quickly they close the last few meters.
+
+You remember more. A name, a trade, perhaps the way home. What remains of your body can withstand terrible punishment, but the person waiting on the other side of the door may have watched you die. What you tell them is up to you.
+
+**Species features**
+
+Undead characters resist intimidation and recover from bleeding more quickly.
+
+**Design notes and sources**
+
+The [Death Troopers adventures](https://swglegends.com/wiki/index.php?title=Death_Troopers) establish the Dathomir quarantine zone. The [original story](https://en.wikipedia.org/wiki/Death_Troopers) shows the dead retaining learned skills. An independent playable character is an MTG interpretation. Health, Constitution, shortened bleeding and intimidation defense reflect physical endurance.
 
 ### Weequay
 

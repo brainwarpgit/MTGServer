@@ -215,6 +215,36 @@
 			/>
 			<Data
 				canChangeGender='true'
+				appearancefemale='object/creature/player/shared_dantari_female.iff'
+				appearancemale='object/creature/player/shared_dantari_male.iff'
+				cameraoffsetmaxy='1.6'
+				cameraoffsetmaxz='1'
+				cameraoffsety='0.9'
+				cameraoffsetz='5'
+				description='@player_species:desc_dantari'
+				localdescription='[@player_species:desc_dantari]'
+				LocalText='[@player_species:name_dantari]'
+				Name='dantari'
+				skill='species_dantari'
+				Text='@player_species:name_dantari'
+			/>
+			<Data
+				canChangeGender='true'
+				appearancefemale='object/creature/player/shared_devaronian_female.iff'
+				appearancemale='object/creature/player/shared_devaronian_male.iff'
+				cameraoffsetmaxy='1.6'
+				cameraoffsetmaxz='1'
+				cameraoffsety='0.9'
+				cameraoffsetz='5'
+				description='@player_species:desc_devaronian'
+				localdescription='[@player_species:desc_devaronian]'
+				LocalText='[@player_species:name_devaronian]'
+				Name='devaronian'
+				skill='species_devaronian'
+				Text='@player_species:name_devaronian'
+			/>
+			<Data
+				canChangeGender='true'
 				appearancefemale='object/creature/player/shared_duros_female.iff'
 				appearancemale='object/creature/player/shared_duros_male.iff'
 				cameraoffsetmaxy='1.6'
@@ -662,6 +692,21 @@
 				Name='twilek'
 				skill='species_twilek'
 				Text='@player_species:name_twilek'
+			/>
+			<Data
+				canChangeGender='true'
+				appearancefemale='object/creature/player/shared_undead_female.iff'
+				appearancemale='object/creature/player/shared_undead_male.iff'
+				cameraoffsetmaxy='1.6'
+				cameraoffsetmaxz='1'
+				cameraoffsety='0.9'
+				cameraoffsetz='5'
+				description='@player_species:desc_undead'
+				localdescription='[@player_species:desc_undead]'
+				LocalText='[@player_species:name_undead]'
+				Name='undead'
+				skill='species_undead'
+				Text='@player_species:name_undead'
 			/>
 			<Data
 				canChangeGender='true'

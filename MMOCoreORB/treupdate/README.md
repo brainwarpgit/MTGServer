@@ -43,13 +43,13 @@ To check the menu, switch genders on Togruta and Weequay, then select Nightsiste
 
 Use the **Zoom** slider below **Random**, **Hide clothing** and **Randomize All**. Drag left to zoom out and right to zoom in. The center position gives a standard distance for the current view. Selecting a tab recenters the slider and restores the game's automatic framing. Drag the character to rotate it. Scrolling over the character or the Zoom slider leaves the camera in place.
 
-Select **Hide clothing** between **Random** and **Randomize All** to inspect markings in standard underclothes. Toggling clothing keeps the current tab and zoom. The checkbox stays set as you move between tabs. Clear it or leave customization to restore the starter outfit. Wookiees have no starter garments to hide. This control applies only to character creation. Image Designer continues to show the recipient's equipped outfit.
+Select **Hide clothing** between **Random** and **Randomize All** to inspect markings in standard underclothes with bare feet. Toggling clothing keeps the current tab and zoom. The checkbox stays set as you move between tabs. Clear it or leave customization to restore the starter outfit, including shoes. Wookiees have no starter garments to hide. This control applies only to character creation. Image Designer continues to show the recipient's equipped outfit.
 
 The game normally fits the camera to the animated skeleton. During manual zoom, `previewCamera` turns off automatic fitting and sets a distance in world units. Each position uses the viewport aspect ratio, the current tab's saved fit multiplier and a fixed framing for the body, head or wider detail views. The center distance can differ slightly from the automatic fit. Passing through the center keeps the camera in manual mode. The tab button restores the original fit multiplier before the client frames the next view.
 
 Keep `MinimumScrollExtent` taller than each widget and `ScrollSizeLine` at zero on both the viewer and the slider. This lets the base widget consume wheel events without moving either control.
 
-The dressed preview uses level 0 and **Hide clothing** selects level 1. Both slots point to the same full-detail head, body, hair, accessories and footwear. Only the starter shirt, pants or dress switch to standard underclothes. The hidden `previewOutfit` button adjusts the camera detail bias as the framing changes. The creation pedestal sets `gameObjectType` to `GOT_jewelry` (`0x00200000`) so the client limits the viewer to levels 0 and 1. Its appearance and the player's actual equipment are unchanged.
+The dressed preview uses level 0 and **Hide clothing** selects level 1. Both slots point to the same full-detail head, body, hair and accessories. The preview shirt, pants, dress and shoes have meshes only at level 0. This leaves the feet visible when the underclothes appear. The hidden `previewOutfit` button adjusts the camera detail bias as the framing changes. The creation pedestal sets `gameObjectType` to `GOT_jewelry` (`0x00200000`) so the client limits the viewer to levels 0 and 1. Its appearance and the player's actual equipment are unchanged.
 
 For each playable mesh group, keep the original full mesh in both of the first two `NAME` entries. The remaining two entries keep the original distant meshes. The skeletons must also contain identical `SKTM` records in the first two slots, including face rigs that originally had only one level. Otherwise the client drops facial joints when the shirt disappears. Keep the canonical skeleton paths so that hair and equipped gear share the player's skeleton. Run `python3 treupdate/verify_emotes.py` after packaging to check all selectable appearances, hairstyles and joint names.
 
@@ -59,23 +59,23 @@ All three hidden levels use `shader/skin_body.sht` for exposed skin drawn by the
 
 Only the default creation loadout references the preview templates. For example, the client reads `object/tangible/wearables/shared_shirt/shirt_s04.iff`. Core3's `PlayerCreationManager::loadDefaultCharacterItems` removes the first `shared_` in the path and still equips `object/tangible/wearables/shirt/shirt_s04.iff`. Keep the preview aliases separate from the normal wearable templates. The verifier checks the server names and preview layers together.
 
-For a client check, slowly drag the slider from end to end and back on Body and Face. Check that the camera moves in one direction through the center and holds its distance when the character moves. Repeat with clothing hidden, including Ithorian Trunk and Togruta Grooming. Toggle clothing in a close-up and check that the eyes, mouth, face shape, hairstyle and camera stay the same. Check that the shoes stay on in the body view. Check the skin and markings on both Abyssin models, especially the hands, at both ends of the slider. Switch tabs, check that the checkbox stays set and try scrolling over the slider and character. Advance to profession selection and check the starter outfit.
+For a client check, slowly drag the slider from end to end and back on Body and Face. Check that the camera moves in one direction through the center and holds its distance when the character moves. Repeat with clothing hidden, including Ithorian Trunk and Togruta Grooming. Toggle clothing in a close-up and check that the eyes, mouth, face shape, hairstyle and camera stay the same. In Body, check that both feet are visible with clothing hidden and the shoes return when you clear the checkbox. Check the skin and markings on both Abyssin models, especially the hands, at both ends of the slider. Switch tabs, check that the checkbox stays set and try scrolling over the slider and character. Advance to profession selection and check the starter outfit.
 
 ### Roster and customization
 
-The menu offers **37 species and 71 models**. Thirty-four species have both models. Nightsister, Palliduvan and Singing Mountain Clan Witch remain female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+The menu offers **40 species and 77 models**. Thirty-seven species have both models. Nightsister, Palliduvan and Singing Mountain Clan Witch remain female only. Core3 checks the requested player template when creating a character. The other 87 species, including every droid, keep their templates, racial data and loadouts for existing characters.
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 141 player templates for 111 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. The six earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 143 player templates for 112 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. Five earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
-The hair table keys each style by both the player template and the hair template. Human, Chiss, Undead, Nightsister and Singing Mountain Clan characters share some styles. Sullustans keep their original head shape at the neutral settings and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
+The hair table keys each style by both the player template and the hair template. Human, Chiss, Dantari, Undead, female Devaronian, Nightsister and Singing Mountain Clan characters share some styles. Sullustans keep their original head shape at the neutral settings and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
-Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. The retained Undead models start with their respective `s01` styles and still allow baldness.
+Models that offer both hairstyles and a bald option need a starting hairstyle in `creation/default_pc_hairstyles.iff`. Put a creation-enabled style in `DEFA` between `NAME` and `ITMS`. Starting bald can leave an empty hair object in the preview when the client randomizes the character on **Next**. Undead, Dantari and female Devaronian models start with their respective `s01` styles and still allow baldness.
 
 ### Species features
 
-The [species guide](species_features.md) contains the full creation descriptions, nine attribute offsets, skill modifiers, research sources and two in-game checks for the 27 custom species. Edit [species_features.ini](species_features.ini) and run `python3 treupdate/sync_species_features.py` before packaging to change a profile. The same command regenerates the guide. Its research notes come from the `basis` field and stay outside the game.
+The [species guide](species_features.md) contains the full creation descriptions, nine attribute offsets, skill modifiers, research sources and two in-game checks for the 30 custom species. Edit [species_features.ini](species_features.ini) and run `python3 treupdate/sync_species_features.py` before packaging to change a profile. The same command regenerates the guide. Its research notes come from the `basis` field and stay outside the game.
 
 Each profile supplies 900 attribute points and 25 skill modifier points. The sync tool updates the English creation description and its attribute list, the species skill name and help text, the skill modifiers, the racial offsets and the migration limits. The client lists the modifiers under the skill name. The tool leaves starter certifications and unrelated records intact. The read-only `--check` option checks for stale files, validates modifier names and tests each model against the starting professions in the configured TREs.
 
@@ -83,20 +83,24 @@ Use the updated client patch and a server built with the female-only migration l
 
 ### Original species
 
-Character creation and Image Designer share 324 added controls across the original 20 models. Each has **Eye Spacing**, **Eye Height** and **Mouth Height**. The [roster](creation_roster.md) lists the other sliders, swatches and creation styles. Each number below counts the added controls on one model, including its new shape sliders.
+Character creation and Image Designer share 328 added controls across the original 20 models. Each has **Eye Spacing**, **Eye Height** and **Mouth Height**. The [roster](creation_roster.md) lists the other sliders, swatches and creation styles. The table counts added controls by model. Where counts differ, the male count comes first.
 
 | Species | Added per model | Shape examples | Accent and color panel |
 | --- | ---: | --- | --- |
 | Bothan | 18 | Ear spread and sweep, muzzle tilt | Muzzle stripes under Markings |
 | Human | 15 | Cheekbone height, face length | Eye liner under Markings |
-| Ithorian | 16 | Crown height, hump width, trunk arch | Trunk bands under Trunk |
-| Mon Calamari | 18 | Dome height and length, gullet width | Dome accents under Grooming |
+| Ithorian | 16 / 17 | Crown height, hump width, trunk arch | Trunk bands under Trunk |
+| Mon Calamari | 18 / 19 | Dome height and length, gullet width | Dome accents under Grooming |
 | Rodian | 18 | Sensor spread and angle, ear sweep | Ear markings under Markings |
 | Sullustan | 13 | Nose height, jowl spread | Ear markings under Face |
-| Trandoshan | 18 | Brow ridge, jaw projection, snout tilt | Scale accents under Markings |
+| Trandoshan | 18 / 19 | Brow ridge, jaw projection, snout tilt | Scale accents under Markings |
 | Twi'lek | 14 | Brow height, cheekbone height | Lekku bands under Markings for males and Grooming for females |
-| Wookiee | 18 | Mane width and depth, muzzle tilt | Mane streaks under Markings |
+| Wookiee | 18 / 19 | Mane width and depth, muzzle tilt | Mane streaks under Markings |
 | Zabrak | 14 | Brow height, face length | Eye liner under Eyes and Nose |
+
+All 40 selectable female models have **Torso** under **Body**, after Weight. Image Designer uses the same slider at Body skill 9. Female Mon Calamari and Trandoshans retain their original shape at the left endpoint, where `blend_flat_chest` is 255.
+
+Female Ithorians and Wookiees have their original proportions at the left endpoint (+155), moderate fullness at the default center (0) and the fullest bust at the right endpoint (−155). Saved slider values still work, though the revised contours change how they look. The upper torso has extra vertices so that each side rounds out independently of the sternum. Clothing follows the wearer through `/shared_owner/blend_flat_chest`. Check the front and side views at each endpoint with **Hide clothing** on and off, then repeat with a fitted shirt in Image Designer.
 
 For each model, try **Body Pattern** on Body and **Face Paint** under Markings, Tattoos or Grooming. Both offer the plain option and eleven designs. Each regional accent has seven designs plus off. Move a selector off its first position to see its dye on the same panel. Scars add five independent choices. Eye Detail adds a dark rim, flecks or streaks. On Ithorians the first setting retains the original eye and the other three accept Eye Color. Look for Eye Detail on Eyes and Nose, except under Tattoos on Zabraks and Cosmetic on female Twi'leks.
 
@@ -104,7 +108,7 @@ Bothan, Ithorian, Mon Calamari, Rodian, Trandoshan and Wookiee models gain four 
 
 The original species now have 185 of 238 styles at creation. Image Designer keeps all permissions including the 53 styles at skill 10 or 12. Humans can select Hair Trim Color on compatible styles. Twenty-two palettes exclusive to the original species offer 96 creation swatches and keep their existing Image Designer tiers.
 
-Each player template selects a separate appearance that inherits the original customization variables, skeletons and animation links. The new shape pairs and pattern selectors start at zero. The 324 additions include 148 paired sliders, 112 selectors and 64 color pickers. Three redundant swatches were consolidated, one on the female Twi'lek and one on each Zabrak. This brings the total from 465 to 786 panel entries while retaining all original bindings. The male Twi'lek has brow weights on the close head mesh for the eyebrow arch emote. The player changes leave NPC assets, species descriptions, attribute budgets and profession bonuses alone.
+Each player template selects a separate appearance that inherits the original customization variables, skeletons and animation links. The new shape pairs and pattern selectors start at zero. The 328 additions include 148 paired sliders, four Torso sliders, 112 selectors and 64 color pickers. Three redundant swatches were consolidated, one on the female Twi'lek and one on each Zabrak. This brings the total from 465 to 790 panel entries while retaining all original bindings. The male Twi'lek has brow weights on the close head mesh for the eyebrow arch emote. NPC body models, species descriptions, attribute budgets and profession bonuses are unchanged.
 
 When testing, compare an existing character with a new one. Check age and each pattern with clothing on and off, switch styles, try a facial emote and repeat after an Image Designer session and a relog.
 
@@ -127,7 +131,7 @@ The [roster](creation_roster.md) lists the individual sliders and colors on each
 
 **Body Pattern** has four settings independent of Age and Complexion. The first uses the original skin. Skin Accent Color controls the tint on exposed body skin and hands. Abyssin and Aqualish keep their original Body pickers, with Skin Accent Color under Markings. The other models have it under Body. The shared body pattern variable is `index_texture` except on Firrerreo and Gotal, where hair or horns already use that variable. Those models use `index_style_beard` for their body pattern to retain the original saved selections.
 
-Character creation and Image Designer share 2,178 controls on the 51 custom models. The table below summarizes the additions. The [full roster](creation_roster.md) lists every slider and swatch selector. A control is counted once per model. A longer list of options within a selector adds no controls.
+Character creation and Image Designer share 2,441 controls on the 57 custom models. The table below summarizes the additions. The [full roster](creation_roster.md) lists every slider and swatch selector. A control is counted once per model. A longer list of options within a selector adds no controls.
 
 The 22 species from Abyssin through Quarren now have **Pattern** and **Marking Color**. Position 1 restores the unmarked face. The next 11 designs use a separate texture layer, so a player can keep their complexion and age. **Eye Detail** offers four choices on the previously missing models. On Kel Dor, **Lens Detail** changes the mask lenses. Swatches can be on a different panel from their pattern. For a new regional pattern, choose a nonzero setting before adjusting the dye.
 
@@ -428,14 +432,28 @@ Choose **Grooming** to compare the Togruta head-tails from the front and back. T
 
 Each Weequay has 17 braid arrangements and a shaved setting at position 12. Males start with all seven braids and females with two. The hair, metal bands and tips use the same visibility mask. The braids belong to the head mesh and use player variables in Image Designer.
 
+### Dantari, Devaronian and Undead
+
+The six models share 263 controls between creation and Image Designer. Each supports height, weight, muscle, age, complexion, eye color, body markings and 21 head and face controls. Female models also have a torso slider. Each model with hair has a bald option. Hair Trim Color requires a compatible style.
+
+| Species | Male controls | Female controls | Details to check |
+| --- | ---: | ---: | --- |
+| Dantari | 42 | 45 | Choose from 144 skin tones and adjust face paint, body patterns, scars and freckles independently. |
+| Devaronian | 42 | 43 | Males can adjust horn length, spread, thickness, sweep and curvature. Females have a hornless head with eight forehead spot settings and separate center and rim colors. |
+| Undead | 45 | 46 | Body Decay works independently of age. Face, neck, body and hand wounds each have their own pattern and dye. |
+
+Dantari use the native complexion and facial proportions on a player mesh that accepts separate clothes. Existing female Dantari may need to reselect skin color and equip clothes because the previous appearance included a dress and stored skin color separately. Dantari and Undead have 32 male and 28 female hairstyles at creation, with 40 and 38 respectively in Image Designer. Female Devaronians use the same female styles.
+
+Check **Next** with both Undead models, then change hair, test the profession outfit and compare the saved character after logging back in. Check that the zombie idle, walk and combat motions still play alongside facial expressions and social actions. Test **Hide Clothing** and the zoom slider across the tabs, including **Wounds**.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta and Weequay use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta, Weequay, Dantari, Devaronian and Undead use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
 - The first expansion from 44 to 84 choices added 47 player models. Firrerreo, Gungan and Palliduvan use the normal profession wardrobe. The other 44 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
-- The latest 43 experimental choices add 44 models. Both Undead variants support Human gear and hairstyles. The two alternate body types, 14 creatures and 26 droids have fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
+- The remaining 42 experimental choices include two alternate body types, 14 creatures and 26 droids with fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
 - The male Dulok uses player-only loincloth and shoulder meshes. Both original garments hide the hand regions, even though neither garment contains replacement hand geometry. Their player copies no longer hide the hands or the front of the torso.
 - Gorax, Graul, Rancor and Wampa have smaller player meshes, skeletons and animation clips. Keep the matching player `.ans` files under `appearance/animation/` when packaging this group.
 - Each new model has both weapon attachment points. Some grips are mirrored or approximate. Most of the specialist rigs have fewer actions than Human. Tulgah and Palowick use walking motion at running speed. Palowick, Tulgah, Chevin, Kowakian Monkey-Lizard and Yoda’s Species have particularly limited attack or incapacitation poses. Some models use fallback poses for swimming, sitting and weapon actions.
@@ -463,11 +481,13 @@ Nightsister, Palliduvan and Singing Mountain Clan Witch use the full player gest
 
 Togruta and Weequay combine the player head and neck reactions with 14 facial joints on each close-up mesh. A small opening may remain during blinks on wide eye settings. The longer braids and lekku follow the chest and head during motion.
 
+Dantari and Devaronians use player gestures and facial expressions. The Undead keep their zombie movement and combat animations and use the player motions for drinking, searching and clawing. Each of the six models connects 23 facial and 190 body actions to weighted joints.
+
 Creatures and droids reuse gestures from their own skeletons. A Rancor can greet a target with a vocalization, while an EG-6 can turn toward one side. Multiple commands can share a motion. Mouse Droids, CLE-004 and INS-444 have seven new gestures. Some NPCs share appearance files or animation tables with players and can also use the new mappings.
 
 `verify_emotes.py` reads the configured archives in priority order. It compares localized messages with the earlier patches and checks each action through the animation hierarchy, logical animation tables, clips and skeleton joints for each player model. It cannot verify how a motion looks in the game.
 
-For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Togruta and Weequay. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
+For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and `/hero` with each target type. Zoom in for `/blink`, `/wink`, `/batlashes`, `/rolleyes`, `/smile` and `/closeeyes` on both models of Abyssin, Aqualish, Arcona, Bith, Cerean, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Togruta, Weequay, Dantari, Devaronian and Undead. If you have existing Rancor or Mouse Droid characters, compare `/wave`, `/laugh` and `/dance` on them. Observers need the same client patch to see the new gestures.
 
 ### In-game checks
 
@@ -494,3 +514,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 20. Select Nightsister, Palliduvan and Singing Mountain Clan Witch. Confirm the female icon stays locked through **Next** and **Random All**. Check all 18 face pattern positions, the eye color picker and age in both menus. Switch witch hairstyles, dye the hair and zoom out. Adjust the Palliduvan ponytail and try gloves and a different shirt. Check a wink, smile and yawn at close range, then log back in to verify the saved choices.
 21. Try both models of Togruta and Weequay in creation and Image Designer. Compare the shortest and longest lekku in side view. Change braid style through the shaved setting and check that all bands disappear. Test **Next**, **Random All**, a wink and a yawn. Check armor clearance during a turn and confirm the saved shapes and colors after logging back in.
 22. In both menus, try a Chiss hairstyle with a cloth tie, then metal trim and a style without trim. Check that the second picker follows the selected item. On Gran, change the middle eye independently. Try each Kel Dor mask and Kubaz goggles. Save an Image Designer change and check it again after relogging.
+23. Try both models of Dantari, Devaronian and Undead in creation and Image Designer. Change Dantari body and face paint, Devaronian horns or forehead spots, and each Undead wound setting. Compare the colors on bare skin, under starter clothes and after logging back in.
