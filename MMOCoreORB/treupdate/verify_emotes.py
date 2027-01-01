@@ -7,7 +7,7 @@ import struct
 import zlib
 
 from build import HEADER, OUTPUT, RECORD, filename_crc
-from verify_creation import ORIGINAL_MODELS, check_menu, chunks, registered_models
+from verify_creation import ORIGINAL_MODELS, check_menu, chunks, registered_models, table_rows
 
 
 def archive_index(path):
@@ -25,7 +25,7 @@ def archive_index(path):
         raise ValueError(f"Bad index in {path}")
     for _, size, pos, codec, compressed, start in RECORD.iter_unpack(records):
         key = names[start:names.index(0, start)].decode("latin1").lower().replace("\\", "/")
-        if key.startswith(("appearance/", "object/creature/player/", "datatables/chat/",
+        if key.startswith(("appearance/", "object/creature/player/", "object/tangible/hair/", "datatables/chat/",
                            "datatables/creation/", "string/")):
             yield key, (path, pos, size, codec, compressed)
 
@@ -204,6 +204,47 @@ def check_original_face(read, sat, paths, actions, bones, table, moving):
             raise ValueError(f"No weighted facial movement for {action} on {head}")
 
 
+def check_preview_rigs(read, models):
+    """The two outfit states must have the same geometry and animated joints."""
+    players = {f"object/creature/player/shared_{species}_{gender}.iff"
+               for species, genders in models.items() for gender in genders}
+    hair = {item for item, owner, *_ in table_rows("customization/hair_assets_skill_mods")
+            if owner in players}
+
+    @lru_cache(None)
+    def joints(path):
+        data = read(path)
+        header, *levels = chunks(data, 24)
+        if (data[8:12] != b"SLOD" or header != (b"INFO", struct.pack("<H", len(levels)))
+                or len(levels) < 2 or levels[0] != levels[1]
+                or levels[0][0] != b"FORM" or not levels[0][1].startswith(b"SKTM")):
+            raise ValueError(f"Outfit toggle changes or drops the skeleton in {path}")
+        names = dict(chunks(levels[0][1], 16))[b"NAME"]
+        return set(names.lower().rstrip(b"\0").split(b"\0"))
+
+    @lru_cache(None)
+    def mesh_joints(path):
+        header, *levels = chunks(read(path), 24)
+        if (header != (b"INFO", struct.pack("<H", len(levels))) or len(levels) < 2
+                or levels[0][0] != b"NAME" or levels[0] != levels[1]):
+            raise ValueError(f"Outfit toggle changes the model in {path}")
+        mesh = levels[0][1][:-1].decode()
+        names = dict(chunks(read(mesh), 24))[b"XFNM"]
+        return set(names.lower().rstrip(b"\0").split(b"\0"))
+
+    for obj in sorted(players | hair):
+        sat = re.search(rb"appearanceFilename\0\x01([^\0]+)", read(obj))[1].decode()
+        parts = dict(chunks(read(sat), 24))
+        rigs = parts[b"SKTI"][:-1].decode().split("\0")[::2]
+        available = set().union(*(joints(path) for path in rigs))
+        for path in parts[b"MSGN"][:-1].decode().split("\0"):
+            missing = mesh_joints(path) - available
+            if missing:
+                raise ValueError(f"Missing preview joints on {sat} for {path}: {sorted(missing)}")
+    print(f"Identical preview meshes and rigs verified for {len(players)} models and {len(hair)} hair objects "
+          f"({mesh_joints.cache_info().currsize} mesh groups, {joints.cache_info().currsize} skeletons)")
+
+
 def main():
     index, original = load_archives()
 
@@ -249,7 +290,7 @@ def main():
 
     faces = {action for action in required if action.startswith("face_")}
     checked = 0
-    check_menu()
+    check_preview_rigs(read, check_menu())
     for species, genders in registered_models().items():
         for gender in genders:
             player = read(f"object/creature/player/shared_{species}_{gender}.iff")

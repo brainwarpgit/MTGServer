@@ -39,6 +39,28 @@ The species list in `ui/ui_avatar_creation.inc` keeps the original button visibl
 
 To check the menu, switch genders on Togruta and Weequay, then select Nightsister. Clicking the fixed female icon or pressing Space should leave it unchanged. Return to Togruta and check that the toggle works again.
 
+### Character preview
+
+Use the **Zoom** slider below **Random**, **Hide clothing** and **Randomize All**. Drag left to zoom out and right to zoom in. The center position gives a standard distance for the current view. Selecting a tab recenters the slider and restores the game's automatic framing. Drag the character to rotate it. Scrolling over the character or the Zoom slider leaves the camera in place.
+
+Select **Hide clothing** between **Random** and **Randomize All** to inspect markings in standard underclothes. Toggling clothing keeps the current tab and zoom. The checkbox stays set as you move between tabs. Clear it or leave customization to restore the starter outfit. Wookiees have no starter garments to hide. This control applies only to character creation. Image Designer continues to show the recipient's equipped outfit.
+
+The game normally fits the camera to the animated skeleton. During manual zoom, `previewCamera` turns off automatic fitting and sets a distance in world units. Each position uses the viewport aspect ratio, the current tab's saved fit multiplier and a fixed framing for the body, head or wider detail views. The center distance can differ slightly from the automatic fit. Passing through the center keeps the camera in manual mode. The tab button restores the original fit multiplier before the client frames the next view.
+
+Keep `MinimumScrollExtent` taller than each widget and `ScrollSizeLine` at zero on both the viewer and the slider. This lets the base widget consume wheel events without moving either control.
+
+The dressed preview uses level 0 and **Hide clothing** selects level 1. Both slots point to the same full-detail head, body, hair, accessories and footwear. Only the starter shirt, pants or dress switch to standard underclothes. The hidden `previewOutfit` button adjusts the camera detail bias as the framing changes. The creation pedestal sets `gameObjectType` to `GOT_jewelry` (`0x00200000`) so the client limits the viewer to levels 0 and 1. Its appearance and the player's actual equipment are unchanged.
+
+For each playable mesh group, keep the original full mesh in both of the first two `NAME` entries. The remaining two entries keep the original distant meshes. The skeletons must also contain identical `SKTM` records in the first two slots, including face rigs that originally had only one level. Otherwise the client drops facial joints when the shirt disappears. Keep the canonical skeleton paths so that hair and equipped gear share the player's skeleton. Run `python3 treupdate/verify_emotes.py` after packaging to check all selectable appearances, hairstyles and joint names.
+
+The client shares these mesh groups and skeletons with the game world. Characters using those resources can cost more to render at medium distance. The two farthest levels are unchanged. The separate preview wearable templates apply only to the creation loadout.
+
+All three hidden levels use `shader/skin_body.sht` for exposed skin drawn by the preview garments. Levels 2 and 3 remain as fallbacks. The Ithorian preview uses the full 256×256 fabric textures even on sections without tangents. Each `pc_preview_` copy retains the original geometry, tangent indices and occlusion. Leave the normal wearable meshes and their distance settings alone.
+
+Only the default creation loadout references the preview templates. For example, the client reads `object/tangible/wearables/shared_shirt/shirt_s04.iff`. Core3's `PlayerCreationManager::loadDefaultCharacterItems` removes the first `shared_` in the path and still equips `object/tangible/wearables/shirt/shirt_s04.iff`. Keep the preview aliases separate from the normal wearable templates. The verifier checks the server names and preview layers together.
+
+For a client check, slowly drag the slider from end to end and back on Body and Face. Check that the camera moves in one direction through the center and holds its distance when the character moves. Repeat with clothing hidden, including Ithorian Trunk and Togruta Grooming. Toggle clothing in a close-up and check that the eyes, mouth, face shape, hairstyle and camera stay the same. Check that the shoes stay on in the body view. Check the skin and markings on both Abyssin models, especially the hands, at both ends of the slider. Switch tabs, check that the checkbox stays set and try scrolling over the slider and character. Advance to profession selection and check the starter outfit.
+
 ### Roster and customization
 
 The menu offers **37 species and 71 models**. Thirty-four species have both models. Nightsister, Palliduvan and Singing Mountain Clan Witch remain female only. Core3 checks the requested player template when creating a character. The other 90 species, including every droid, keep their templates, racial data and loadouts for existing characters.
@@ -152,7 +174,11 @@ Both player models use species ID 8, the shared `all_b` body skeleton and the co
 
 Both models use the NGE Abyssin head texture at `texture/pc_abyssin_head.dds` through `shader/pc_abyssin_head.sht` and `shader/pc_abyssin_head_sm.sht`. These player-only paths preserve the original NPC appearance. Complexion and age have separate texture layers. The native skin is the first setting for both.
 
-The client derives the skin shader for clothing from the wearer's appearance name. Keep both `_body.sht` and `_body_sm.sht` for each `pc_abyssin_` appearance. The body meshes and clothing use the player skin shader and the original Abyssin palette. The male starts in the Human outfit with shirt `s04`. Only the female has `blend_flat_chest` in the creation table, appearance variables and body meshes. This keeps the male torso out of initial randomization, Random, Random All and Image Designer. Profession outfits are unchanged.
+The player head meshes include the hands. Both preview states use the full head and body materials. The retained medium-detail source meshes lack hand tangent indices and have their own non-bump hand materials. Their marking selectors and palette bindings match the full body materials. Levels 2 and 3 keep the smaller body maps.
+
+The client derives the skin shader for clothing from the wearer's appearance name. Keep both `_body.sht` and `_body_sm.sht` for each `pc_abyssin_` appearance. The two player appearances and their body, head, ear and fur materials share `/shared_owner/index_color_skin` (ID 20) with the original Abyssin palette. This lets clothing draw exposed skin in the wearer's selected color. Older test characters with only the private skin value (ID 42) may need to reselect their color in Image Designer. Restart Core3 with the same patch as the client to reload these customization bindings.
+
+The male starts in the Human outfit with shirt `s04`. Only the female has `blend_flat_chest` in the creation table, appearance variables and body meshes. This keeps the male torso out of initial randomization, Random, Random All and Image Designer. Profession outfits are unchanged.
 
 Character creation and Image Designer share the following controls.
 

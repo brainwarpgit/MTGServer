@@ -618,7 +618,8 @@ def check_abyssin(gender, appearance):
     palettes = [("index_color_skin", "npc_abyssin", 1, 8, 64)]
     palettes.extend((name, "npc_dark_trooper_phase2", 0, 8, 64)
                     for name in ("index_color_pattern", "index_color_4", "index_color_5"))
-    private = {"index_color_skin", "index_color_2", "index_color_hair", "index_color_4",
+    # Clothing renders exposed skin with the wearer's shared palette.
+    private = {"index_color_2", "index_color_hair", "index_color_4",
                "index_color_5", "index_style_tattoo"}
     textures = ("/shared_owner/index_texture_1", "/shared_owner/index_texture", "/private/index_style_tattoo")
     facial = check_face_controls(key, appearance, panels, palettes, complexion=True, extra_controls=extras,
@@ -633,6 +634,7 @@ def check_abyssin(gender, appearance):
     head_texture = "texture/pc_abyssin_head.dds"
     if not read(head_texture).startswith(b"DDS "):
         raise ValueError("Invalid Abyssin player head texture")
+    shared_skin = b"index_color_skin\0\0NIAMpalette/npc_abyssin.pal\0" + struct.pack("<I", 1)
     for suffix in ("", "_sm"):
         for part in ("body", "head", "ear"):
             body = part == "body"
@@ -652,12 +654,21 @@ def check_abyssin(gender, appearance):
                 accent = b"index_color_5\0\x01" if part == "ear" else b"index_color_4\0\x01"
             names = [first.encode() + b"\0"] + player_texture_series(series, suffix, 2, 4)
             if (names[0] not in forms[b"SSHT"]
-                    or b"index_color_skin\0\x01NIAMpalette/npc_abyssin.pal\0" not in forms[b"TFAC"]
+                    or shared_skin not in forms[b"TFAC"]
                     or accent + b"BEUHpalette/npc_dark_trooper_phase2.pal\0" not in forms[b"TFAC"]):
                 raise ValueError(f"Incorrect Abyssin skin material in {path}")
             operation = b"NIAM" + struct.pack("<hh", 0, 4) + selector
             if body:
                 check_texture_selectors(path, forms, names, [operation])
+                if not suffix:
+                    # Level 1 hands have no tangent indices. They need the
+                    # full body maps and dyes with the non-bump effect.
+                    hands = read(f"shader/{stem}_hands.sht")
+                    sections = {v[:4]: v[4:] for tag, v in chunks(hands, 24) if tag == b"FORM"}
+                    if (b"effect\\h_color2_specmap.eft\0" not in sections[b"SSHT"]
+                            or names[0] not in sections[b"SSHT"] or b"_sm.dds\0" in hands
+                            or any(sections[k] != forms[k] for k in (b"TXTR", b"TFAC"))):
+                        raise ValueError(f"Incorrect full-size Abyssin hand material for {stem}")
             else:
                 check_complexion_age(path, forms, names, operation, "abyssin", suffix)
     eye_shaders = ("shader/pc_abyssin_eye.sht", "shader/pc_abyssin_eye_sm.sht")
@@ -677,6 +688,7 @@ def check_abyssin(gender, appearance):
         factor = b"NIAM" if path == strands else b"BEUH"
         texture = "texture/abyssin_hair.dds" if path == strands else head_texture
         if (texture.encode() + b"\0" not in shader
+                or (path in fur_shaders and shared_skin not in shader)
                 or b"index_color_hair\0\x01" + factor + b"palette/pc_skin_wke.pal\0" not in shader):
             raise ValueError(f"Missing native Abyssin hair tint in {path}")
 
@@ -700,7 +712,8 @@ def check_abyssin(gender, appearance):
             outfits[Path(parts[0][1][:-1].decode()).stem] = parts[1:]
         outfit = outfits["shared_abyssin_male"]
         if (outfit != outfits["shared_human_male"]
-                or not any(b"shared_shirt_s04.iff\0" in item for _, item in outfit)):
+                or not any(server_wearable(item) == "object/tangible/wearables/shirt/shirt_s04.iff"
+                           for tag, item in outfit if tag == b"ITEM")):
             raise ValueError("Abyssin male is missing the Human starter outfit")
 
     sat = dict(chunks(read(appearance), 24))
@@ -713,8 +726,9 @@ def check_abyssin(gender, appearance):
             if gender == "male" and level < 3:
                 expected.update(body)
             shaders = {f"shader/pc_abyssin_{piece}{suffix}.sht" for piece in ("head", "ear", "eye", "fur")}
-            # The hands are attached to the head mesh. Their shader switches one level earlier.
-            shaders.add(f"shader/{stem}_body{'_sm' if level else ''}.sht")
+            # The hands are attached to the head mesh.
+            surface = "hands" if level == 1 else f"body{suffix}"
+            shaders.add(f"shader/{stem}_{surface}.sht")
             if level < 3:
                 shaders.add(strands)
                 # Female Abyssin retain the rear strands only.
@@ -830,18 +844,25 @@ def mesh_controls(mesh):
     return shaders, blends
 
 
+def player_mesh_sources(base):
+    # Preview levels 0 and 1 must point to the same full mesh. Continue
+    # checking all four source assets, including the unused medium source.
+    sources = [f"{base}_l{i}.mgn" for i in range(4)]
+    refs = [v[:-1].decode() for t, v in chunks(read(base + ".lmg"), 24) if t == b"NAME"]
+    if refs != [sources[i] for i in (0, 0, 2, 3)]:
+        raise ValueError(f"Incorrect full-detail mesh pair or distant levels for {base}")
+    return sources
+
+
 def player_meshes(appearance, parts=("body", "arms", "head")):
-    """Follow a player SAT and inspect each detail level's shaders and morphs."""
+    """Follow a player SAT and inspect each source mesh's shaders and morphs."""
     stem = Path(appearance).stem
     sat = dict(chunks(read(appearance), 24))
     for part in parts:
         base = f"appearance/mesh/{stem}_{part}"
         if f"{base}.lmg".encode() not in sat[b"MSGN"].split(b"\0"):
             raise ValueError(f"Missing {part} model for {stem}")
-        levels = [v[:-1].decode() for t, v in chunks(read(base + ".lmg"), 24) if t == b"NAME"]
-        if levels != [f"{base}_l{i}.mgn" for i in range(4)]:
-            raise ValueError(f"Missing mesh detail level for {base}")
-        for level, mesh in enumerate(levels):
+        for level, mesh in enumerate(player_mesh_sources(base)):
             suffix = "_sm" if level >= 2 else ""
             found, blends = mesh_controls(mesh)
             yield part, level, suffix, mesh, found, blends
@@ -1666,16 +1687,14 @@ def check_kel_dor_masks(gender, appearance, facial, palettes):
             sat = dict(chunks(read(f"appearance/{stem}.sat"), 24))
             if sat[b"MSGN"] != link + b"\0" or sat[b"SKTI"] != player[b"SKTI"]:
                 raise ValueError(f"Incorrect mask attachment for {stem}")
-        levels = [v[:-1].decode() for t, v in chunks(read(link.decode()), 24) if t == b"NAME"]
-        if levels != [f"{base}_l{i}.mgn" for i in range(4)]:
-            raise ValueError(f"Missing mask detail level in {stem}")
+        levels = player_mesh_sources(base)
         color = "s01" if fallback else style
         expected = {f"shader/pc_kel_dor_{part}_{color}.sht" for part in ("mask", "lens")}
         for path in expected:
             check_player_material("kel_dor", path, "", palettes)
         for level, mesh in enumerate(levels):
             fields = dict(chunks(read(mesh), 24))
-            # The mask follows facial joints only at the closest level, like the head.
+            # Both preview slots use the full source with facial joints.
             if fields[b"SKTM"] != (body + face if level == 0 else body) or mesh_controls(mesh) != (expected, facial):
                 raise ValueError(f"Incorrect mask skeleton, morphs or materials for {mesh}")
             zone = fields[b"OZN "].split(b"\0").index(b"pc_kel_dor_mask")
@@ -1755,9 +1774,7 @@ def check_kubaz_goggles(gender, palettes):
     link = f"appearance/mesh/{stem}.lmg"
     if sat[b"MSGN"] != link.encode() + b"\0" or sat[b"SKTI"] != b"appearance/skeleton/all_b.skt\0\0":
         raise ValueError(f"Incorrect goggles attachment for {stem}")
-    levels = [v[:-1].decode() for t, v in chunks(read(link), 24) if t == b"NAME"]
-    if levels != [f"appearance/mesh/{stem}_l{i}.mgn" for i in range(4)]:
-        raise ValueError(f"Missing goggles detail level in {stem}")
+    levels = player_mesh_sources(f"appearance/mesh/{stem}")
     expected = {"shader/pc_kubaz_goggles.sht", "shader/pc_kubaz_lenses.sht"}
     for path in expected:
         check_player_material("kubaz", path, "", palettes)
@@ -2792,6 +2809,258 @@ def check_original_models():
           f"and {unlocked}/{styles} styles available at creation")
 
 
+def server_wearable(item):
+    # Mirror PlayerCreationManager::loadDefaultCharacterItems, including its
+    # removal of the first shared_ anywhere in the path.
+    return item[4:-1].decode().replace("shared_", "", 1)
+
+
+def preview_bounds(widget):
+    x, y = map(int, widget.attrib["Location"].split(","))
+    w, h = map(int, widget.attrib["Size"].split(","))
+    return x, y, x + w, y + h
+
+
+def check_preview_controls(page, top, toggle, viewer, row_bottom):
+    # The stock atlas includes a vertical divider beside each checkbox.
+    style = page.find(f"./CheckboxStyle[@Name='{toggle.get('Style')}']")
+    if style is None or toggle.text != "Hide clothing":
+        raise ValueError("Missing local Hide clothing style or unexpected label")
+    for state, rect in (("Checked", "424,153,439,166"), ("Unchecked", "405,153,420,166")):
+        image = page.find(f"./ImageStyle[@Name='{style.get('Normal' + state + 'Image')}']")
+        if image is None or image.get("Source") != "ui_rebel_final" or image.get("SourceRect") != rect:
+            raise ValueError(f"Incorrect Hide clothing icon crop for {state}")
+
+    label = page.find(f"{top}/Text[@Name='zoomLabel']")
+    zoom = page.find(f"{top}/Sliderbar[@Name='previewZoom']")
+    if (label is None or label.text != "Zoom" or zoom is None or page.find("./Sliderbar") is not None
+            or zoom.get("Style") != "/Styles.New.Slider.default.zoom.style"
+            or zoom.get("Visible") == "false" or zoom.get("GetsInput") == "false"
+            or zoom.get("ValueUpdateContinuous") != "true" or zoom.get("PackSize") != "a,f"):
+        raise ValueError("Expected a visible, draggable Zoom slider in the customization panel")
+    width, height = map(int, page.find(top).attrib["Size"].split(","))
+    lx, ly, right, bottom = preview_bounds(label)
+    sx, sy, end, base = preview_bounds(zoom)
+    if not (0 <= lx < right < sx < end <= width and row_bottom < ly == sy < bottom == base <= height):
+        raise ValueError("The Zoom row must fit below the randomization controls")
+
+    # The top section is fixed-height. Leave room for at least one row of
+    # hairstyles at 800x600 and keep the panel anchored on taller displays.
+    main = page.find("./Page[@Name='main']")
+    hair = main.find("./Composite[@Name='window']/Page[@Name='pageHair']")
+    volume = hair.find("./VolumePage[@Name='volume']")
+    nav = page.find("./Page[@Name='pageButtonsBottom']")
+    _, main_y, _, main_bottom = preview_bounds(main)
+    nav_height = int(nav.attrib["Size"].split(",")[1])
+    min_height = int(main.attrib["MinimumSize"].split(",")[1])
+    min_grid = int(volume.attrib["MinimumScrollExtent"].split(",")[1])
+    fixed_height = main_bottom - main_y - int(volume.attrib["Size"].split(",")[1])
+    if (main.get("PackLocation") != "fpf,nfn" or main.get("PackSize") != "p,a"
+            or preview_bounds(hair)[1] < preview_bounds(page.find(top))[3]
+            or min_height - fixed_height < min_grid or main_y + min_height > 600 - nav_height):
+        raise ValueError("The Zoom row must leave space for hair options and bottom navigation")
+
+    # UIWidget consumes scrolling before the native slider or viewer can
+    # change zoom. A zero line size keeps the content itself stationary.
+    for widget in (zoom, viewer):
+        minimum = int(widget.attrib["MinimumScrollExtent"].split(",")[1])
+        if (minimum <= int(widget.attrib["Size"].split(",")[1])
+                or widget.get("ScrollSizeLine") != "0,0" or widget.get("ScrollSizePage") != f"0,{minimum}"):
+            raise ValueError(f"Wheel input could change {widget.get('Name')}")
+
+    check_preview_camera(page, zoom, toggle)
+
+
+def check_preview_camera(page, zoom, toggle):
+    group = page.find("./Button[@Name='sampleGroupButton']")
+    outfit = page.find("./Button[@Name='previewOutfit']")
+    camera = page.find("./Button[@Name='previewCamera']")
+    if group is None or any(w is None or w.get("Visible") != "false" for w in (camera, outfit)):
+        raise ValueError("Missing preview tab, camera or clothing handler")
+    for widget in (zoom, group, toggle, camera, outfit, page):
+        if any("?" in value for key, value in widget.items() if key.startswith("On")):
+            raise ValueError(f"Unsupported pre-CU conditional on {widget.get('Name')}")
+
+    # Manual distances are in world units. Never feed the previous distance
+    # back into the next slider step or refit against a moving skeleton.
+    up = "parent." * 4
+    drag = camera.get("OnPress", "").split()
+    if (zoom.get("Value") != "0" or camera.get("ZoomScale") != "1"
+            or zoom.get("OnSliderChange") != up + "previewCamera.press=true"
+            or zoom.get("OnActivate") or zoom.get("OnDeactivate")
+            or any("FitDistanceFactor" in line for line in drag[:-1])
+            or drag[-3:] != ["parent.viewer.CameraAutoZoom=false", "parent.viewer.CameraForceTarget=true",
+                             "parent.viewer.FitDistanceFactor=scaledDistance/denominator"]):
+        raise ValueError("Dragging Zoom must use a direct distance with automatic fitting disabled")
+    if (drag[:-3] != ["zoomPosition=parent.main.window.top.previewZoom.Value",
+                      "numerator=150-zoomPosition", "denominator=150+zoomPosition*2",
+                      "ZoomScale=numerator/denominator", "parent.previewOutfit.press=true",
+                      "aspect=parent.viewer.SizeX/parent.viewer.SizeY", "span=DetailSpan+parent.previewOutfit.BodyOffset",
+                      "distance=span*aspect", "distance=distance*TabFit+0.3", "scaledDistance=distance*numerator"]):
+        raise ValueError("Unexpected slider position or viewport calculation")
+    low, high = int(zoom.attrib["LowerLimit"]), int(zoom.attrib["UpperLimit"])
+    if not 0 < high == -low < 75:
+        raise ValueError("Zoom needs a centered default and a positive camera distance")
+    near = (150 - high) / (150 + 2 * high)
+    # A zero bias disables detail scaling in the client, exposing the outfit.
+    # Check all the live camera targets, including Ithorian and Togruta.
+    if (camera.get("OnActivate") != "DetailSpan=0.8" or camera.get("OnDeactivate") != "DetailSpan=2"
+            or outfit.get("OnActivate") != "BodyOffset=3.2" or outfit.get("OnDeactivate") != "BodyOffset=0"
+            or outfit.get("OnPress", "").split() != [
+                "Activated=parent.viewer.CameraLookAtBone==root",
+                "parent.previewCamera.Activated=parent.viewer.CameraLookAtBone==head",
+                "dressedBias=3-HideAmount*3", "previewSpan=parent.previewCamera.DetailSpan+BodyOffset",
+                "previewSpan=previewSpan*parent.previewCamera.TabFit+0.15",
+                "previewSpan=previewSpan*parent.previewCamera.ZoomScale", "previewBias=previewSpan*0.025",
+                "parent.viewer.CameraLodBias=dressedBias+HideAmount*previewBias"]):
+        raise ValueError("Missing view and distance compensation for hidden clothing")
+    for model, panel, _, _, bone, fit in table_rows("customization/customization_group_instance"):
+        span = 5.2 if bone == "root" else 0.8 if bone == "head" else 2
+        if round(round((span * fit + 0.15) * near, 2) * 0.025, 2) <= 0:
+            raise ValueError(f"Hidden clothing bias reaches zero for {model}/{panel}")
+
+    # Restore the native fit multiplier before the tab handler runs. Only
+    # read the next multiplier after the client has selected the new view.
+    tab = "parent." * 7
+    reset = [up + "previewZoom.Value=0", tab + "viewer.CameraForceTarget=false",
+             tab + "viewer.CameraAutoZoom=true", tab + "viewer.FitDistanceFactor=" + tab + "previewCamera.TabFit"]
+    capture = "previewCamera.TabFit=viewer.FitDistanceFactor"
+    if (page.get("OnShow") != capture or group.get("OnDeactivate", "").split() != reset
+            or group.get("OnPress", "").split() != [tab + "previewCamera.TabFit=" + tab + "viewer.FitDistanceFactor",
+                                                   tab + "previewOutfit.press=true"]):
+        raise ValueError("The preview must restore automatic camera framing when changing tabs")
+    if (toggle.get("Checked") != "false" or outfit.get("HideAmount") != "0"
+            or toggle.get("OnSet", "").split() != [up + "previewOutfit.HideAmount=1", up + "previewOutfit.press=true"]
+            or toggle.get("OnUnset", "").split() != [up + "previewOutfit.HideAmount=0", up + "viewer.CameraLodBias=3"]
+            or page.get("OnHide", "").split() != ["main.window.top.hideClothing.checked=false",
+                                                  "previewOutfit.HideAmount=0", "main.window.top.previewZoom.Value=0",
+                                                  "viewer.CameraForceTarget=false", "viewer.CameraAutoZoom=true",
+                                                  "viewer.FitDistanceFactor=1", "viewer.CameraLodBias=3", "previewCamera.TabFit=1"]):
+        raise ValueError("Clothing must persist across tab changes and reset when leaving customization")
+
+
+def check_preview_skin(mesh):
+    # The high-resolution owner shader needs tangent indices on the skin
+    # section itself, even when the garment uses a different material.
+    blocks = list(chunks(read(mesh), 24))
+    skin = [dict(chunks(data, 4)) for tag, data in blocks
+            if tag == b"FORM" and data.startswith(b"PSDT") and b"shader/skin_body" in data]
+    if len(skin) != 1 or skin[0].get(b"NAME") != b"shader/skin_body.sht\0":
+        raise ValueError(f"Missing full-size owner skin shader in {mesh}")
+    count, = struct.unpack_from("<I", dict(blocks)[b"DOT3"])
+    indices = skin[0][b"DOT3"]
+    if (not indices or len(indices) != len(skin[0][b"PIDX"]) - 4
+            or any(i >= count for i, in struct.iter_unpack("<I", indices))):
+        raise ValueError(f"Invalid skin tangent data in {mesh}")
+    if "pc_preview_ith_underwear_" in mesh:
+        gender = Path(mesh).stem.split("_")[-2]
+        cloth = f"shader/pc_preview_ith_underwear_{gender}.sht"
+        fabric = read(cloth)
+        texture = b"texture/underwear_f.dds\0" if gender == "f" else b"texture/underwear.dds\0"
+        if (cloth not in mesh_controls(mesh)[0] or texture not in fabric
+                or b"effect\\h_simple.eft\0" not in fabric or b"_sm.dds\0" in fabric):
+            raise ValueError(f"Incorrect full-size Ithorian fabric in {mesh}")
+
+
+def check_outfit_preview():
+    # The viewer limits the entire scene to levels 0 and 1 if one of its
+    # objects has GOT_jewelry. Only the UI pedestal carries this override.
+    pedestal = read("object/tangible/ui/shared_ui_char_cust_pedestal.iff")
+    shot = next(v for t, v in chunks(pedestal, 12) if t == b"FORM" and v.startswith(b"SHOT"))
+    fields = next(v for t, v in chunks(shot, 4) if t == b"FORM" and v.startswith(b"0007"))
+    values = [v for t, v in chunks(fields, 4) if t == b"XXXX"]
+    if (b"gameObjectType\0\x01 " + struct.pack("<I", 0x00200000) not in values
+            or b"appearanceFilename\0\x01appearance/ui_pedestal.apt\0" not in values):
+        raise ValueError("Missing full-detail preview pedestal or incorrect appearance")
+
+    page = ET.fromstring(read("ui/ui_avatar_customize.inc"))
+    top = "./Page[@Name='main']/Composite[@Name='window']/Page[@Name='top']"
+    toggle = page.find(f"{top}/Checkbox[@Name='hideClothing']")
+    left = page.find(f"{top}/Button[@Name='buttonRandom']")
+    right = page.find(f"{top}/Button[@Name='buttonRandomAll']")
+    if left is None or right is None or toggle is None or len(page.findall(".//Checkbox[@Name='hideClothing']")) != 1:
+        raise ValueError("Expected one clothing toggle on the randomization row")
+    boxes = [preview_bounds(widget) for widget in (left, toggle, right)]
+    if (boxes[0][2] > boxes[1][0] or boxes[1][2] > boxes[2][0]
+            or max(box[1] for box in boxes) >= min(box[3] for box in boxes)):
+        raise ValueError("Hide clothing must fit between Random and Randomize All")
+    viewer = page.find("./CuiWidget3dObjectListViewer[@Name='viewer']")
+    if viewer is None or viewer.get("cameraLodBiasOverride") != "true":
+        raise ValueError("Missing preview viewer or clothing detail override")
+    check_preview_controls(page, top, toggle, viewer, max(box[3] for box in boxes))
+
+    registry, names = read_registry()
+    active = set(enabled_species())
+    dressed = 0
+    checked_skin = set()
+    for _, record in chunks(read("creation/default_pc_equipment.iff"), 24):
+        (_, owner), *gear = chunks(record, 4)
+        key = Path(owner[:-1].decode()).stem.removeprefix("shared_")
+        species, gender = key.rsplit("_", 1)
+        if species not in active:
+            continue
+        if species == "wookiee":
+            if gear:
+                raise ValueError(f"Unexpected default outfit for {key}")
+            continue
+        male = gender == "male"
+        prefix = "ith_" if species == "ithorian" else ""
+        if prefix:
+            items = ["ithorian/ith_shirt_s01", "ithorian/ith_pants_s01"] if male else ["ithorian/ith_dress_s02"]
+        else:
+            items = ["shirt/shirt_s04", "pants/pants_s05"] if male else ["dress/dress_s06"]
+            if species != "trandoshan":
+                items.append("shoes/shoes_s01" if male else "shoes/shoes_s07")
+        expected = [f"object/tangible/wearables/{item}.iff" for item in items]
+        if [server_wearable(v) for _, v in gear] != expected:
+            raise ValueError(f"Incorrect starter equipment for {key}")
+        levels = [[], [], [], []]
+        for tag, item in gear:
+            path = item[4:-1]
+            offset = registry.get(filename_crc(path))
+            if tag != b"ITEM" or offset is None or not names.startswith(path + b"\0", offset):
+                raise ValueError(f"Missing preview object for {key}: {path}")
+            obj = read(path.decode())
+            stem = f"{Path(path.decode()).stem}_{gender[0]}"
+            sat = f"appearance/pc_preview_{stem}.sat"
+            if b"appearanceFilename\0\1" + sat.encode() + b"\0" not in obj:
+                raise ValueError(f"Incorrect preview appearance for {path}")
+            fields = dict(chunks(read(sat), 24))
+            meshes = fields[b"MSGN"][:-1].decode().split("\0")
+            if struct.unpack_from("<I", fields[b"INFO"])[0] != len(meshes):
+                raise ValueError(f"Invalid preview mesh count in {sat}")
+            for mesh in meshes:
+                header, *refs = chunks(read(mesh), 24)
+                if header != (b"INFO", struct.pack("<H", len(refs))) or len(refs) not in (1, 4):
+                    raise ValueError(f"Invalid preview detail count in {mesh}")
+                for level, (_, ref) in enumerate(refs):
+                    model = ref[:-1].decode()
+                    if model in ("appearance/mesh/pc_invisible_wearable_l0.mgn",
+                                 "appearance/mesh/pc_preview_ith_blank.mgn"):
+                        if level or b"ZTO " in dict(chunks(read(model), 24)):
+                            raise ValueError(f"Unexpected occlusion by {model}")
+                    else:
+                        if level and model.startswith("appearance/mesh/pc_preview_") and model not in checked_skin:
+                            check_preview_skin(model)
+                            checked_skin.add(model)
+                        levels[level].append(Path(model).stem)
+        if levels[0] != [f"{Path(item).name}_{gender[0]}_l0" for item in items]:
+            raise ValueError(f"Incorrect visible outfit for {key}")
+        parts = ["bottom"] if male else ["top", "bottom"]
+        for level in range(1, 4):
+            copied = level >= 2 or (species == "ithorian" and not male)
+            stem = "pc_preview_" + prefix if copied else prefix
+            source = level if copied else 0
+            expected = [f"{stem}underwear_{part}_{gender[0]}_l{source}" for part in parts]
+            for item in items:
+                if item.startswith("shoes/"):
+                    expected.append(f"{Path(item).name}_{gender[0]}_l{0 if level == 1 else level}")
+            if levels[level] != expected:
+                raise ValueError(f"Incorrect underclothes or footwear for {key} at detail level {level}")
+        dressed += 1
+    print(f"Preview zoom controls, clothing toggle and starter equipment verified for {dressed} dressed models")
+
+
 def check_templates(models):
     scripts = SOURCE.parents[1] / "bin/scripts/object"
     lua = scripts / "creature/player/humanoid_players.lua"
@@ -3036,6 +3305,7 @@ if __name__ == "__main__":
     check_archive()
     check_menu()
     roster = registered_models()
+    check_outfit_preview()
     check_templates(roster)
     check_original_models()
     check_age_effects()
