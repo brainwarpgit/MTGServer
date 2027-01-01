@@ -1,4 +1,4 @@
-"""Apply the custom species profiles to patch 024, or verify them with --check."""
+"""Apply the custom species profiles to the current patch, or verify them with --check."""
 
 import argparse
 import configparser
@@ -6,7 +6,7 @@ import re
 import struct
 from pathlib import Path
 
-from build import SOURCE
+from build import SOURCE, resource_path
 from verify_creation import chunks, read, registered_models, table_rows
 from verify_emotes import load_archives, resource, stf
 
@@ -107,14 +107,14 @@ def profiles():
     config.read_string(PROFILES.read_text(encoding="utf-8"))
     models = registered_models()
     names = config.sections()
-    if len(names) != 30 or set(names) & STOCK or set(names) - models.keys():
-        raise ValueError("Expected 30 registered custom species")
+    if len(names) != 33 or set(names) & STOCK or set(names) - models.keys():
+        raise ValueError("Expected 33 registered custom species")
 
     # Only use base TREs for resources missing from the unpacked folder.
     archives, _ = load_archives(include_patch=False)
 
     def game_file(name):
-        return read(name) if (SOURCE / name).is_file() else resource(archives[name])
+        return read(name) if resource_path(name).is_file() else resource(archives[name])
 
     profession_file = "datatables/creation/profession_mods.iff"
     professions = list(table_rows(profession_file, game_file(profession_file)))
@@ -196,5 +196,6 @@ if __name__ == "__main__":
     if args.check and changes:
         raise ValueError(f"Resources out of sync with {PROFILES.name}: {list(changes)}")
     for path, value in changes.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(value)
         print(f"Updated {path}")

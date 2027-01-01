@@ -3,7 +3,7 @@
 import re
 import xml.etree.ElementTree as ET
 
-from build import SOURCE
+from build import SOURCE, resource_path
 from verify_creation import check_menu, enabled_species, registered_models
 
 
@@ -42,8 +42,9 @@ def sync(data, enabled, registered):
 
 if __name__ == "__main__":
     path = SOURCE / "ui/ui_avatardata.inc"
-    before = path.read_bytes()
+    before = resource_path("ui/ui_avatardata.inc").read_bytes()
     after = sync(before, enabled_species(), registered_models())
     if after != before:
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(after)
     check_menu()

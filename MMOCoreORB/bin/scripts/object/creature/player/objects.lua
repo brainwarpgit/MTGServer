@@ -1742,9 +1742,4 @@ object_creature_player_shared_bith_male = SharedCreatureObjectTemplate:new {
 	clientTemplateFileName = "object/creature/player/shared_bith_male.iff"}
 ObjectTemplates:addClientTemplate(object_creature_player_shared_bith_male, "object/creature/player/shared_bith_male.iff")
 
---Talz male
-object_creature_player_shared_talz_male = SharedCreatureObjectTemplate:new {
-	clientTemplateFileName = "object/creature/player/shared_talz_male.iff"}
-ObjectTemplates:addClientTemplate(object_creature_player_shared_talz_male, "object/creature/player/shared_talz_male.iff")
-
 includeFile("creature/player/humanoid_players.lua")

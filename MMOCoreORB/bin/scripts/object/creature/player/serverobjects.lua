@@ -66,7 +66,6 @@ includeFile("creature/player/rodian_female.lua")
 includeFile("creature/player/rodian_male.lua")
 includeFile("creature/player/sullustan_female.lua")
 includeFile("creature/player/sullustan_male.lua")
-includeFile("creature/player/talz_male.lua") --Talz male
 includeFile("creature/player/trandoshan_female.lua")
 includeFile("creature/player/trandoshan_male.lua")
 includeFile("creature/player/twilek_female.lua")

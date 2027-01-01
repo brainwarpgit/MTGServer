@@ -1,6 +1,6 @@
-# MTG patch 024
+# MTG patch 025
 
-Edit the files in `mtg_patch_024/` directly. Each path under this directory is a game resource path. Keep tools and notes outside the patch folder. Existing base TREs stay in place.
+Patch 025 loads above patch 024. Keep both installed. Edit the files in `mtg_patch_025/` directly. To override a resource, start with its latest version in `mtg_patch_024/` or the earlier archives and save the changed copy in `mtg_patch_025/`. Each path under this directory is a game resource path. Keep tools and notes outside the patch folder. Existing base TREs stay in place.
 
 ## Rebuild
 
@@ -13,17 +13,17 @@ python3 treupdate/verify_creation.py
 python3 treupdate/verify_emotes.py
 ```
 
-The builder packs the entire folder into `/home/swgemu/workspace/tre/mtg_patch_024.tre`. It skips hidden paths, lowercases resource names, and checks for duplicate names. An empty file in a TRE can mark a resource as deleted.
+The builder packs only `mtg_patch_025/` into `/home/swgemu/workspace/tre/mtg_patch_025.tre`. The verification and sync tools read 025 first, then 024. It skips hidden paths, lowercases resource names, and checks for duplicate names. An empty file in a TRE can mark a resource as deleted.
 
 After changing the creation roster, run `python3 treupdate/sync_species.py` before packaging. It updates the menu from `creationSpecies` in `bin/scripts/managers/player_creation_manager.lua`, in list order. The first installation of the server check requires a Core3 rebuild. Later list changes take effect after a server restart and a client patch update.
 
-The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls, hairstyle availability and Image Designer skill requirements. It also checks the player templates added by patch 024 against the server registrations, appearance references and CRC entries.
+The verifier compares the archive with the source folder. It checks gender locks, starting skills, attributes, loadouts, height controls, hairstyle availability and Image Designer skill requirements. It also checks the player templates from both patches against the server registrations, appearance references and CRC entries.
 
 Both server configurations load this archive first. The builder writes a complete archive and replaces the old file by rename. Core3 keeps reading the file it indexed at startup until the server restarts. Avoid overwriting that file in place. For testing, use the same patch on the restarted server and client.
 
 ## Client installation
 
-Copy `mtg_patch_024.tre` alongside the MTG archives. In the client's `[SharedFile]` section, give the patch an unused priority higher than `mtg_patch_023.tre`, within `maxSearchPriority`. For example, if patch 023 uses priority 23 and 24 is free, add `searchTree_00_24=mtg_patch_024.tre`. Keep only one entry for this patch. Check for loose UI overrides, then restart the client.
+Copy `mtg_patch_025.tre` alongside `mtg_patch_024.tre`. In the client's `[SharedFile]` section, give 025 an unused priority above 024 within `maxSearchPriority`. For example, if 024 uses priority 24 and 25 is free, add `searchTree_00_25=mtg_patch_025.tre`. Keep one entry for each archive. Check for loose UI overrides, then restart the client.
 
 ## Character creation
 
@@ -43,7 +43,7 @@ To check the menu, switch genders on Togruta and Weequay, then select Nightsiste
 
 Use the **Zoom** slider below **Random**, **Hide clothing** and **Randomize All**. Drag left to zoom out and right to zoom in. The center position gives a standard distance for the current view. Selecting a tab recenters the slider and restores the game's automatic framing. Drag the character to rotate it. Scrolling over the character or the Zoom slider leaves the camera in place.
 
-Select **Hide clothing** between **Random** and **Randomize All** to inspect markings in standard underclothes with bare feet. Toggling clothing keeps the current tab and zoom. The checkbox stays set as you move between tabs. Clear it or leave customization to restore the starter outfit, including shoes. Wookiees have no starter garments to hide. This control applies only to character creation. Image Designer continues to show the recipient's equipped outfit.
+Select **Hide clothing** between **Random** and **Randomize All** to inspect markings in standard underclothes with bare feet. Toggling clothing keeps the current tab and zoom. The checkbox stays set as you move between tabs. Clear it or leave customization to restore the starter outfit, including shoes. Wookiees and Talz have no starter garments to hide. This control applies only to character creation. Image Designer continues to show the recipient's usual in-game appearance.
 
 The game normally fits the camera to the animated skeleton. During manual zoom, `previewCamera` turns off automatic fitting and sets a distance in world units. Each position uses the viewport aspect ratio, the current tab's saved fit multiplier and a fixed framing for the body, head or wider detail views. The center distance can differ slightly from the automatic fit. Passing through the center keeps the camera in manual mode. The tab button restores the original fit multiplier before the client frames the next view.
 
@@ -63,11 +63,11 @@ For a client check, slowly drag the slider from end to end and back on Body and 
 
 ### Roster and customization
 
-The menu offers **40 species and 77 models**. Thirty-seven species have both models. Nightsister, Palliduvan and Singing Mountain Clan Witch remain female only. Core3 checks the requested player template when creating a character. The other 87 species, including every droid, keep their templates, racial data and loadouts for existing characters.
+The menu offers **43 species and 83 models**. Forty species have both models. Nightsister, Palliduvan and Singing Mountain Clan Witch remain female only. Core3 checks the requested player template when creating a character. The other 84 species, including every droid, keep their templates, racial data and loadouts for existing characters.
 
 The [roster and creation controls](creation_roster.md) lists the enabled choices and documents the full catalog. To restore a species, add its internal name to `creationSpecies` and sync the menu. The sync tool retains existing rows and uses the standard player camera and gender locks for returning species.
 
-The server registers 143 player templates for 112 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. Five earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
+The server registers 147 player templates for 113 choices in `bin/scripts/object/creature/player/humanoid_players.lua`. Each template's `speciesName` links the player to skills and attributes even when the numeric species ID is shared. Four earlier MTG additions have their own Lua files. All 117 non-stock choices have the eight starter weapon certifications. The stock species retain their existing skills and bonuses.
 
 The hair table keys each style by both the player template and the hair template. Human, Chiss, Dantari, Undead, female Devaronian, Nightsister and Singing Mountain Clan characters share some styles. Sullustans keep their original head shape at the neutral settings and have no hairstyle selector. Their hairstyle loadout records contain only `NAME`, with no hair skill or baldness rows. Kel Dor use the style picker for three breathing masks with a fallback mask during preview. Kubaz use the same picker for optional goggles.
 
@@ -75,7 +75,7 @@ Models that offer both hairstyles and a bald option need a starting hairstyle in
 
 ### Species features
 
-The [species guide](species_features.md) contains the full creation descriptions, nine attribute offsets, skill modifiers, research sources and two in-game checks for the 30 custom species. Edit [species_features.ini](species_features.ini) and run `python3 treupdate/sync_species_features.py` before packaging to change a profile. The same command regenerates the guide. Its research notes come from the `basis` field and stay outside the game.
+The [species guide](species_features.md) contains the full creation descriptions, nine attribute offsets, skill modifiers, research sources and two in-game checks for the 33 custom species. Edit [species_features.ini](species_features.ini) and run `python3 treupdate/sync_species_features.py` before packaging to change a profile. The same command regenerates the guide. Its research notes come from the `basis` field and stay outside the game.
 
 Each profile supplies 900 attribute points and 25 skill modifier points. The sync tool updates the English creation description and its attribute list, the species skill name and help text, the skill modifiers, the racial offsets and the migration limits. The client lists the modifiers under the skill name. The tool leaves starter certifications and unrelated records intact. The read-only `--check` option checks for stale files, validates modifier names and tests each model against the starting professions in the configured TREs.
 
@@ -98,7 +98,7 @@ Character creation and Image Designer share 328 added controls across the origin
 | Wookiee | 18 / 19 | Mane width and depth, muzzle tilt | Mane streaks under Markings |
 | Zabrak | 14 | Brow height, face length | Eye liner under Eyes and Nose |
 
-All 40 selectable female models have **Torso** under **Body**, after Weight. Image Designer uses the same slider at Body skill 9. Female Mon Calamari and Trandoshans retain their original shape at the left endpoint, where `blend_flat_chest` is 255.
+All 43 selectable female models have **Torso** under **Body**, after Weight. Image Designer uses the same slider at Body skill 9. Female Mon Calamari and Trandoshans retain their original shape at the left endpoint, where `blend_flat_chest` is 255.
 
 Female Ithorians and Wookiees have their original proportions at the left endpoint (+155), moderate fullness at the default center (0) and the fullest bust at the right endpoint (−155). Saved slider values still work, though the revised contours change how they look. The upper torso has extra vertices so that each side rounds out independently of the sternum. Clothing follows the wearer through `/shared_owner/blend_flat_chest`. Check the front and side views at each endpoint with **Hide clothing** on and off, then repeat with a fitted shirt in Image Designer.
 
@@ -119,7 +119,7 @@ Each available model of the species below has four age settings. The first uses 
 | Menu location | Species |
 | --- | --- |
 | Face → Age | Cerean |
-| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta, Weequay |
+| Body → Age | Abyssin, Aqualish, Arcona, Bith, Chiss, Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta, Weequay, Dantari, Devaronian, Undead, Gamorrean, Jenet, Talz |
 
 Age is under Body on models that use all seven Face sliders for shape controls. Both menus keep Cerean age under Face.
 
@@ -131,7 +131,7 @@ The [roster](creation_roster.md) lists the individual sliders and colors on each
 
 **Body Pattern** has four settings independent of Age and Complexion. The first uses the original skin. Skin Accent Color controls the tint on exposed body skin and hands. Abyssin and Aqualish keep their original Body pickers, with Skin Accent Color under Markings. The other models have it under Body. The shared body pattern variable is `index_texture` except on Firrerreo and Gotal, where hair or horns already use that variable. Those models use `index_style_beard` for their body pattern to retain the original saved selections.
 
-Character creation and Image Designer share 2,441 controls on the 57 custom models. The table below summarizes the additions. The [full roster](creation_roster.md) lists every slider and swatch selector. A control is counted once per model. A longer list of options within a selector adds no controls.
+Character creation and Image Designer share 2,702 controls on the 63 custom models. The table below summarizes the additions. The [full roster](creation_roster.md) lists every slider and swatch selector. A control is counted once per model. A longer list of options within a selector adds no controls.
 
 The 22 species from Abyssin through Quarren now have **Pattern** and **Marking Color**. Position 1 restores the unmarked face. The next 11 designs use a separate texture layer, so a player can keep their complexion and age. **Eye Detail** offers four choices on the previously missing models. On Kel Dor, **Lens Detail** changes the mask lenses. Swatches can be on a different panel from their pattern. For a new regional pattern, choose a nonzero setting before adjusting the dye.
 
@@ -446,18 +446,32 @@ Dantari use the native complexion and facial proportions on a player mesh that a
 
 Check **Next** with both Undead models, then change hair, test the profession outfit and compare the saved character after logging back in. Check that the zombie idle, walk and combat motions still play alongside facial expressions and social actions. Test **Hide Clothing** and the zoom slider across the tabs, including **Wounds**.
 
+### Gamorrean, Jenet and Talz
+
+All six models have 21 paired head and face sliders, eye color pickers and four ages. Body controls include height, weight, muscle, hand and body patterns, plus Torso on females. The new models use the same controls and palettes in creation and Image Designer. Their horns, mane and facial fur are part of the head mesh. They require no separate hairstyle item.
+
+| Species | Male controls | Female controls | Details to check |
+| --- | ---: | ---: | --- |
+| Gamorrean | 42 | 43 | Change snout shape, jowls, horns, tusks and tip colors. Test war paint and scalp scars separately. The new base body replaces the permanent guard outfit and helmet. |
+| Jenet | 44 | 45 | Vary muzzle width, length and angle. Check ear shape, mane length and volume, tooth wear and scars. Fur Color and Mane Color are independent. |
+| Talz | 43 | 44 | Adjust each pair of eyes independently. Check the crown, cheeks, chin, proboscis, rings and fur density. |
+
+Both Talz models use the original Muftak body and a player copy of its skeleton with weapon attachments on both hands. The female model has a reshaped waist, hips and shoulders. The layered coat follows the body sliders, including female Torso. The eye controls for the upper and lower pairs are independent. Jenet use the player gestures, while Talz and Gamorreans add head and neck reactions. All six close-up heads use gender-specific facial skeletons and the standard facial animations. Both eyes on each side of the Talz face move together. Blinks can leave the eyes partly open.
+
+Gamorreans and Jenet have separate starter outfits. Talz keep their full coat, claws and feet in every profession preview. Their client data hides clothing and armor that would cut through the fur. **Hide clothing** has no visible effect on Talz. The server still tracks equipped gear. After upgrading from 024, check the colors on older characters since the previous Jenet linked fur and mane color, and the previous Talz used a different coat.
+
 ### Outfits and animation
 
 The player-specific `pc_` files keep appearance changes separate from NPCs.
 
-- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta, Weequay, Dantari, Devaronian and Undead use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
+- Duros, Feeorin, Firrerreo, Gotal, Gran, Gungan, Iktotchi, Ishi Tib, Kel Dor, Klatooinian, Kubaz, Marauder, Nautolan, Neimoidian, Nikto, Quarren, Nightsister, Palliduvan, Singing Mountain Clan Witch, Togruta, Weequay, Dantari, Devaronian, Undead, Gamorrean and Jenet use the standard Human starter outfits and all seven profession wardrobes. The male preview starts in shirt `s04`, pants `s05` and shoes `s01`. The female preview starts in dress `s06` and shoes `s07`. The Feeorin player no longer wears Nym’s fixed outfit. Existing characters keep their equipped items.
 - The standard Tusken outfit includes a robe, helmet, belt, bandolier, gloves, boots and two bracers. The robe supports a clothing tint. Fitted gear can replace the covered regions. The Tusken King appearance stays with the NPC.
 - The first expansion from 44 to 84 choices added 47 player models. Firrerreo, Gungan and Palliduvan use the normal profession wardrobe. The other 44 have their own complete bodies or fitted outfits. Their client data files use baked wearables to keep Human clothing meshes off the model. A transparent attachment locks the visible outfit where the body already includes clothing. The server still tracks equipped gear and its effects. Seventeen models use fitted clothing or accessories, including the two Chadra-Fan outfits and Ewok headdresses.
 - The remaining 42 experimental choices include two alternate body types, 14 creatures and 26 droids with fixed silhouettes. These models use the male slot for their single appearance. The latest group is marked in the Lua registry and listed separately in the [testing guide](creation_roster.md).
 - The male Dulok uses player-only loincloth and shoulder meshes. Both original garments hide the hand regions, even though neither garment contains replacement hand geometry. Their player copies no longer hide the hands or the front of the torso.
 - Gorax, Graul, Rancor and Wampa have smaller player meshes, skeletons and animation clips. Keep the matching player `.ans` files under `appearance/animation/` when packaging this group.
 - Each new model has both weapon attachment points. Some grips are mirrored or approximate. Most of the specialist rigs have fewer actions than Human. Tulgah and Palowick use walking motion at running speed. Palowick, Tulgah, Chevin, Kowakian Monkey-Lizard and Yoda’s Species have particularly limited attack or incapacitation poses. Some models use fallback poses for swimming, sitting and weapon actions.
-- Jenet uses an NGE appearance definition with MTG meshes. Gungan, Gamorrean and Kitonak retain the standard equipment joints at every detail level.
+- Gungan and Kitonak retain the standard equipment joints at every detail level.
 
 ### Social emotes
 
@@ -515,3 +529,4 @@ For a client test, stand on foot and try `/wave`, `/cower`, `/flirt`, `/pet` and
 21. Try both models of Togruta and Weequay in creation and Image Designer. Compare the shortest and longest lekku in side view. Change braid style through the shaved setting and check that all bands disappear. Test **Next**, **Random All**, a wink and a yawn. Check armor clearance during a turn and confirm the saved shapes and colors after logging back in.
 22. In both menus, try a Chiss hairstyle with a cloth tie, then metal trim and a style without trim. Check that the second picker follows the selected item. On Gran, change the middle eye independently. Try each Kel Dor mask and Kubaz goggles. Save an Image Designer change and check it again after relogging.
 23. Try both models of Dantari, Devaronian and Undead in creation and Image Designer. Change Dantari body and face paint, Devaronian horns or forehead spots, and each Undead wound setting. Compare the colors on bare skin, under starter clothes and after logging back in.
+24. Switch genders on Gamorrean, Jenet and Talz. Try **Random All**, **Hide clothing**, **Next** and a profession outfit. Check the knees, bare feet and neckline. On Talz, check that the coat stays intact with either checkbox setting and at both extremes of the body sliders. Try a wink and a yawn in close-up, equip a weapon, then save an Image Designer change and check the result after logging back in.

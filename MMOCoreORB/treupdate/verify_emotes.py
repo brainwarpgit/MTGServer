@@ -6,8 +6,9 @@ import re
 import struct
 import zlib
 
-from build import HEADER, OUTPUT, RECORD, filename_crc
-from verify_creation import HUMANOID_CONTROLS, ORIGINAL_MODELS, check_menu, chunks, registered_models, table_rows
+from build import HEADER, LAYERS, OUTPUT, RECORD, filename_crc
+from verify_creation import (HUMANOID_CONTROLS, ORIGINAL_MODELS, SCULPTED_FEATURES, check_menu, chunks,
+                             registered_models, table_rows)
 
 
 def archive_index(path):
@@ -45,22 +46,29 @@ def resource(record):
 def load_archives(include_patch=True):
     conf = Path(__file__).resolve().parents[1] / "bin/conf"
     paths = {}
-    for name in ("config-local.lua", "config.lua"):
-        if (conf / name).is_file():
-            text = (conf / name).read_text()
-            section = re.search(r"\bTreFiles\s*=\s*\{([^}]+)\}", text)
-            if section:
-                break
-    else:
+    patches = [layer.name + ".tre" for layer in LAYERS]
+    files = []
+    for name in ("config.lua", "config-local.lua"):
+        path = conf / name
+        if not path.is_file():
+            continue
+        text = re.sub(r"--[^\n]*", "", path.read_text())
+        section = re.search(r"\bTreFiles\s*=\s*\{([^}]+)\}", text)
+        if not section:
+            continue
+        latest = re.search(r'\bLatestTre\s*=\s*"([^"]+)"', text)
+        files = re.findall(r'^\s*"([^"]+\.tre)"', section[1], re.M)
+        if (not latest or latest[1] != OUTPUT.name or files[:len(patches)] != patches
+                or set(patches).intersection(files[len(patches):])):
+            raise ValueError(f"Expected LatestTre {OUTPUT.name} and priority order {patches} in {path}")
+    if not files:
         raise ValueError(f"No TreFiles list found in {conf}")
-    files = re.findall(r'^\s*"([^"]+\.tre)"', section[1], re.M)
-    if not files or files[0] != OUTPUT.name:
-        raise ValueError(f"{OUTPUT.name} must be first in TreFiles")
-    for filename in reversed(files[1:]):
+    for filename in reversed(files[len(patches):]):
         paths.update(archive_index(OUTPUT.parent / filename))
+    # Keep comparing the localized social text against the pre-024 originals.
     original = {k: v for k, v in paths.items() if k.endswith("/socials.stf")}
-    if include_patch:
-        paths.update(archive_index(OUTPUT))
+    for filename in reversed(patches if include_patch else patches[1:]):
+        paths.update(archive_index(OUTPUT.parent / filename))
     return paths, original
 
 
@@ -139,6 +147,7 @@ def fields(data):
 
 
 PLAYER_BODY_TABLES = {
+    "gamorrean": "pc_react", "jenet": "pc_all_m", "talz": "pc_react",
     "dantari": "all_m", "devaronian": "pc_all_m", "undead": "pc_zombie",
     "duros": "pc_glance", "feeorin": "pc_react",
     "firrerreo": "pc_all_m", "gotal": "pc_glance",
@@ -157,7 +166,7 @@ def check_player_face(read, species, gender, sat, paths):
     # A LAT may resolve every action even when no mesh vertex moves with
     # the face. Check the closest head mesh where facial detail is present.
     face = f"appearance/skeleton/hum_{gender[0]}_face.skt"
-    body = "appearance/skeleton/all_b.skt"
+    body = "appearance/skeleton/pc_talz.skt" if species == "talz" else "appearance/skeleton/all_b.skt"
     table = PLAYER_BODY_TABLES[species]
     if paths != [body, f"appearance/lat/{table}.lat", face, "appearance/lat/hum_m_face.lat"]:
         raise ValueError(f"Incorrect player emote tables in {sat}")
@@ -307,6 +316,13 @@ def main():
                 raise ValueError(f"Incomplete animation links in {sat}")
             if species in PLAYER_BODY_TABLES:
                 check_player_face(read, species, gender, sat, paths)
+            if species in SCULPTED_FEATURES:
+                standard = table("appearance/lat/all_m.lat")
+                if not {b"hold_l", b"hold_r"} <= bones(paths[0]):
+                    raise ValueError(f"Missing weapon attachments on {sat}")
+                for action in required - faces:
+                    if not standard.get(action) or table(paths[1]).get(action) != standard[action]:
+                        raise ValueError(f"Missing player gesture {action} on {sat}")
             if species in HUMANOID_CONTROLS:
                 check_face_motion(read, sat, paths, faces, bones, table, moving)
                 if species == "undead":

@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 
-from build import OUTPUT, SOURCE, collect_files, filename_crc, pack
+from build import OUTPUT, SOURCE, collect_files, filename_crc, pack, resource_names, resource_path
 
 
 def check_archive():
@@ -21,7 +21,7 @@ def check_archive():
 
 
 def read(name):
-    return (SOURCE / name).read_bytes()
+    return resource_path(name).read_bytes()
 
 
 def enabled_species():
@@ -380,7 +380,7 @@ def check_details(key, appearance, rows):
     for part in ("head", "tail", "goggles"):
         for level in range(4):
             mesh = f"appearance/mesh/{Path(appearance).stem}_{part}_l{level}.mgn"
-            if (SOURCE / mesh).is_file():
+            if resource_path(mesh).is_file():
                 materials.update(mesh_controls(mesh)[0])
     if species == "kel_dor":
         for i in range(1, 4):
@@ -1002,7 +1002,7 @@ def check_pattern_layers(path, forms, first, stem, suffix, variable, *, age=None
     """Keep the original diffuse at index zero and check three additional patterns."""
     names = [f"texture/{first}{suffix}.dds"]
     names.extend(f"texture/{stem}_s0{i}{suffix}.dds" for i in range(2, 5))
-    images = [read(name) for name in names if (SOURCE / name).is_file()]
+    images = [read(name) for name in names if resource_path(name).is_file()]
     if (len(images) < 3 or len(set(images)) != len(images)
             or len({img[12:20] for img in images}) != 1 or any(not img.startswith(b"DDS ") for img in images)
             or names[0].encode() + b"\0" not in forms[b"SSHT"]):
@@ -3001,6 +3001,34 @@ def check_preview_camera(page, zoom, toggle):
         raise ValueError("Clothing must persist across tab changes and reset when leaving customization")
 
 
+def thigh_seams(mesh):
+    """Find the edges where preview garments replace the player's upper legs."""
+    blocks = list(chunks(read(mesh), 24))
+    fields = dict(blocks)
+    positions = list(struct.iter_unpack("<fff", fields[b"POSN"]))
+    names = fields[b"OZN "].rstrip(b"\0").split(b"\0")
+    indices = iter(n for n, in struct.iter_unpack("<h", fields[b"OZC "]))
+    zones = [{names[next(indices)] for _ in range(size)} for size in indices]
+    thighs, lower = set(), set()
+    for tag, data in blocks:
+        if tag != b"FORM" or data[:4] != b"PSDT":
+            continue
+        section = dict(chunks(data, 4))
+        points = [n for n, in struct.iter_unpack("<I", section[b"PIDX"][4:])]
+        for chunk, prim in chunks(section[b"FORM"], 4):
+            if chunk != b"OITL":
+                continue
+            for index, a, b, c in struct.iter_unpack("<hIII", prim[4:]):
+                if index < 0:
+                    continue
+                region = thighs if zones[index] & {b"l_thigh", b"r_thigh"} else lower
+                for i in (a, b, c):
+                    point = positions[points[i]]
+                    if point[1] < 0.6:
+                        region.add(tuple(round(x, 4) for x in point))
+    return thighs & lower
+
+
 def check_preview_skin(mesh):
     # The high-resolution owner shader needs tangent indices on the skin
     # section itself, even when the garment uses a different material.
@@ -3061,7 +3089,7 @@ def check_outfit_preview():
         species, gender = key.rsplit("_", 1)
         if species not in active:
             continue
-        if species == "wookiee":
+        if species in ("wookiee", "talz"):
             if gear:
                 raise ValueError(f"Unexpected default outfit for {key}")
             continue
@@ -3120,12 +3148,60 @@ def check_outfit_preview():
     print(f"Preview zoom controls, clothing toggle and starter equipment verified for {dressed} dressed models")
 
 
+# These species have sculpted features in the head mesh, separate from the
+# equipment slots. No hairstyle item is needed in creation or Image Designer.
+SCULPTED_FEATURES = {
+    "gamorrean": {"snout_length", "snout_width", "snout_depth", "pc_jowl_spread", "horn_length",
+                  "horn_sweep", "tusk_width", "tusk_sweep", "tusk_length", "scalp_scars",
+                  "gamorrean_war_paint", "gamorrean_paint_color", "color_skin", "color_eyes"},
+    "jenet": {"jenet_muzzle_length", "jenet_muzzle_width", "jenet_mane_length", "jenet_mane_color",
+              "jenet_mane_volume", "jenet_mane_style", "ear_tilt", "ear_size", "ear_shape",
+              "face_scars", "color_fur", "color_eyes"},
+    "talz": {"talz_upper_eye_size", "talz_lower_eye_size", "talz_upper_eye_spacing",
+             "talz_lower_eye_spacing", "talz_upper_eye_color", "talz_lower_eye_color",
+             "talz_upper_eye_detail", "talz_lower_eye_detail", "talz_proboscis_size",
+             "talz_proboscis_length", "talz_fur_density", "talz_facial_fur", "color_fur", "fur_length"},
+}
+
+
+def uses_human_hairstyles(name, gender):
+    return name in HUMANOID_CONTROLS and name not in SCULPTED_FEATURES and (name, gender) != ("devaronian", "male")
+
+
 # Expected rows per model, including height and any hair-item color controls.
 HUMANOID_CONTROLS = {
     "dantari": {"male": 42, "female": 45},
     "devaronian": {"male": 42, "female": 43},
     "undead": {"male": 45, "female": 46},
+    "gamorrean": {"male": 42, "female": 43},
+    "jenet": {"male": 44, "female": 45},
+    "talz": {"male": 43, "female": 44},
 }
+
+
+def check_talz_body(gender, appearance):
+    # The full furred model includes its own hands and feet. Human underclothes
+    # would occlude parts of the coat and leave a gap at the knees.
+    base = f"appearance/mesh/pc_talz_{gender[0]}"
+    groups = dict(chunks(read(appearance), 24))[b"MSGN"]
+    if groups != f"{base}_head.lmg\0{base}_body.lmg\0".encode():
+        raise ValueError(f"Unexpected body parts in {appearance}")
+    if b"appearance/mesh/pc_invisible_wearable.lmg\0" not in read(f"clientdata/player/pc_fixed_{gender}.cdf"):
+        raise ValueError(f"Missing wardrobe override for {appearance}")
+    levels = player_mesh_sources(base + "_body")
+    for mesh in (levels[0], levels[2], levels[3]):
+        data = read(mesh)
+        fields = dict(chunks(data, 24))
+        if fields[b"SKTM"] != b"appearance/skeleton/pc_talz.skt\0" or b"OZC " in fields or b"OITL" in data:
+            raise ValueError(f"Incorrect skeleton or clothing occlusion in {mesh}")
+        x, y, _ = zip(*struct.iter_unpack("<fff", fields[b"POSN"]))
+        if min(x) > -0.70 or max(x) < 0.70 or min(y) > 0.01:
+            raise ValueError(f"Missing outstretched arms or feet in {mesh}")
+    shaders, _ = mesh_controls(levels[0])
+    if not {"shader/pc_talz_coat.sht", "shader/pc_talz_hands.sht"} <= shaders:
+        raise ValueError(f"Missing fur or hand material in {appearance}")
+    if gender == "female":
+        check_torso_shape(levels[0])
 
 
 def check_humanoid_controls(name, gender, appearance):
@@ -3143,13 +3219,27 @@ def check_humanoid_controls(name, gender, appearance):
     counts = Counter((r[1], r[2]) for r in rows)
     if any(n > (2 if kind == "color" else 7) for (_, kind), n in counts.items()):
         raise ValueError(f"More controls than the panel can display on {key}")
-    required = {"muscle", "weight", "height", "age", "color_skin", "color_eyes",
-                "complexion", "eye_detail", "body_pattern"}
+    required = {"muscle", "weight", "height", "age", "body_pattern"}
+    if name not in SCULPTED_FEATURES:
+        required.update(("color_skin", "color_eyes", "complexion", "eye_detail"))
     if gender == "female":
         required.add("chest")
-    if key != "devaronian_male":
+    if uses_human_hairstyles(name, gender):
         required.update(("color_hair", "color_hair_trim"))
-    if name == "undead":
+    if name in SCULPTED_FEATURES:
+        required.update(SCULPTED_FEATURES[name])
+        if name == "talz":
+            check_talz_body(gender, appearance)
+        else:
+            # The underclothes replace the thighs down to the Human knee seam.
+            knee = thigh_seams(f"appearance/mesh/pc_hum_{gender[0]}_body_l0.mgn")
+            if not knee or not knee <= thigh_seams(f"appearance/mesh/{stem}_body_l0.mgn"):
+                raise ValueError(f"Leg gap when hiding clothes on {key}")
+        if groups != {"body", "face", "eyes_nose", "cosmetic", "markings"} or any(r[14] for r in rows):
+            raise ValueError(f"Incorrect panels or hairstyle dependency for {key}")
+        if any("eye" in r[3] and "color" in r[3] and (r[1], r[2]) != ("eyes_nose", "color") for r in rows):
+            raise ValueError(f"Missing eye color picker for {key}")
+    elif name == "undead":
         required.add("undead_decay")
         required.update(f"undead_{part}_wounds" for part in ("body", "face", "neck", "hand"))
     elif name == "dantari":
@@ -3176,10 +3266,17 @@ def check_humanoid_controls(name, gender, appearance):
         morphs.update(blends)
         materials.update(s for s in shaders if s.startswith("shader/pc_"))
         materials.update(p.decode() for p in re.findall(rb"texturerenderer/pc_\w+\.trt", read(mesh)))
-    variables = direct_asset_variables(appearance)
+    ranges = {"/shared_owner/blend_flat_chest": ((-155, 156), 0)} if name in SCULPTED_FEATURES else {}
+    variables = direct_asset_variables(appearance, ranges=ranges)
     bound = {k.split("/")[-1] for k in variables}
     targets = {v for r in rows if not r[14] for v in r[4].split(",") if v}
     pairs = [r for r in rows if r[4].startswith("blend_") and "," in r[4] and r[3] != "weight"]
+    if name in SCULPTED_FEATURES:
+        if bound != targets or len(bound) != len(variables) or ("blend_flat_chest" in bound) != (gender == "female"):
+            raise ValueError(f"Unexpected customization variables for {key}")
+        for row in rows:
+            if row[2] == "color" and not any(k.endswith("/" + row[4]) and pal for k, (pal, _) in variables.items()):
+                raise ValueError(f"Missing palette for {key}/{row[3]}")
     if len(pairs) != 21 or targets - bound or {v for v in targets if v.startswith("blend_")} - morphs:
         raise ValueError(f"Missing shape or variable binding for {key}")
     data = b"".join(read(material) for material in materials)
@@ -3226,7 +3323,7 @@ def check_templates(models):
     expected = {(name, gender) for name, _ in players for gender in models[name]}
     if set(players) != expected:
         raise ValueError(f"Registered models and Lua differ for {expected ^ set(players)}")
-    templates = {p.stem.removeprefix("shared_") for p in (SOURCE / "object/creature/player").glob("shared_*.iff")}
+    templates = {Path(p).stem.removeprefix("shared_") for p in resource_names("object/creature/player/shared_*.iff")}
     originals = {(name, gender) for name in ORIGINAL_MODELS for gender in ("male", "female")}
     if any(models[name] != {"male", "female"} for name in ORIGINAL_MODELS):
         raise ValueError("Missing original player gender")
@@ -3243,8 +3340,8 @@ def check_templates(models):
                 raise ValueError(f"CRC mapping mismatch for {filename}")
 
     loadouts = {
-        path.name: path.read_bytes() for path in (SOURCE / "creation").glob("*.iff")
-        if path.name.startswith(("profession_defaults_", "default_pc_"))
+        Path(path).name: read(path) for path in resource_names("creation/*.iff")
+        if Path(path).name.startswith(("profession_defaults_", "default_pc_"))
     }
     required = {"default_pc_equipment.iff", "default_pc_hairstyles.iff"}
     required.update(f"profession_defaults_{profession}.iff" for profession in (
@@ -3332,7 +3429,7 @@ def check_templates(models):
         hair_loadouts[name, "female"] = [(b"DEFA", paths[0]), (b"ITMS", b"".join(paths))]
     for name in HUMANOID_CONTROLS:
         for gender in models[name]:
-            if (name, gender) == ("devaronian", "male"):
+            if not uses_human_hairstyles(name, gender):
                 continue
             human = f"object/creature/player/shared_human_{gender}.iff"
             owner = human.replace("shared_human_", f"shared_{name}_")
@@ -3360,8 +3457,12 @@ def check_templates(models):
         hair = table == "default_pc_hairstyles.iff"
         for name in (*BODY_PATTERN_SPECIES, *HUMANOID_CONTROLS):
             for gender in models[name]:
+                if name == "talz":
+                    if items[f"shared_{name}_{gender}"]:
+                        raise ValueError(f"Unexpected {table} loadout for {name}_{gender}")
+                    continue
                 expected = items[f"shared_human_{gender}"]
-                if hair and (name not in HUMANOID_CONTROLS or (name, gender) == ("devaronian", "male")):
+                if hair and not uses_human_hairstyles(name, gender):
                     expected = hair_loadouts.get((name, gender), [])
                 if (not hair and not expected) or items[f"shared_{name}_{gender}"] != expected:
                     raise ValueError(f"Incorrect {table} loadout for {name}_{gender}")
@@ -3371,10 +3472,10 @@ def check_templates(models):
     appearances = set()
     assets = set()
     species_ids = {"kubaz": 39, "marauder": 40, "dantari": 16, "devaronian": 49, "undead": 0,
-                   **dict.fromkeys(human_templates, 0)}
-    for path in (SOURCE / "object/tangible/hair").rglob("shared_*.iff"):
-        assets.add(re.search(rb"appearanceFilename\x00\x01([^\x00]+)", path.read_bytes())[1])
-        check_crc(path.relative_to(SOURCE).as_posix())
+                   "gamorrean": 25, "jenet": 0, "talz": 0, **dict.fromkeys(human_templates, 0)}
+    for path in resource_names("object/tangible/hair/**/shared_*.iff"):
+        assets.add(re.search(rb"appearanceFilename\x00\x01([^\x00]+)", read(path))[1])
+        check_crc(path)
     for name, gender in players:
         key = f"{name}_{gender}"
         shared = f"object/creature/player/shared_{key}.iff"
@@ -3389,11 +3490,15 @@ def check_templates(models):
             if species_field not in template or label not in template:
                 raise ValueError(f"Incorrect species ID or name for {key}")
         if name in human_templates or name in HUMANOID_CONTROLS:
-            # A baked NPC outfit would hide the starter equipment checked above.
-            data = f"clientdata/player/client_shared_player_human_{gender[0]}.cdf"
+            if name == "talz":
+                data = f"clientdata/player/pc_fixed_{gender}.cdf"
+            else:
+                data = f"clientdata/player/client_shared_player_human_{gender[0]}.cdf"
             if b"clientDataFile\0\x01" + data.encode() + b"\0" not in template:
                 raise ValueError(f"Incorrect wearable client data for {key}")
             scale = (0.89, 1.11) if gender == "male" else (0.83, 1.08)
+            if name == "talz":
+                scale = (1.10, 1.30) if gender == "male" else (1.05, 1.25)
             if name in ("palliduvan", "undead"):
                 scale = (0.90, 1.10)
             if b"scale\0\x03 " + struct.pack("<ff", *scale) not in template:

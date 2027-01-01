@@ -1,4 +1,4 @@
-# Character creation for the 30 custom species
+# Character creation for the 33 custom species
 
 Select a species in either table to read its creation text, skill description and sources. The numbers are MTG balance choices informed by the lore. Both models share the same profile. Nightsister, Palliduvan and Singing Mountain Clan Witch are female only.
 
@@ -19,11 +19,13 @@ Each species adds **900 points** to a starting template of 4,500. Strength, Quic
 | [Duros](#duros) | 0 | 0 | 0 | 150 | 200 | 50 | 250 | 200 | 50 |
 | [Feeorin](#feeorin) | 200 | 300 | 200 | 50 | 0 | 100 | 0 | 0 | 50 |
 | [Firrerreo](#firrerreo) | 150 | 100 | 250 | 100 | 50 | 150 | 0 | 0 | 100 |
+| [Gamorrean](#gamorrean) | 250 | 300 | 150 | 50 | 0 | 100 | 0 | 0 | 50 |
 | [Gotal](#gotal) | 50 | 0 | 50 | 150 | 100 | 50 | 150 | 250 | 100 |
 | [Gran](#gran) | 50 | 50 | 50 | 100 | 100 | 50 | 150 | 200 | 150 |
 | [Gungan](#gungan) | 100 | 50 | 100 | 200 | 100 | 250 | 0 | 50 | 50 |
 | [Iktotchi](#iktotchi) | 100 | 0 | 200 | 100 | 150 | 50 | 50 | 150 | 100 |
 | [Ishi Tib](#ishi-tib) | 50 | 0 | 50 | 50 | 50 | 100 | 250 | 150 | 200 |
+| [Jenet](#jenet) | 50 | 0 | 50 | 100 | 150 | 50 | 250 | 200 | 50 |
 | [Kel Dor](#kel-dor) | 50 | 0 | 0 | 150 | 200 | 50 | 200 | 100 | 150 |
 | [Klatooinian](#klatooinian) | 200 | 200 | 150 | 50 | 0 | 100 | 0 | 0 | 200 |
 | [Kubaz](#kubaz) | 0 | 0 | 50 | 200 | 150 | 100 | 100 | 200 | 100 |
@@ -35,6 +37,7 @@ Each species adds **900 points** to a starting template of 4,500. Strength, Quic
 | [Palliduvan](#palliduvan) | 50 | 0 | 50 | 150 | 150 | 50 | 150 | 200 | 100 |
 | [Quarren](#quarren) | 100 | 50 | 200 | 100 | 50 | 200 | 100 | 50 | 50 |
 | [Singing Mountain Clan Witch](#singing-mountain-clan-witch) | 50 | 0 | 100 | 50 | 50 | 100 | 100 | 200 | 250 |
+| [Talz](#talz) | 200 | 150 | 150 | 100 | 0 | 200 | 0 | 50 | 50 |
 | [Togruta](#togruta) | 50 | 0 | 50 | 150 | 200 | 100 | 50 | 200 | 100 |
 | [Undead](#undead) | 250 | 100 | 200 | 100 | 0 | 150 | 0 | 0 | 100 |
 | [Weequay](#weequay) | 150 | 150 | 150 | 100 | 50 | 150 | 0 | 50 | 100 |
@@ -56,11 +59,13 @@ Each species has **25 skill modifier points**, following Human's Leadership +10 
 | [Duros](#duros) | Engine Assembly +15, Artisan Assembly +10 |
 | [Feeorin](#feeorin) | Defense Vs. Knockdown +10, Defense Vs. Stun +10, Enhanced Melee Accuracy +5 |
 | [Firrerreo](#firrerreo) | Defense Vs. Blind +15, Bleeding Dissipation +10 |
+| [Gamorrean](#gamorrean) | Two-handed Melee Accuracy +15, Intimidation +10 |
 | [Gotal](#gotal) | Creature Knowledge +15, Creature To-Hit Bonus +10 |
 | [Gran](#gran) | General Ranged Aiming +15, Taming Wild Creatures +10 |
 | [Gungan](#gungan) | Thrown Weapon Accuracy +15, Taming Wild Creatures +10 |
 | [Iktotchi](#iktotchi) | Dodge +15, Counterattack +10 |
 | [Ishi Tib](#ishi-tib) | Surveying +15, Vendor Item Limit +10 |
+| [Jenet](#jenet) | Foraging +15, Creature Knowledge +10 |
 | [Kel Dor](#kel-dor) | Defense Vs. Blind +15, Dodge +10 |
 | [Klatooinian](#klatooinian) | Defense Vs. Knockdown +10, Unarmed Damage +10, Melee Defense +5 |
 | [Kubaz](#kubaz) | Camouflage +15, Foraging +10 |
@@ -72,6 +77,7 @@ Each species has **25 skill modifier points**, following Human's Leadership +10 
 | [Palliduvan](#palliduvan) | Intimidation +10, General Ranged Aiming +10, Artisan Assembly +5 |
 | [Quarren](#quarren) | Surveying +15, Defense Vs. Blind +10 |
 | [Singing Mountain Clan Witch](#singing-mountain-clan-witch) | Creature Taming Bonus +10, Medical Foraging +15 |
+| [Talz](#talz) | Defense Vs. Blind +15, Unarmed Damage +10 |
 | [Togruta](#togruta) | Defense Vs. Blind +10, Camouflage +10, Creature To-Hit Bonus +5 |
 | [Undead](#undead) | Defense Vs. Intimidate +15, Bleeding Dissipation +10 |
 | [Weequay](#weequay) | Polearm Accuracy +10, Defense Vs. Stun +10, Group Melee Defense +5 |
@@ -254,6 +260,22 @@ Protective membranes help Firrerreo resist blindness. Their rapid healing shorte
 
 [Protective eyelids and fast healing](https://www.jedipedia.net/wiki/Firrerreo) support Constitution, blindness defense and shorter bleeding. [The weight of a true name](https://rpggamer.org/page.php?page=473) comes from clan tradition.
 
+### Gamorrean
+
+At the gate of a Hutt palace, a pair of Gamorreans can settle an argument without saying a word. A glance at the tusks, the thick shoulders and the long reach of a well-used axe is often enough to send a visitor back to the end of the line.
+
+On Gamorr, the matron of a clan decides which neighbors to court as allies and when to send warriors into the field. An old feud may survive for generations. A warrior recruited far from home can still take a keen interest in the clan of a prospective comrade.
+
+Offworld employers prize Gamorreans for their strength and their skill at close quarters. In the confines of a palace corridor or a ship's passageway, a guard who can hold a doorway gives everyone behind it time to act.
+
+**Species features**
+
+Gamorreans strike more accurately with two-handed melee weapons and are more effective at intimidating opponents.
+
+**Design notes and sources**
+
+The [Gamorrean preference for axes and close guard duty](https://www.starwars.com/databank/gamorreans) informs Strength, two-handed accuracy and intimidation. [Clan leadership and rivalries](https://www.swcombine.com/rules/?ID=12&Races=) inform the homeworld account.
+
 ### Gotal
 
 On the moon of Antar IV, a Gotal hunter can follow a herd of quivry long after the last animal has vanished from sight. The two cones rising from a Gotal's head sense the faint electromagnetic fields of living creatures. With experience, a hunter can pick out a single animal in the herd.
@@ -333,6 +355,22 @@ Ishi Tib excel at surveying resources. Those with vendors can manage a larger in
 **Design notes and sources**
 
 [Tibrin's communal schools and protected reefs](https://swglegends.com/wiki/index.php?title=Ishi_Tib) favor Mind and Willpower. Surveying and managing stock reflect the [Ishi Tib talent for organization](https://swrpggm.com/ishi-tib/).
+
+### Jenet
+
+Ask a Jenet for a name and you may hear a life story. Among the people of Garban, a remarkable deed can become part of the name by which its author is known. A careful listener learns a great deal about a stranger before the introductions are over.
+
+A Jenet can remember a conversation in astonishing detail. A twitch of the muzzle or a turn of the ears can carry as much meaning as a word, and a witness might recall both years later. Such a memory is a considerable asset to a trader, an investigator or a spy.
+
+In Jenet settlements, neighbors contribute discarded goods to a common heap. Someone who remembers where a broken machine was left may know exactly where to find a needed part. A traveler with that eye for detail can make a living wherever there is something worth finding.
+
+**Species features**
+
+Jenets forage more effectively and recognize more of a creature's traits when examining it.
+
+**Design notes and sources**
+
+[Jenet names, memory, survival on Garban and communal salvage](https://epd6.com/index.php/Jenet) inform Mind, Focus, foraging and the ability to recognize animals. [An eyewitness in the service of Bwahl](https://starwars.run/characters/jen-jenet/) illustrates the value of recall offworld.
 
 ### Kel Dor
 
@@ -509,6 +547,22 @@ Singing Mountain witches have a talent for taming creatures and gathering medici
 **Design notes and sources**
 
 [The Singing Mountain Clan](https://swglegends.com/wiki/index.php?title=Singing_Mountain_Clan) emphasizes Willpower and Focus. [Calming rancors](https://swgr.org/wiki/soothe_the_savage_beast/) and [gathering healing herbs](https://swgr.org/wiki/rubinas_quests/) support the exact skill choices. Creature Handler training still governs aggressive pets.
+
+### Talz
+
+The glare of a snowfield and the darkness of a moonless night call for different eyes. The Talz of Alzoc III have a pair for each. The smaller eyes cope with brilliant daylight, while the large lower pair open in the dark.
+
+A thick coat protects a Talz from the cold. A short feeding tube at the center of the face gives voice to a language of trills and buzzing notes. The large hands end in sharp claws, a formidable defense for anyone caught without a weapon.
+
+During the Clone Wars, explorers on Orto Plutonia missed entire Talz villages tucked into the walls of ice canyons. By the time the newcomers realized the canyons were occupied, the villagers were ready to defend their homes. Those who met the Talz there learned the value of asking permission to stay.
+
+**Species features**
+
+Talz resist blinding attacks and deal extra damage in unarmed combat.
+
+**Design notes and sources**
+
+[Day and night vision, claws and the cold of Alzoc III](https://swrpggm.com/talz/) support blind defense, unarmed damage and Stamina. The [Orto Plutonia settlements](https://www.starwars.com/databank/Talz) provide the history of the canyon villages.
 
 ### Togruta
 

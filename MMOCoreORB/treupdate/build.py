@@ -1,4 +1,4 @@
-"""Pack the current cumulative MTG patch into a version 5 TRE archive."""
+"""Pack the current incremental MTG patch into a version 5 TRE archive."""
 
 import hashlib
 import os
@@ -7,10 +7,26 @@ import struct
 import tempfile
 import zlib
 
-SOURCE = Path(__file__).resolve().parent / "mtg_patch_024"
+SOURCE = Path(__file__).resolve().parent / "mtg_patch_025"
+# Keep the preceding patch separate. The client resolves matching paths
+# from the highest-priority archive first, including zero-byte overrides.
+LAYERS = (SOURCE, SOURCE.with_name("mtg_patch_024"))
 OUTPUT = Path("/home/swgemu/workspace/tre") / (SOURCE.name + ".tre")
 HEADER = struct.Struct("<8s7I")
 RECORD = struct.Struct("<6I")
+
+
+def resource_path(name):
+    for layer in LAYERS:
+        path = layer / name
+        if path.is_file():
+            return path
+    return SOURCE / name
+
+
+def resource_names(pattern):
+    return sorted({p.relative_to(layer).as_posix() for layer in LAYERS
+                   for p in layer.glob(pattern) if p.is_file()})
 
 
 def filename_crc(name):
