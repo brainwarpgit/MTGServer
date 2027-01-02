@@ -449,22 +449,7 @@ bool QuadTree::_update(const Reference<TreeNode*>& node, TreeEntry *obj) {
 }
 
 void QuadTree::safeInRange(TreeEntry* obj, float range) {
-	CloseObjectsVector* closeObjectsVector = obj->getCloseObjects();
-
-#ifdef NO_ENTRY_REF_COUNTING
-	SortedVector<TreeEntry*> closeObjectsCopy;
-#else
-	SortedVector<ManagedReference<TreeEntry*> > closeObjectsCopy;
-#endif
-
 	Locker objLocker(obj);
-
-	if (closeObjectsVector != nullptr) {
-		closeObjectsCopy.removeAll(closeObjectsVector->size(), 50);
-		closeObjectsVector->safeCopyTo(closeObjectsCopy);
-	}
-
-	float rangesq = range * range;
 
 	float x = obj->getPositionX();
 	float y = obj->getPositionY();

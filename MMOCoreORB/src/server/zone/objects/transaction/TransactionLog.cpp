@@ -35,7 +35,7 @@
 AtomicInteger TransactionLog::exportBacklog;
 
 TransactionLog::TransactionLog(SceneObject* src, SceneObject* dst, SceneObject* subject, TrxCode code, bool exportSubject, CAPTURE_CALLER_ARGS) {
-	if (!isEnabled()) {
+	if (!mCollect) {
 		return;
 	}
 
@@ -47,7 +47,7 @@ TransactionLog::TransactionLog(SceneObject* src, SceneObject* dst, SceneObject* 
 }
 
 TransactionLog::TransactionLog(SceneObject* src, SceneObject* dst, TrxCode code, int amount, bool isCash, CAPTURE_CALLER_ARGS) {
-	if (!isEnabled()) {
+	if (!mCollect) {
 		return;
 	}
 
@@ -58,7 +58,7 @@ TransactionLog::TransactionLog(SceneObject* src, SceneObject* dst, TrxCode code,
 }
 
 TransactionLog::TransactionLog(uint64 srcObjectID, TrxCode code, uint amount, bool isCash, CAPTURE_CALLER_ARGS) {
-	if (!isEnabled()) {
+	if (!mCollect) {
 		return;
 	}
 
@@ -85,7 +85,7 @@ TransactionLog::TransactionLog(uint64 srcObjectID, TrxCode code, uint amount, bo
 }
 
 TransactionLog::TransactionLog(CreditObject* creditObject, SceneObject* dst, TrxCode code, int amount, bool isCash, CAPTURE_CALLER_ARGS) {
-	if (!isEnabled()) {
+	if (!mCollect) {
 		return;
 	}
 
@@ -183,6 +183,10 @@ void TransactionLog::commit(bool discardEmpty) {
 }
 
 void TransactionLog::setSubject(SceneObject* subject, bool exportSubject) {
+	if (!mCollect) {
+		return;
+	}
+
 	if (subject != nullptr) {
 		mTransaction["subject"] = subject->getObjectID();
 
@@ -198,9 +202,15 @@ void TransactionLog::setSubject(SceneObject* subject, bool exportSubject) {
 }
 
 void TransactionLog::setExperience(const String& xpType, int xpAdd, int xpTotal) {
-	if (mTransaction.contains("xpAdd")) {
+	if (mHasExperience) {
 		errorMessage() << "duplicate setExperience call: [" << xpType << "] = [" << xpAdd << "]";
 		getLogger().error() << errorMessage() << " " << *this;
+		return;
+	}
+
+	// Duplicate awards are a diagnostic even when the transaction isn't written.
+	mHasExperience = true;
+	if (!mCollect) {
 		return;
 	}
 
@@ -242,7 +252,7 @@ void TransactionLog::addRelatedObject(uint64 oid, bool trackChildren) {
 }
 
 void TransactionLog::addRelatedObject(SceneObject* obj, bool trackChildren) {
-	if (obj == nullptr) {
+	if (!mCollect || obj == nullptr) {
 		return;
 	}
 
@@ -616,7 +626,7 @@ void TransactionLog::addStateObjectMetadata(const String& baseKeyName, SceneObje
 }
 
 void TransactionLog::addWorldPosition(String context, SceneObject* scno) {
-	if (scno == nullptr || !mWorldPositionContext.isEmpty()) {
+	if (!mCollect || scno == nullptr || !mWorldPositionContext.isEmpty()) {
 		return;
 	}
 
@@ -898,18 +908,19 @@ const String& TransactionLog::getVersion() {
 	return version;
 }
 
-#define CONFIG_CACHED_BOOL_GETTER(name, defaultValue)                                                      \
-	bool TransactionLog::get##name() {                                                                     \
-		static Mutex mutex;                                                                                \
-		Locker guard(&mutex);                                                                              \
-		static bool cachedValue = defaultValue;                                                            \
-		static uint64 cachedVersion = 0;                                                                   \
-		auto configVersion = ConfigManager::instance()->getConfigVersion();                                \
-		if (configVersion > cachedVersion) {                                                               \
-			cachedVersion = configVersion;                                                                 \
-			cachedValue = ConfigManager::instance()->getBool("Core3.TransactionLog." #name, defaultValue); \
-		}                                                                                                  \
-		return cachedValue;                                                                                \
+// Each worker refreshes its own cached flags after a configuration change.
+// Reading an unchanged flag only needs the shared atomic version counter.
+#define CONFIG_CACHED_BOOL_GETTER(name, defaultValue)                                                     \
+	bool TransactionLog::get##name() {                                                                    \
+		static thread_local bool cachedValue = defaultValue;                                             \
+		static thread_local int cachedVersion = 0;                                                       \
+		auto config = ConfigManager::instance();                                                         \
+		auto configVersion = config->getConfigVersion();                                                 \
+		if (configVersion != cachedVersion) {                                                            \
+			cachedValue = config->getBool("Core3.TransactionLog." #name, defaultValue);                  \
+			cachedVersion = configVersion;                                                               \
+		}                                                                                                \
+		return cachedValue;                                                                              \
 	}
 
 CONFIG_CACHED_BOOL_GETTER(Enabled, false)

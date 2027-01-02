@@ -70,6 +70,36 @@ namespace sys {
 		RELEASE() virtual void unlock(bool doLock = true) = 0;
 
 	protected:
+		struct LockTiming {
+			uint64 nanos = 0;
+			uint64 count = 0;
+		};
+
+		// Only sampled worker tasks install a counter. This path also runs during
+		// engine startup and when locking the property store itself.
+		static LockTiming*& activeLockTiming() {
+			static thread_local LockTiming* timing = nullptr;
+			return timing;
+		}
+
+		static uint64 startLockTiming() {
+#ifdef TRACE_BLOCK_TIME
+			if (activeLockTiming())
+				return Time::currentNanoTime(Time::MONOTONIC_TIME);
+#endif
+			return 0;
+		}
+
+		static void finishLockTiming(uint64 startedAt) {
+#ifdef TRACE_BLOCK_TIME
+			if (startedAt) {
+				auto timing = activeLockTiming();
+				timing->nanos += Time::currentNanoTime(Time::MONOTONIC_TIME) - startedAt;
+				++timing->count;
+			}
+#endif
+		}
+
 		inline uint64 lockAcquiring(const char* modifier = "") {
 		#ifdef LOG_LOCKS
 			int cnt = lockCount.increment();
@@ -79,11 +109,7 @@ namespace sys {
 							<< "] acquiring " << modifier << "lock #" << cnt << "\n";
 		#endif
 
-		#ifdef TRACE_BLOCK_TIME
-			return Time::currentNanoTime(Time::MONOTONIC_TIME);
-		#else
-			return 0;
-		#endif
+			return startLockTiming();
 		}
 
 		inline uint64 lockAcquiring(Lockable* lockable, const char* modifier = "") {
@@ -96,14 +122,10 @@ namespace sys {
 							<< modifier << "lock #" << cnt << "\n";
 		#endif
 
-		#ifdef TRACE_BLOCK_TIME
-			return Time::currentNanoTime(Time::MONOTONIC_TIME);
-		#else
-			return 0;
-		#endif
+			return startLockTiming();
 		}
 
-		inline uint64 lockAcquired(const char* modifier = "") {
+		inline void lockAcquired(const char* modifier, uint64 startedAt = 0) {
 		#ifdef LOG_LOCKS
 			currentCount = cnt;
 
@@ -120,14 +142,10 @@ namespace sys {
 			if (modifier[0] != 'r')
 				threadLockHolder.set(Thread::getCurrentThread(), std::memory_order_relaxed);
 
-		#ifdef TRACE_BLOCK_TIME
-			return Time::currentNanoTime(Time::MONOTONIC_TIME);
-		#else
-			return 0;
-		#endif
+			finishLockTiming(startedAt);
 		}
 
-		inline uint64 lockAcquired(Lockable* lockable, const char* modifier = "") {
+		inline void lockAcquired(Lockable* lockable, const char* modifier, uint64 startedAt) {
 		#ifdef LOG_LOCKS
 			currentCount = cnt;
 
@@ -145,11 +163,7 @@ namespace sys {
 			if (modifier[0] != 'r')
 				threadLockHolder.set(Thread::getCurrentThread(), std::memory_order_relaxed);
 
-		#ifdef TRACE_BLOCK_TIME
-			return Time::currentNanoTime(Time::MONOTONIC_TIME);
-		#else
-			return 0;
-		#endif
+			finishLockTiming(startedAt);
 		}
 
 		inline void lockReleasing(const char* modifier = "") {

@@ -1322,39 +1322,41 @@ void PlayerManagerImplementation::killPlayer(TangibleObject* attacker, CreatureO
 
 	if (!attacker->isPlayerCreature() || !CombatManager::instance()->areInDuel(attacker->asCreatureObject(), player)) {
 		TransactionLog trx(attacker, player, TrxCode::PLAYERDIED);
-		trx.addState("isCombatAction", isCombatAction);
-		trx.addState("typeofdeath", typeofdeath);
-		trx.addState("attackerFaction", attacker->getFaction());
-		trx.addState("attackerIsPlayerCreature", attacker->isPlayerCreature());
-		trx.addState("attackerIsPet", attacker->isPet());
-		trx.addState("playerFaction", player->getFaction());
-		trx.addState("playerIsRidingMount", player->isRidingMount());
-		trx.addState("playerPosture", CreaturePosture::postureToString(player->getPosture()));
+		if (trx.isEnabled()) {
+			trx.addState("isCombatAction", isCombatAction);
+			trx.addState("typeofdeath", typeofdeath);
+			trx.addState("attackerFaction", attacker->getFaction());
+			trx.addState("attackerIsPlayerCreature", attacker->isPlayerCreature());
+			trx.addState("attackerIsPet", attacker->isPet());
+			trx.addState("playerFaction", player->getFaction());
+			trx.addState("playerIsRidingMount", player->isRidingMount());
+			trx.addState("playerPosture", CreaturePosture::postureToString(player->getPosture()));
 
-		auto ghost = player->getPlayerObject();
+			auto ghost = player->getPlayerObject();
 
-		if (ghost != nullptr) {
-			trx.addState("playerCloningFacilityID", ghost->getCloningFacility());
-			trx.addState("playerIsJedi", ghost->isJedi());
-			trx.addState("playerIsLightJedi", ghost->isJediLight());
-			trx.addState("playerIsDarkJedi", ghost->isJediDark());
-			trx.addState("playerPvpRating", ghost->getPvpRating());
-		}
+			if (ghost != nullptr) {
+				trx.addState("playerCloningFacilityID", ghost->getCloningFacility());
+				trx.addState("playerIsJedi", ghost->isJedi());
+				trx.addState("playerIsLightJedi", ghost->isJediLight());
+				trx.addState("playerIsDarkJedi", ghost->isJediDark());
+				trx.addState("playerPvpRating", ghost->getPvpRating());
+			}
 
-		if (attacker->isPlayerCreature()) {
-			CreatureObject* attackerCreo = attacker->asCreatureObject();
+			if (attacker->isPlayerCreature()) {
+				CreatureObject* attackerCreo = attacker->asCreatureObject();
 
-			if (attackerCreo != nullptr) {
-				trx.addState("attackerIsHuntingPlayer", attackerCreo->hasBountyMissionFor(player));
-				trx.addState("playerIsHuntingAttacker", player->hasBountyMissionFor(attackerCreo));
+				if (attackerCreo != nullptr) {
+					trx.addState("attackerIsHuntingPlayer", attackerCreo->hasBountyMissionFor(player));
+					trx.addState("playerIsHuntingAttacker", player->hasBountyMissionFor(attackerCreo));
 
-				auto attackerGhost = attackerCreo->getPlayerObject();
+					auto attackerGhost = attackerCreo->getPlayerObject();
 
-				if (attackerGhost != nullptr) {
-					trx.addState("attackerIsJedi", attackerGhost->isJedi());
-					trx.addState("attackerIsLightJedi", attackerGhost->isJediLight());
-					trx.addState("attackerIsDarkJedi", attackerGhost->isJediDark());
-					trx.addState("attackerPvpRating", attackerGhost->getPvpRating());
+					if (attackerGhost != nullptr) {
+						trx.addState("attackerIsJedi", attackerGhost->isJedi());
+						trx.addState("attackerIsLightJedi", attackerGhost->isJediLight());
+						trx.addState("attackerIsDarkJedi", attackerGhost->isJediDark());
+						trx.addState("attackerPvpRating", attackerGhost->getPvpRating());
+					}
 				}
 			}
 		}
@@ -2071,14 +2073,16 @@ void PlayerManagerImplementation::disseminateExperience(TangibleObject* destruct
 			}
 
 			TransactionLog trx(owner, destructedObject, TrxCode::COMBATSTATS, attackerCreo);
-			trx.addState("combatIsPet", true);
-			trx.addState("combatTotalDamage", entry->getTotalDamage());
-			trx.addState("combatTotalNonAggroDamage", entry->getNonAggroDamage());
-			trx.addState("combatTotalHeal", entry->getHeal());
-			trx.addState("combatTotalSeconds", entry->getDurationSeconds());
-			trx.addState("combatDPS", entry->getDPS());
-			trx.addState("combatPlayerLevel", calculatePlayerLevel(owner));
-			trx.addState("combatPetLevel", calculatePlayerLevel(attackerCreo));
+			if (trx.isEnabled()) {
+				trx.addState("combatIsPet", true);
+				trx.addState("combatTotalDamage", entry->getTotalDamage());
+				trx.addState("combatTotalNonAggroDamage", entry->getNonAggroDamage());
+				trx.addState("combatTotalHeal", entry->getHeal());
+				trx.addState("combatTotalSeconds", entry->getDurationSeconds());
+				trx.addState("combatDPS", entry->getDPS());
+				trx.addState("combatPlayerLevel", calculatePlayerLevel(owner));
+				trx.addState("combatPetLevel", calculatePlayerLevel(attackerCreo));
+			}
 
 			int totalPets = 1;
 
@@ -2131,19 +2135,21 @@ void PlayerManagerImplementation::disseminateExperience(TangibleObject* destruct
 			Locker crossLocker(attackerCreo, destructedObject);
 
 			TransactionLog trx(attackerCreo, destructedObject, TrxCode::COMBATSTATS);
-			trx.addState("combatIsPet", false);
-			trx.addState("combatTotalDamage", entry->getTotalDamage());
-			trx.addState("combatTotalNonAggroDamage", entry->getNonAggroDamage());
-			trx.addState("combatTotalHeal", entry->getHeal());
-			trx.addState("combatTotalSeconds", entry->getDurationSeconds());
-			trx.addState("combatDPS", entry->getDPS());
-			trx.addState("combatPlayerLevel", calculatePlayerLevel(attackerCreo));
+			if (trx.isEnabled()) {
+				trx.addState("combatIsPet", false);
+				trx.addState("combatTotalDamage", entry->getTotalDamage());
+				trx.addState("combatTotalNonAggroDamage", entry->getNonAggroDamage());
+				trx.addState("combatTotalHeal", entry->getHeal());
+				trx.addState("combatTotalSeconds", entry->getDurationSeconds());
+				trx.addState("combatDPS", entry->getDPS());
+				trx.addState("combatPlayerLevel", calculatePlayerLevel(attackerCreo));
 
-			if (group != nullptr) {
-				trx.addState("combatGroupID", group->getObjectID());
-				trx.addState("combatGroupSize", group->getGroupSize());
-				trx.addState("combatGroupLevel", group->getGroupLevel());
-				trx.addState("combatGroupFactionPetLevel", group->getFactionPetLevel());
+				if (group != nullptr) {
+					trx.addState("combatGroupID", group->getObjectID());
+					trx.addState("combatGroupSize", group->getGroupSize());
+					trx.addState("combatGroupLevel", group->getGroupLevel());
+					trx.addState("combatGroupFactionPetLevel", group->getFactionPetLevel());
+				}
 			}
 
 			for (int j = 0; j < entry->size(); ++j) {
@@ -2200,8 +2206,10 @@ void PlayerManagerImplementation::disseminateExperience(TangibleObject* destruct
 
 			Locker squadLock(groupLeader, destructedObject);
 
-			trx.addState("squadLeader", groupLeader->getObjectID());
-			trx.addState("squadLeaderDistance", groupLeader->getDistanceTo(attackerCreo));
+			if (trx.isEnabled()) {
+				trx.addState("squadLeader", groupLeader->getObjectID());
+				trx.addState("squadLeaderDistance", groupLeader->getDistanceTo(attackerCreo));
+			}
 
 			//If he is a squad leader, and is in range of this player, then add the combat exp for him to use.
 			//Removed distance check to keep current functionality. Attacker was previously comparing its location to itself
@@ -2619,14 +2627,18 @@ int PlayerManagerImplementation::awardExperience(CreatureObject* player, const S
 
 	int xp = 0;
 
-	trx.addState("applyModifiers", applyModifiers);
+	if (trx.isEnabled()) {
+		trx.addState("applyModifiers", applyModifiers);
+
+		if (applyModifiers) {
+			trx.addState("speciesModifier", speciesModifier);
+			trx.addState("buffMultiplier", buffMultiplier);
+			trx.addState("localMultiplier", localMultiplier);
+			trx.addState("globalExpMultiplier", globalExpMultiplier);
+		}
+	}
 
 	if (applyModifiers) {
-		trx.addState("speciesModifier", speciesModifier);
-		trx.addState("buffMultiplier", buffMultiplier);
-		trx.addState("localMultiplier", localMultiplier);
-		trx.addState("globalExpMultiplier", globalExpMultiplier);
-
 		xp = playerObject->addExperience(trx, xpType, (int) (amount * speciesModifier * buffMultiplier * localMultiplier * globalExpMultiplier));
 	} else {
 		xp = playerObject->addExperience(trx, xpType, (int)amount);

@@ -135,6 +135,9 @@ enum class TrxCode {
 
 class TransactionLog {
 	Time mStartTime;
+	// A transaction begun with global logging off has no identity or participants.
+	// Keep this separate from the temporary per-transaction write switch.
+	bool mCollect = getEnabled();
 	bool mEnabled = true;
 	bool mAutoCommit = true;
 	bool mDebug = false;
@@ -142,6 +145,7 @@ class TransactionLog {
 	bool mAborted = false;
 	bool mExportRelated = false;
 	bool mLogged = false;
+	bool mHasExperience = false;
 	int mMaxDepth = 4;
 	StringBuffer mError;
 	Vector3 mWorldPosition;
@@ -149,9 +153,9 @@ class TransactionLog {
 	String mWorldPositionContext;
 	Vector<uint64> mRelatedObjects;
 	SortedVector<uint64> mChildObjects;
-	JSONSerializationType mState = JSONSerializationType::object();
-	JSONSerializationType mContext = JSONSerializationType::object();
-	JSONSerializationType mTransaction = JSONSerializationType::object();
+	JSONSerializationType mState = mCollect ? JSONSerializationType::object() : JSONSerializationType();
+	JSONSerializationType mContext = mCollect ? JSONSerializationType::object() : JSONSerializationType();
+	JSONSerializationType mTransaction = mCollect ? JSONSerializationType::object() : JSONSerializationType();
 
 public:
 	TransactionLog(SceneObject* src, SceneObject* dst, SceneObject* subject, TrxCode code, bool exportSubject = false, CAPTURE_CALLER_DECLARE);
@@ -192,17 +196,21 @@ public:
 
 	~TransactionLog();
 
-	TransactionLog(const TransactionLog& rhs) {
+	TransactionLog(const TransactionLog& rhs) : mCollect(rhs.mCollect) {
 		*this = rhs;
 	}
 
 	TransactionLog newChild() {
-		TransactionLog child;
+		TransactionLog child(mCollect);
 
 		// Copy limited properties from parent
 		child.mEnabled = mEnabled;
 		child.mDebug = mDebug;
 		child.mExportRelated = mExportRelated;
+		if (!mCollect) {
+			return child;
+		}
+
 		child.mWorldPosition = mWorldPosition;
 		child.mWorldPositionContext = mWorldPositionContext;
 		child.mZoneName = mZoneName;
@@ -223,6 +231,8 @@ public:
 		}
 
 		mStartTime = rhs.mStartTime;
+		mCollect = rhs.mCollect;
+		mHasExperience = rhs.mHasExperience;
 		mEnabled = rhs.mEnabled;
 		mDebug = rhs.mDebug;
 		mCommitted = rhs.mCommitted;
@@ -250,7 +260,7 @@ public:
 	const String getErrorMessage();
 
 	bool isEnabled() const {
-		return getEnabled() && mEnabled;
+		return mCollect && mEnabled && getEnabled();
 	}
 
 	void setEnabled(bool enabled) {
@@ -292,7 +302,9 @@ public:
 	}
 
 	void groupWith(TransactionLog& leadTrx) {
-		mTransaction["trxGroup"] = leadTrx.getTrxGroup();
+		if (mCollect) {
+			setTrxGroup(leadTrx.getTrxGroup());
+		}
 	}
 
 	void setAutoCommit(bool autocommit) {
@@ -300,16 +312,22 @@ public:
 	}
 
 	void setAmount(int amount, bool isCash = false) {
+		if (!mCollect) {
+			return;
+		}
+
 		mTransaction["isCash"] = isCash;
 		mTransaction["amount"] = amount;
 	}
 
 	void setType(const String& type) {
-		mContext["type"] = type;
+		if (mCollect) {
+			mContext["type"] = type;
+		}
 	}
 
 	const String getType() const {
-		return String(mContext["type"]);
+		return mCollect ? String(mContext["type"]) : String();
 	}
 
 	void setSubject(SceneObject* subject, bool exportSubject = false);
@@ -333,7 +351,7 @@ public:
 	}
 
 	bool isVerbose() const {
-		return getVerbose();
+		return mCollect && getVerbose();
 	}
 
 	void setMaxDepth(int maxDepth) {
@@ -361,6 +379,10 @@ public:
 
 	template<typename T>
 	void addState(const String& key, T value) {
+		if (!mCollect) {
+			return;
+		}
+
 		catchAndLog(__FUNCTION__, [&]() -> void { mState[key] = value; });
 	}
 
@@ -376,8 +398,8 @@ public:
 	void exportRelated();
 
 private:
-	TransactionLog() {
-	};
+	explicit TransactionLog(bool collect) : mCollect(collect) {
+	}
 
 	static AtomicInteger exportBacklog;
 

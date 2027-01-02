@@ -6,13 +6,12 @@
 #include "system/lang/Time.h"
 
 #include "Mutex.h"
-#include "engine/core/TaskWorkerThread.h"
 
 void Mutex::lock(bool doLock) {
 	if (!doLock)
 		return;
 
-	const auto start = lockAcquiring("w");
+	const auto startedAt = lockAcquiring("w");
 
 	#if !defined(TRACE_LOCKS) || defined(PLATFORM_CYGWIN)
 		int res = pthread_mutex_lock(&mutex);
@@ -39,23 +38,7 @@ void Mutex::lock(bool doLock) {
 		lockTime->updateToCurrentTime();
 	#endif
 
-	const auto end = lockAcquired("w");
-
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired("w", startedAt);
 }
 
 void Mutex::lock(Mutex* m) {
@@ -70,7 +53,7 @@ void Mutex::lock(Mutex* m) {
 		return;
 	}
 
-	const auto start = lockAcquiring(m, "w");
+	const auto startedAt = lockAcquiring(m, "w");
 	auto currentThreadThread = m->getLockHolderThread();
 
 	while (pthread_mutex_trylock(&mutex)) {
@@ -86,23 +69,7 @@ void Mutex::lock(Mutex* m) {
 		m->setCurrentLockHolder(currentThreadThread);
 	}
 
-	const auto end = lockAcquired(m, "w");
-
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired(m, "w", startedAt);
 }
 
 void Mutex::lock(Lockable* lockable) {
@@ -117,7 +84,7 @@ void Mutex::lock(Lockable* lockable) {
 		return;
 	}
 
-	const auto start = lockAcquiring(lockable, "w");
+	const auto startedAt = lockAcquiring(lockable, "w");
 
 	while (pthread_mutex_trylock(&mutex)) {
 		lockable->unlock();
@@ -128,23 +95,7 @@ void Mutex::lock(Lockable* lockable) {
 		lockable->lock();
 	}
 
-	const auto end = lockAcquired(lockable, "w");
-
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired(lockable, "w", startedAt);
 }
 
 bool Mutex::tryLock() {

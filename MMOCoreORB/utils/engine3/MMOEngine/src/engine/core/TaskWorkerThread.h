@@ -30,8 +30,7 @@ namespace engine {
 
 		Task* currentTask;
 
-		uint64 mutexWaitTime;
-		uint64 mutexesAcquired;
+		LockTiming lockTiming;
 		uint64 totalBdbTime;
 		uint64 totalBdbQueries;
 
@@ -86,15 +85,15 @@ namespace engine {
 
 		void setPause(bool val);
 
-		void logTask(const char* taskName, uint64 elapsedTime) const;
+		void logTask(const char* taskName, uint64 elapsedTime, bool sampled) const;
 
 		inline void addMutexWaitTime(uint64 time) {
-			mutexesAcquired++;
-			mutexWaitTime += time;
+			lockTiming.count++;
+			lockTiming.nanos += time;
 		}
 
 		void clearMutexWaitTime() {
-			mutexWaitTime = 0;
+			lockTiming.nanos = 0;
 		}
 
 		uint64 getTotalBdbTime() const {
@@ -102,7 +101,7 @@ namespace engine {
 		}
 
 		uint64 getMutexWaitTime() const {
-			return mutexWaitTime;
+			return lockTiming.nanos;
 		}
 
 		TaskQueue* getTaskQueue() const {

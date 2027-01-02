@@ -16,6 +16,50 @@
 #define STATS_STATSD_SAMPLE 0
 
 namespace TaskManagerNs {
+	// Worker-local. Read settings only at task boundaries, never from a lock hook.
+	struct TaskDiagnostics {
+		int version = -1;
+		int sampleEvery = 0;
+		int untilSample = 0;
+		bool slowTaskLog = false;
+		uint64 slowTaskLogMs = 40;
+
+		void refresh() {
+			const int currentVersion = Core::getPropertiesVersion();
+			if (version == currentVersion)
+				return;
+
+#ifdef TRACE_BLOCK_TIME
+			const int interval = Core::getIntProperty("TaskManager.lockTimingSampleEvery", 0);
+#else
+			constexpr int interval = 0;
+#endif
+			const int logging = Core::getIntProperty("TaskManager.slowTaskLog", 0);
+			const int threshold = Core::getIntProperty("TaskManager.slowTaskLogTimeMs", 40);
+
+			// A concurrent write may have split the reads across versions. Retry
+			// on the next task without interrupting the current sampling cadence.
+			if (currentVersion != Core::getPropertiesVersion())
+				return;
+
+			if (interval != sampleEvery)
+				untilSample = sampleEvery = interval;
+
+			slowTaskLog = logging > 0;
+			slowTaskLogMs = threshold < 0 ? 40 : threshold;
+			version = currentVersion;
+		}
+
+		// Per worker, 0 disables timing, 1 measures every task, N every Nth task.
+		bool sampleLocks() {
+			if (sampleEvery <= 0 || --untilSample > 0)
+				return false;
+
+			untilSample = sampleEvery;
+			return true;
+		}
+	};
+
 	void checkForDBHandle(AtomicBoolean& initializeDbHandles) {
 		if (initializeDbHandles.get(std::memory_order_seq_cst)) {
 			static const bool runDBHandleInitialization = Core::getIntProperty("TaskManager.initDBHandles", 1);
@@ -49,9 +93,6 @@ TaskWorkerThread::TaskWorkerThread(const String& s, TaskQueue* queue, int cpu, b
 
 	currentTask = nullptr;
 
-	mutexWaitTime = 0;
-	mutexesAcquired = 0;
-
 	totalBdbTime = 0;
 	totalBdbQueries = 0;
 
@@ -81,14 +122,8 @@ void TaskWorkerThread::signalDBHandleInitialize() {
 	queue->wake();
 }
 
-void TaskWorkerThread::logTask(const char* taskName, uint64 elapsedTime) const {
-	static const uint64 slowTaskLogMs = Core::getIntProperty("TaskManager.slowTaskLogTimeMs", 40);
-
+void TaskWorkerThread::logTask(const char* taskName, uint64 elapsedTime, bool sampled) const {
 	auto elapsedTimeMs = elapsedTime / 1000000;
-
-	if (elapsedTimeMs < slowTaskLogMs) {
-		return;
-	}
 
 	static const String slowTaskFilename = Core::getProperty("TaskManager.slowTaskLogFile", "");
 	static const auto ignoreTasks = Core::getPropertyVector("TaskManager.slowTaskLogIgnore");
@@ -98,9 +133,13 @@ void TaskWorkerThread::logTask(const char* taskName, uint64 elapsedTime) const {
 	if (!ignoreTasks.contains(taskNameString)) {
 		StringBuffer stream;
 		stream << taskNameString << " took " << msToString(elapsedTimeMs);
-		stream << " from which waited on mutexes for " << nsToString(mutexWaitTime);
-		stream << " to acquire " << commas << mutexesAcquired << " locks";
-		stream << " and spent in bdb " << nsToString(totalBdbTime);
+		if (sampled) {
+			stream << ", lock acquisition time " << nsToString(lockTiming.nanos);
+			stream << " across " << commas << lockTiming.count << " acquisitions";
+		} else {
+			stream << ", lock timing not sampled";
+		}
+		stream << ", spent in bdb " << nsToString(totalBdbTime);
 		stream << " for " << totalBdbQueries << " queries";
 
 		if (!slowTaskFilename.isEmpty()) {
@@ -131,6 +170,8 @@ void TaskWorkerThread::run() {
 
 	TaskManagerNs::checkForDBHandle(initializeDBHandles);
 
+	TaskManagerNs::TaskDiagnostics diagnostics;
+
 	while (doRun) {
 		auto task = queue->pop();
 
@@ -150,11 +191,14 @@ void TaskWorkerThread::run() {
 		}
 
 		TaskManagerNs::checkForDBHandle(initializeDBHandles);
-		mutexWaitTime = 0;
+		lockTiming = {};
 		totalBdbTime = 0;
 		totalBdbQueries = 0;
-		mutexesAcquired = 0;
-	//	modifiedObjects.removeRange(0, modifiedObjects.size());
+
+		diagnostics.refresh();
+		const bool sampled = diagnostics.sampleLocks();
+		if (sampled)
+			activeLockTiming() = &lockTiming;
 
 		try {
 			currentTask = task;
@@ -166,18 +210,23 @@ void TaskWorkerThread::run() {
 			error("unreported Exception caught");
 		}
 
+		if (sampled)
+			activeLockTiming() = nullptr;
+
 		currentTask = nullptr;
 
 		uint64 elapsedTime = task->getLastElapsedTime();
 
 		blockMutex.unlock();
 
-		static const bool slowTaskLog = Core::getIntProperty("TaskManager.slowTaskLog", 0);
+		const bool shouldLog = diagnostics.slowTaskLog && elapsedTime / 1000000 >= diagnostics.slowTaskLogMs;
+#ifdef COLLECT_TASKSTATISTICS
 		const char* taskName = task->getTaskName();
-
-		if (taskName && slowTaskLog) {
-			logTask(taskName, elapsedTime);
-		}
+#else
+		const char* taskName = shouldLog ? task->getTaskName() : nullptr;
+#endif
+		if (taskName && shouldLog)
+			logTask(taskName, elapsedTime, sampled);
 
 #ifdef COLLECT_TASKSTATISTICS
 		Locker guard(&tasksStatsGuard);

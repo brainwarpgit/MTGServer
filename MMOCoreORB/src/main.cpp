@@ -75,7 +75,15 @@ int main(int argc, char* argv[]) {
 #ifdef WITH_SWGREALMS_API
 			SWGRealmsAPI::finalizeInstance();
 #endif
-			ObjectManager::instance()->shutdown();
+			// Pure unit tests do not open object databases. Constructing the object
+			// manager during teardown would load all databases and game templates.
+			auto databases = ObjectDatabaseManager::instance();
+			if (databases && databases->getTotalDatabaseCount() > 0)
+				ObjectManager::instance()->shutdown();
+
+#ifndef WITH_SWGREALMS_API
+			return ret;
+#endif
 #endif
 		} else if (arguments.contains("dumpNavMeshesToFile")) {
 			NavMeshManager::instance()->info("Dumping nav meshes to files...", true);

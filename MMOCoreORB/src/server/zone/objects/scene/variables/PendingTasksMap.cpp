@@ -13,7 +13,9 @@
 using namespace server::zone::objects::scene::variables;
 using namespace server::zone::objects::scene;
 
-PendingTasksMap::PendingTasksMap() : taskMap(1, 1), pendingTasks(1000) {
+// Named timers share this map. Keep the initial ordered queue small and let
+// boost::lockfree::queue grow on demand when a session receives a burst.
+PendingTasksMap::PendingTasksMap() : taskMap(1, 1), pendingTasks(32) {
 	taskMap.setNoDuplicateInsertPlan();
 	taskMap.setNullValue(nullptr);
 }

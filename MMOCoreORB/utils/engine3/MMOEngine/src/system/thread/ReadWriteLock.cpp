@@ -7,13 +7,11 @@
 
 #include "ReadWriteLock.h"
 
-#include "engine/core/TaskWorkerThread.h"
-
 void ReadWriteLock::rlock(bool doLock) ACQUIRE_SHARED() {
 	if (!doLock)
 		return;
 
-	const auto start = lockAcquiring("r");
+	const auto startedAt = lockAcquiring("r");
 
 	#if !defined(TRACE_LOCKS) || defined(PLATFORM_CYGWIN)
 		int res = pthread_rwlock_rdlock(&rwlock);
@@ -49,29 +47,14 @@ void ReadWriteLock::rlock(bool doLock) ACQUIRE_SHARED() {
 
 	readLockCount.increment();
 
-	const auto end = lockAcquired("r");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired("r", startedAt);
 }
 
 void ReadWriteLock::wlock(bool doLock) ACQUIRE() {
 	if (!doLock)
 		return;
 
-	const auto start = lockAcquiring("w");
+	const auto startedAt = lockAcquiring("w");
 
 	#if !defined(TRACE_LOCKS) || defined(PLATFORM_CYGWIN)
 		int res = pthread_rwlock_wrlock(&rwlock);
@@ -107,26 +90,11 @@ void ReadWriteLock::wlock(bool doLock) ACQUIRE() {
 		lockTime->updateToCurrentTime();
 	#endif
 
-	const auto end = lockAcquired("w");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired("w", startedAt);
 }
 
 void ReadWriteLock::wlock(Mutex* lock) ACQUIRE() {
-	const auto start = lockAcquiring(lock, "w");
+	const auto startedAt = lockAcquiring(lock, "w");
 
 	auto currentThreadThread = lock->getLockHolderThread();
 
@@ -143,26 +111,11 @@ void ReadWriteLock::wlock(Mutex* lock) ACQUIRE() {
 		lock->setCurrentLockHolder(currentThreadThread);
 	}
 
-	const auto end = lockAcquired(lock, "w");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired(lock, "w", startedAt);
 }
 
 void ReadWriteLock::rlock(Lockable* lock) ACQUIRE_SHARED() {
-	const auto start = lockAcquiring(lock, "r");
+	const auto startedAt = lockAcquiring(lock, "r");
 
 	while (pthread_rwlock_tryrdlock(&rwlock)) {
 		lock->unlock();
@@ -176,26 +129,11 @@ void ReadWriteLock::rlock(Lockable* lock) ACQUIRE_SHARED() {
 
 	readLockCount.increment();
 
-	const auto end = lockAcquired(lock, "r");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired(lock, "r", startedAt);
 }
 
 void ReadWriteLock::rlock(ReadWriteLock* lock) ACQUIRE_SHARED() {
-	const auto start = lockAcquiring(lock, "r");
+	const auto startedAt = lockAcquiring(lock, "r");
 
 	while (pthread_rwlock_tryrdlock(&rwlock)) {
 		lock->unlock();
@@ -209,22 +147,7 @@ void ReadWriteLock::rlock(ReadWriteLock* lock) ACQUIRE_SHARED() {
 
 	readLockCount.increment();
 
-	const auto end = lockAcquired(lock, "r");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired(lock, "r", startedAt);
 }
 
 void ReadWriteLock::wlock(ReadWriteLock* lock) ACQUIRE() {
@@ -248,7 +171,7 @@ void ReadWriteLock::wlock(ReadWriteLock* lock) ACQUIRE() {
 	}
 #endif
 
-	const auto start = lockAcquiring(lock, "w");
+	const auto startedAt = lockAcquiring(lock, "w");
 
 	auto currentThreadLockHolder = lock->getLockHolderThread();
 
@@ -265,27 +188,11 @@ void ReadWriteLock::wlock(ReadWriteLock* lock) ACQUIRE() {
 		lock->setCurrentLockHolder(currentThreadLockHolder);
 	}
 
-	const auto end = lockAcquired(lock, "w");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
-
+	lockAcquired(lock, "w", startedAt);
 }
 
 void ReadWriteLock::lock(Lockable* lockable) ACQUIRE() {
-	const auto start = lockAcquiring(lockable, "w");
+	const auto startedAt = lockAcquiring(lockable, "w");
 
 	while (pthread_rwlock_trywrlock(&rwlock)) {
 		lockable->unlock();
@@ -296,22 +203,7 @@ void ReadWriteLock::lock(Lockable* lockable) ACQUIRE() {
 		lockable->lock();
 	}
 
-	const auto end = lockAcquired(lockable, "w");
-	const auto diff = end - start;
-
-#ifdef TRACE_BLOCK_TIME
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread)
-		return;
-
-	auto worker = thread->asTaskWorkerThread();
-
-	if (!worker)
-		return;
-
-	worker->addMutexWaitTime(diff);
-#endif
+	lockAcquired(lockable, "w", startedAt);
 }
 
 void ReadWriteLock::unlock(bool doLock) RELEASE() {
