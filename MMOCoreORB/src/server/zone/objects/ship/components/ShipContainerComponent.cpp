@@ -72,7 +72,7 @@ bool ShipContainerComponent::transferObject(SceneObject* shipContainer, SceneObj
 	Locker contLocker(shipContainer->getContainerLock());
 
 	VectorMap<String, ManagedReference<SceneObject*> >* slottedObjects = shipContainer->getSlottedObjects();
-	VectorMap<uint64, ManagedReference<SceneObject*> >* containerObjects = shipContainer->getContainerObjects();
+	auto containerObjects = shipContainer->getContainerObjectsForUpdate();
 
 	// This is a ship container, player arrangement for ships is 5 and greater, ship droid/navicomputer arragement is 4.
 	if (containmentType >= 4) {

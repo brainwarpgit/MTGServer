@@ -28,8 +28,6 @@ protected:
 	WeakReference<TaskOwner*> owner;
 	Reference<Task*> task{nullptr};
 
-	String taskName;
-
 public:
 	OrderedTaskExecutioner(TaskOwner* object, Reference<Task*>&& taskToRun) : owner(object), task(std::move(taskToRun)) {
 		setCustomTaskQueue(task->getCustomTaskQueue());
@@ -50,31 +48,18 @@ public:
 			strongReference->error() << "exception in OrderedTaskExecutioner::run: " << exc.getMessage() << "; STACK: " << trace.toStringData();
 		} catch (...) {
 			StackTrace trace;
-			strongReference->error() << "exception in OrderedTaskExecutioner::run: unhandled excetion; STACK: " << trace.toStringData();
+			strongReference->error() << "exception in OrderedTaskExecutioner::run: unhandled exception; STACK: " << trace.toStringData();
 		}
 
-		taskName = task->getTaskName();
-
-		const auto remainingTasks = pendingTasks->decrementPendingTasks();
-
-		if (remainingTasks > 0) {
-			Reference<Task*> poppedTask;
-
-			while (!(poppedTask = pendingTasks->popNextOrderedTask())) {
-
-			}
-
-			auto nextTask = new OrderedTaskExecutioner<TaskOwner>(strongReference, std::move(poppedTask));
-			nextTask->execute();
-		}
+		auto next = pendingTasks->finishOrdered();
+		if (next)
+			pendingTasks->dispatchOrdered(strongReference.get(), std::move(next));
 	}
 
 	const char* getTaskName() final {
-		if (!taskName.isEmpty()) {
-			return taskName.toCharArray();
-		} else {
-			return Task::getTaskName();
-		}
+		// The wrapped task stays alive for the worker's diagnostics. Resolve
+		// its name only if the worker actually requests it.
+		return task->getTaskName();
 	}
 };
 

@@ -115,10 +115,11 @@ class CreatureManager extends ZoneManager {
 	public native void sample(Creature creature, CreatureObject player);
 
 	@local
+	@reference
 	public native SpawnArea getWorldSpawnArea();
 
 	public void addSpawnAreaToMap(unsigned int nameHash, SpawnArea area) {
-		spawnAreaMap.put(nameHash, area);
+		spawnAreaMap.addSpawnArea(nameHash, area);
 	}
 
 	public void addNoSpawnArea(SpawnArea area) {

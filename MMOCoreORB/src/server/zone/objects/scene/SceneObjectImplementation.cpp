@@ -1873,6 +1873,24 @@ void SceneObjectImplementation::showFlyText(const String& file, const String& au
 void SceneObjectImplementation::initializeChildObject(SceneObject* controllerObject) {
 }
 
+// A deserialized weak reference may contain only the saved object ID.
+// Bind it to the known live container without a broker lookup. Never replace
+// a link changed by a concurrent transfer or repair a mismatched hierarchy.
+bool SceneObjectImplementation::resolveInventoryParent(SceneObject* expected) {
+	if (expected == nullptr)
+		return false;
+
+	Locker guard(&parentLock);
+	auto resident = parent.WeakReference<TreeEntry*>::get();
+	if (resident != nullptr)
+		return resident.get() == expected;
+	if (parent.getSavedObjectID() == 0 || parent.getSavedObjectID() != expected->_getObjectID())
+		return false;
+
+	parent = expected;
+	return true;
+}
+
 void SceneObjectImplementation::setParent(TreeEntry* entry) {
 	Locker locker(&parentLock);
 

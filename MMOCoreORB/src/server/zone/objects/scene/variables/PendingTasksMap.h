@@ -10,6 +10,10 @@
 
 #include "engine/engine.h"
 
+#include <deque>
+#include <exception>
+#include <mutex>
+
 namespace server {
 namespace zone {
 namespace objects {
@@ -32,9 +36,36 @@ protected:
 
 	VectorMap<String, Reference<Task*>> taskMap;
 
-	typedef boost::lockfree::queue<Task*, boost::lockfree::fixed_sized<false>> TaskQueue;
-	TaskQueue pendingTasks{};
-	AtomicLong pendingTasksSize{};
+private:
+	template <class Owner>
+	friend class server::zone::objects::scene::variables::OrderedTaskExecutioner;
+
+	std::mutex orderedMutex;
+	std::deque<Reference<Task*>> pendingTasks;
+	bool orderedActive = false;
+
+	Reference<Task*> finishOrdered();
+
+	template <class Owner>
+	void dispatchOrdered(Owner* owner, Reference<Task*>&& task) {
+		using Executor = server::zone::objects::scene::variables::OrderedTaskExecutioner<Owner>;
+		std::exception_ptr failure;
+		while (task) {
+			try {
+				Reference<Task*> executor = new Executor(owner, std::move(task));
+				executor->execute();
+				break;
+			} catch (...) {
+				// A rejected dispatch (e.g. an unknown custom queue) must not
+				// strand tasks that arrived while the executor was being posted.
+				if (!failure)
+					failure = std::current_exception();
+				task = finishOrdered();
+			}
+		}
+		if (failure)
+			std::rethrow_exception(failure);
+	}
 
 public:
 	PendingTasksMap();
@@ -48,29 +79,25 @@ public:
 
 	Reference<Task*> get(const String& name) const;
 
-	uint64 decrementPendingTasks() {
-		return pendingTasksSize.decrement();
-	}
-
 	template <class Owner>
 	void putOrdered(Task* task, Owner* owner) {
-		task->acquire();
-		const auto values = pendingTasksSize.increment();
+		if (task == nullptr)
+			return;
 
-		if (values == 1) {
-			Reference<Task*> strongReference;
-		        strongReference.initializeWithoutAcquire(task);
-
-			auto newTask = new server::zone::objects::scene::variables::OrderedTaskExecutioner<Owner>(owner, std::move(strongReference));
-			newTask->execute();
-		} else {
-			const bool result = pendingTasks.push(task);
-			E3_ASSERT(result);
+		Reference<Task*> next = task;
+		{
+			// Publish a complete entry or claim the idle chain under the same
+			// lock. Never call the scheduler or run user code while holding it.
+			std::lock_guard<std::mutex> guard(orderedMutex);
+			if (orderedActive) {
+				pendingTasks.emplace_back(std::move(next));
+				return;
+			}
+			orderedActive = true;
 		}
 
+		dispatchOrdered(owner, std::move(next));
 	}
-
-	Reference<Task*> popNextOrderedTask();
 };
 
 #endif /* PENDINGTASKSMAP_H_ */

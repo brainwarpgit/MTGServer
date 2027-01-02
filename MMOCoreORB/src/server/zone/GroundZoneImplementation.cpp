@@ -258,11 +258,10 @@ void GroundZoneImplementation::updateActiveAreas(TangibleObject* tano) {
 
 		// update Zones World Spawn Area
 		if (creatureManager != nullptr) {
-			auto worldArea = creatureManager->getWorldSpawnArea();
+			auto areaStrong = creatureManager->getWorldSpawnArea();
 
-			if (worldArea != nullptr) {
+			if (areaStrong != nullptr) {
 				Reference<TangibleObject*> tanoStrong = tano;
-				Reference<ActiveArea*> areaStrong = worldArea;
 
 				Core::getTaskManager()->executeTask([areaStrong, tanoStrong] () {
 					Locker lockerO(tanoStrong);

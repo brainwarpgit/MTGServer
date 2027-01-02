@@ -10,6 +10,8 @@
 
 #include "BaseClient.h"
 
+#include <algorithm>
+
 #include "events/BaseClientNetStatusCheckupEvent.h"
 #include "events/BaseClientCleanupEvent.h"
 #include "events/BaseClientNetStatusRequestEvent.h"
@@ -284,27 +286,23 @@ void BaseClient::close() {
 	/*Reference<Task*> task = new BaseClientCleanupEvent(this);
 	task->scheduleInIoScheduler();*/
 
-	for (int i = 0; i < sendBuffer.size(); ++i) {
-		BasePacket* pack = sendBuffer.get(i);
-
+	for (auto pack : sendBuffer) {
 		if (pack->getReferenceCount())
 			pack->release();
 		else
 			delete pack;
 	}
 
-	sendBuffer.removeAll();
+	sendBuffer.clear();
 
-	for (int i = 0; i < sequenceBuffer.size(); ++i) {
-		BasePacket* pack = sequenceBuffer.get(i);
-
+	for (auto pack : sequenceBuffer) {
 		if (pack->getReferenceCount())
 			pack->release();
 		else
 			delete pack;
 	}
 
-	sequenceBuffer.removeAll();
+	sequenceBuffer.clear();
 
 	int countDiscarded = 0;
 
@@ -321,12 +319,12 @@ void BaseClient::close() {
 		}
 	}
 #else
-	for (int i = 0; i < sendUnreliableBuffer.size(); ++i) {
+	for (auto pack : sendUnreliableBuffer) {
 		++countDiscarded;
-		delete sendUnreliableBuffer.get(i);
+		delete pack;
 	}
 
-	sendUnreliableBuffer.removeAll();
+	sendUnreliableBuffer.clear();
 #endif
 
 	if (countDiscarded > 0) {
@@ -520,7 +518,7 @@ void BaseClient::sendSequenceLess(BasePacket* pack) {
 #ifdef LOCKFREE_BCLIENT_BUFFERS
 		sendUnreliablePacket(pack);
 #else
-		sendUnreliableBuffer.add(pack);
+		sendUnreliableBuffer.push_back(pack);
 
 		if (!reentrantTask->isScheduled())
 			reentrantTask->scheduleInIoScheduler(10);
@@ -545,7 +543,7 @@ void BaseClient::sendSequenced(BasePacket* pack) {
 
 	try {
 		pack->setTimeout(checkupEvent->getCheckupTime());
-		sendBuffer.add(pack);
+		sendBuffer.push_back(pack);
 
 #ifndef LOCKFREE_BCLIENT_BUFFERS
 		if (!reentrantTask->isScheduled())
@@ -602,7 +600,7 @@ int BaseClient::sendReliablePackets(int count) {
 
 				if (pack == nullptr) {
 #ifndef LOCKFREE_BCLIENT_BUFFERS
-					if (!reentrantTask->isScheduled() && (!sendBuffer.isEmpty() || bufferedPacket != nullptr)) {
+					if (!reentrantTask->isScheduled() && (!sendBuffer.empty() || bufferedPacket != nullptr)) {
 						try {
 							reentrantTask->scheduleInIoScheduler(10);
 						} catch (Exception& e) {
@@ -616,7 +614,7 @@ int BaseClient::sendReliablePackets(int count) {
 
 				pack->acquire();
 
-				if (sequenceBuffer.isEmpty()) {
+				if (sequenceBuffer.empty()) {
 					checkupEvent->update(pack);
 					pack->setTimeout(checkupEvent->getCheckupTime());
 
@@ -652,11 +650,11 @@ int BaseClient::sendReliablePackets(int count) {
 
 				++sentPackets;
 
-				sequenceBuffer.add(pack);
+				sequenceBuffer.push_back(pack);
 			}
 		}
 #ifndef LOCKFREE_BCLIENT_BUFFERS
-		if (!reentrantTask->isScheduled() && (!sendBuffer.isEmpty() || !sendUnreliableBuffer.isEmpty() || bufferedPacket != nullptr)) {
+		if (!reentrantTask->isScheduled() && (!sendBuffer.empty() || !sendUnreliableBuffer.empty() || bufferedPacket != nullptr)) {
 			reentrantTask->scheduleInIoScheduler(10);
 		}
 #endif
@@ -720,7 +718,7 @@ void BaseClient::sendUnreliablePackets() {
 
 				if (pack == nullptr) {
 #ifndef LOCKFREE_BCLIENT_BUFFERS
-					if (!reentrantTask->isScheduled() && (!sendBuffer.isEmpty() || !sendUnreliableBuffer.isEmpty() || bufferedPacket != nullptr)) {
+					if (!reentrantTask->isScheduled() && (!sendBuffer.empty() || !sendUnreliableBuffer.empty() || bufferedPacket != nullptr)) {
 						try {
 							reentrantTask->scheduleInIoScheduler(10);
 						} catch (Exception& e) {
@@ -750,7 +748,7 @@ void BaseClient::sendUnreliablePackets() {
 			}
 		}
 #ifndef LOCKFREE_BCLIENT_BUFFERS
-		if (!reentrantTask->isScheduled() && (!sendBuffer.isEmpty() || !sendUnreliableBuffer.isEmpty() || bufferedPacket != nullptr)) {
+		if (!reentrantTask->isScheduled() && (!sendBuffer.empty() || !sendUnreliableBuffer.empty() || bufferedPacket != nullptr)) {
 			reentrantTask->scheduleInIoScheduler(10);
 		}
 #endif
@@ -847,9 +845,9 @@ BasePacket* BaseClient::getNextUnreliablePacket() {
 #ifdef LOCKFREE_BCLIENT_BUFFERS
 		return nullptr;
 #else
-	if (!sendUnreliableBuffer.isEmpty()) {
-		BasePacket* pack = sendUnreliableBuffer.remove(0);
-
+	if (!sendUnreliableBuffer.empty()) {
+		BasePacket* pack = sendUnreliableBuffer.front();
+		sendUnreliableBuffer.pop_front();
 		return pack;
 	}
 
@@ -869,7 +867,7 @@ BasePacket* BaseClient::getNextSequencedPacket() {
 
 	if (serverSequence - acknowledgedServerSequence > 50) { //originally 25
 #ifndef LOCKFREE_BCLIENT_BUFFERS
-		if ((!sendBuffer.isEmpty() || bufferedPacket != nullptr) && !reentrantTask->isScheduled())
+		if ((!sendBuffer.empty() || bufferedPacket != nullptr) && !reentrantTask->isScheduled())
 			reentrantTask->scheduleInIoScheduler(10);
 #endif
 		try {
@@ -881,7 +879,7 @@ BasePacket* BaseClient::getNextSequencedPacket() {
 
 //      resendPackets();
 
-		auto outstandingCount = sendBuffer.size();
+		auto outstandingCount = static_cast<int>(sendBuffer.size());
 
 		if (outstandingCount > maxOutstanding) {
 			maxOutstanding = outstandingCount;
@@ -895,8 +893,9 @@ BasePacket* BaseClient::getNextSequencedPacket() {
 		}
 
 		return nullptr;
-	} else if (!sendBuffer.isEmpty()) {
-		pack = sendBuffer.remove(0);
+	} else if (!sendBuffer.empty()) {
+		pack = sendBuffer.front();
+		sendBuffer.pop_front();
 	} else if (bufferedPacket != nullptr) {
 		pack = bufferedPacket->getPacket();
 		pack->setTimeout(checkupEvent->getCheckupTime());
@@ -1058,7 +1057,7 @@ void BaseClient::checkupServerPackets(BasePacket* pack) {
 	lock();
 
 	try {
-		if (!isAvailable() || checkupEvent->isScheduled() || sequenceBuffer.size() == 0) {
+		if (!isAvailable() || checkupEvent->isScheduled() || sequenceBuffer.empty()) {
 			unlock();
 			return;
 		}
@@ -1102,7 +1101,7 @@ void BaseClient::resendPackets() {
 		debug(msg2, true);
 	#endif*/
 
-	if (sequenceBuffer.size() == 0)
+	if (sequenceBuffer.empty())
 		return;
 
 	float checkupTime = (float) (float)(checkupEvent->getCheckupTime()) / 1000.f;
@@ -1113,10 +1112,9 @@ void BaseClient::resendPackets() {
 			<< ((BasePacketChekupEvent*)(checkupEvent.get()))->getCheckupTime() << "]";
 	info(msg2, true);*/
 
-	for (int i = 0; i < Math::min(sequenceBuffer.size(), maxPacketResent); ++i) {
-//	for (int i = 0; i < sequenceBuffer.size(); ++i) {
-//	for (int i = 0; i < MIN(sequenceBuffer.size(), 1); ++i) {
-		BasePacket* packet = sequenceBuffer.get(i);
+	const auto count = std::min<size_t>(sequenceBuffer.size(), maxPacketResent);
+	for (size_t i = 0; i < count; ++i) {
+		BasePacket* packet = sequenceBuffer[i];
 
 		/*if (packet->getTimeout().isFuture())
 			break;*/
@@ -1140,10 +1138,10 @@ void BaseClient::resendPackets(int seq) {
 
 	lock();
 
-	int maxPackets = 5;
+	size_t maxPackets = 5;
 
-	for (int i = 0; i < sequenceBuffer.size(); ++i) {
-		BasePacket* packet = sequenceBuffer.get(i);
+	for (size_t i = 0; i < sequenceBuffer.size(); ++i) {
+		BasePacket* packet = sequenceBuffer[i];
 
 		if (packet->getSequence() != (uint32)seq - 1) {
 			continue;
@@ -1164,13 +1162,13 @@ void BaseClient::resendPackets(int seq) {
 
 	return;
 
-	for (int i = 0; i < sequenceBuffer.size(); ++i) {
+	for (size_t i = 0; i < sequenceBuffer.size(); ++i) {
 
 	        if (i >= maxPackets) {
 	                break;
 	        }
 
-		BasePacket* packet = sequenceBuffer.get(i);
+		BasePacket* packet = sequenceBuffer[i];
 
 		if (packet->getSequence() == (uint32) seq) {
 //			sequenceBuffer.remove(i);
@@ -1296,14 +1294,14 @@ void BaseClient::acknowledgeServerPackets(uint16 seq) {
 
 		checkupEvent->decreaseCheckupTime(1);
 
-		if (!sequenceBuffer.isEmpty()) {
+		if (!sequenceBuffer.empty()) {
 			#ifdef TRACE_CLIENTS
 				StringBuffer msg;
 				msg << "reschudeling for sequence " << realseq + 1;
 				debug(msg);
 			#endif
 
-			BasePacket* pack = sequenceBuffer.get(0);
+			BasePacket* pack = sequenceBuffer.front();
 
 			checkupEvent->update(pack);
 			pack->setTimeout(checkupEvent->getCheckupTime());
@@ -1321,8 +1319,8 @@ void BaseClient::acknowledgeServerPackets(uint16 seq) {
 }
 
 void BaseClient::flushSendBuffer(int seq) {
-	while (!sequenceBuffer.isEmpty()) {
-		BasePacket* pack = sequenceBuffer.get(0);
+	while (!sequenceBuffer.empty()) {
+		BasePacket* pack = sequenceBuffer.front();
 		if (pack->getSequence() > (uint32) seq)
 			break;
 
@@ -1335,7 +1333,7 @@ void BaseClient::flushSendBuffer(int seq) {
 			debug(msg);
 		#endif*/
 
-		sequenceBuffer.remove(0);
+		sequenceBuffer.pop_front();
 		if (pack->getReferenceCount())
 			pack->release();
 		else

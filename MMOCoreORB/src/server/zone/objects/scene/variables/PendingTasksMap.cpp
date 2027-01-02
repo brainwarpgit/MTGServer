@@ -13,22 +13,12 @@
 using namespace server::zone::objects::scene::variables;
 using namespace server::zone::objects::scene;
 
-// Named timers share this map. Keep the initial ordered queue small and let
-// boost::lockfree::queue grow on demand when a session receives a burst.
-PendingTasksMap::PendingTasksMap() : taskMap(1, 1), pendingTasks(32) {
+PendingTasksMap::PendingTasksMap() : taskMap(1, 1) {
 	taskMap.setNoDuplicateInsertPlan();
 	taskMap.setNullValue(nullptr);
 }
 
-PendingTasksMap::~PendingTasksMap() {
-	Task* task;
-
-	while (pendingTasks.pop(task)) {
-		if (task != nullptr) {
-			task->release();
-		}
-	}
-}
+PendingTasksMap::~PendingTasksMap() = default;
 
 int PendingTasksMap::put(const String& name, Task* task) {
 	Locker guard(&mutex);
@@ -54,16 +44,14 @@ Reference<Task*> PendingTasksMap::get(const String& name) const {
 	return taskMap.get(name);
 }
 
-Reference<Task*> PendingTasksMap::popNextOrderedTask() {
-	Reference<Task*> strongTaskReference;
-	Task* task;
-
-	const auto result = pendingTasks.pop(task);
-
-	if (result && task) {
-		strongTaskReference.initializeWithoutAcquire(task);
+Reference<Task*> PendingTasksMap::finishOrdered() {
+	std::lock_guard<std::mutex> guard(orderedMutex);
+	if (pendingTasks.empty()) {
+		orderedActive = false;
+		return nullptr;
 	}
 
-	return strongTaskReference;
+	auto next = std::move(pendingTasks.front());
+	pendingTasks.pop_front();
+	return next;
 }
-

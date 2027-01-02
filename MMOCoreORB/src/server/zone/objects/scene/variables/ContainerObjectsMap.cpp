@@ -64,6 +64,7 @@ ContainerObjectsMap& ContainerObjectsMap::operator=(const ContainerObjectsMap& c
 	if (this == &c)
 		return *this;
 
+	invalidateMovementCount();
 	copyData(c);
 
 	return *this;
@@ -96,6 +97,7 @@ void ContainerObjectsMap::loadObjects() {
 
 	delete oids;
 	oids = nullptr;
+	invalidateMovementCount();
 
 	if (operationMode == DELAYED_LOAD) {
 		scheduleContainerUnload();
@@ -158,6 +160,7 @@ void ContainerObjectsMap::unloadObjects() {
 	}
 
 	containerObjects.removeAll();
+	invalidateMovementCount();
 
 	unloadTask = nullptr;
 
@@ -195,6 +198,7 @@ bool ContainerObjectsMap::toBinaryStream(ObjectOutputStream* stream) {
 }
 
 bool ContainerObjectsMap::parseFromBinaryStream(ObjectInputStream* stream) {
+	invalidateMovementCount();
 	switch (operationMode) {
 	case NORMAL_LOAD:
 		return containerObjects.parseFromBinaryStream(stream);
@@ -225,7 +229,7 @@ void ContainerObjectsMap::setContainer(SceneObject* obj) {
 	}
 }
 
-VectorMap<uint64, ManagedReference<SceneObject*> >* ContainerObjectsMap::getContainerObjects() {
+const VectorMap<uint64, ManagedReference<SceneObject*> >* ContainerObjectsMap::getContainerObjects() {
 	loadObjects();
 
 	return &containerObjects;
@@ -247,12 +251,16 @@ ManagedReference<SceneObject*> ContainerObjectsMap::get(uint64 oid) {
 	return containerObjects.get(oid);
 }
 
-void ContainerObjectsMap::put(uint64 oid, SceneObject* object) {
+int ContainerObjectsMap::put(uint64 oid, SceneObject* object) {
 	loadObjects();
 
 	Locker locker(containerLock);
 
-	containerObjects.put(oid, object);
+	const int index = containerObjects.put(oid, object);
+	if (index != -1)
+		invalidateMovementCount();
+
+	return index;
 }
 
 void ContainerObjectsMap::removeElementAt(int index) {
@@ -262,6 +270,8 @@ void ContainerObjectsMap::removeElementAt(int index) {
 		oids->removeElementAt(index);
 	else
 		containerObjects.removeElementAt(index);
+
+	invalidateMovementCount();
 }
 
 int ContainerObjectsMap::size() {
@@ -288,15 +298,130 @@ void ContainerObjectsMap::removeAll() {
 		oids->removeAll();
 	else
 		containerObjects.removeAll();
+
+	invalidateMovementCount();
 }
 
-void ContainerObjectsMap::drop(uint64 oid) {
+bool ContainerObjectsMap::drop(uint64 oid) {
 	Locker locker(containerLock);
 
-	if (oids != nullptr)
-		oids->drop(oid);
-	else
-		containerObjects.drop(oid);
+	const bool removed = oids != nullptr ? oids->drop(oid) : containerObjects.drop(oid);
+	if (removed)
+		invalidateMovementCount();
+
+	return removed;
+}
+
+namespace {
+constexpr uint64 generationStep = uint64(1) << 32;
+constexpr int maxMovementDepth = 100; // Same limit as updateSavedRootParentRecursive.
+}
+
+// Called under the changed map's write lock. Never take an ancestor's lock or
+// load an unloaded parent here. The old and new maps invalidate independently.
+void ContainerObjectsMap::invalidateMovementCount() {
+	auto map = this;
+	Reference<SceneObject*> current;
+	for (int depth = 0; depth <= maxMovementDepth; ++depth) {
+		auto state = map->movementCount.load();
+		if (state == 0)
+			return; // No cached ancestor can have counted through an unvisited map.
+
+		uint64 next;
+		do {
+			next = (state & ~(generationStep - 1)) + generationStep;
+			if (next == 0)
+				next = generationStep;
+		} while (!map->movementCount.compare_exchange_weak(state, next));
+
+		if (current == nullptr)
+			current = container.WeakReference<SceneObject*>::get();
+		if (current == nullptr)
+			return;
+
+		current = current->getParent().WeakReference<SceneObject*>::get();
+		if (current == nullptr)
+			return;
+		map = current->getContainerObjectsMap();
+	}
+}
+
+int ContainerObjectsMap::getMovementCount() {
+	// A transfer during a traversal must not publish the pre-transfer snapshot.
+	// Retry once, then leave the cache cold under sustained changes.
+	for (int attempt = 0; ; ++attempt) {
+		auto state = movementCount.load();
+		if (state == 0 && movementCount.compare_exchange_strong(state, generationStep))
+			state = generationStep;
+
+		const auto encoded = static_cast<uint32>(state);
+		if (encoded != 0)
+			return static_cast<int>(encoded - 1);
+
+		bool cacheable = true;
+		const int count = countForMovement(cacheable, 0);
+		if (!cacheable || movementCount.compare_exchange_strong(state, state + uint64(count) + 1))
+			return count;
+		if (attempt == 1)
+			return count;
+	}
+}
+
+int ContainerObjectsMap::countForMovement(bool& cacheable, int depth) {
+	// Copy strong references under one read lock, then recurse without it.
+	// Pairing size() and get(i) under separate locks can race with a removal.
+	// Keep delayed-load containers on their usual access/unload schedule.
+	if (hasDelayedLoadOperationMode())
+		cacheable = false;
+
+	VectorMap<uint64, ManagedReference<SceneObject*>> children;
+	{
+		ReadLocker lock(containerLock);
+		if (oids == nullptr && !hasDelayedLoadOperationMode()) {
+			if (containerObjects.isEmpty())
+				return 0;
+			children = containerObjects;
+		} else {
+			lock.release();
+			Locker write(containerLock);
+			loadObjects();
+			children = containerObjects;
+		}
+	}
+
+	auto owner = container.WeakReference<SceneObject*>::get();
+	if (owner == nullptr)
+		cacheable = false;
+
+	int count = 0;
+	for (int i = 0; i < children.size(); ++i) {
+		const auto& child = children.get(i);
+		if (child == nullptr)
+			continue;
+
+		++count;
+		// Mirror the crafting exclusion and FactoryCrate's virtual zero count.
+		if (child->isCraftingTool() || child->isFactoryCrate())
+			continue;
+
+		if (depth == maxMovementDepth) {
+			cacheable = false;
+			count += child->getCountableObjectsRecursive();
+			continue;
+		}
+
+		auto nested = child->getContainerObjectsMap();
+		if (nested->movementCount.load() == 0) {
+			uint64 unseen = 0;
+			nested->movementCount.compare_exchange_strong(unseen, generationStep);
+		}
+		if (child->getParent().WeakReference<SceneObject*>::get() != owner && !child->resolveInventoryParent(owner))
+			cacheable = false;
+
+		count += nested->countForMovement(cacheable, depth + 1);
+	}
+
+	return count;
 }
 
 void ContainerObjectsMap::cancelUnloadTask() {

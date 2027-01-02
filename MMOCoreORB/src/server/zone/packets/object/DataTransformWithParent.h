@@ -271,7 +271,7 @@ public:
 				return updateError(creO, "!inventory");
 			}
 
-			if (inventory->getCountableObjectsRecursive() > inventory->getContainerVolumeLimit() + 1) {
+			if (inventory->getMovementInventoryCount() > inventory->getContainerVolumeLimit() + 1) {
 				creO->sendSystemMessage("@ui_inv:inventory_full");
 				return updateError(creO, "@system_msg:move_fail_inventory_overloaded", true);
 			}

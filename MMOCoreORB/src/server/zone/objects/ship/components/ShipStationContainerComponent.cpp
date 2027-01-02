@@ -60,7 +60,7 @@ bool ShipStationContainerComponent::transferObject(SceneObject* sceneObject, Sce
 	Locker contLocker(sceneObject->getContainerLock());
 
 	VectorMap<String, ManagedReference<SceneObject*> >* slottedObjects = sceneObject->getSlottedObjects();
-	VectorMap<uint64, ManagedReference<SceneObject*> >* containerObjects = sceneObject->getContainerObjects();
+	auto containerObjects = sceneObject->getContainerObjectsForUpdate();
 
 	bool update = true;
 

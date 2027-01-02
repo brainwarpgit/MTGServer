@@ -122,9 +122,7 @@ class ActiveArea extends SceneObject {
 	}
 
 	@preLocked
-	public native void setRegionFlags(unsigned int flags) {
-		areaFlags = flags;
-	}
+	public native void setRegionFlags(unsigned int flags);
 
 	@preLocked
 	public void setAreaName(final string name) {

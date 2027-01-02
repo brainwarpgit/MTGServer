@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <future>
+#include <set>
 #include <vector>
 
 namespace {
@@ -68,8 +70,13 @@ public:
 		}
 	}
 
-	void query() {
-		tree.safeInRange(entries.front().get(), 192.f);
+	void query(int mover = 0) {
+		tree.safeInRange(entries[mover].get(), 192.f);
+	}
+
+	int scan(float radius) {
+		SortedVector<ManagedReference<TreeEntry*>> matches;
+		return tree.inRange(48.f, 10.f, radius, matches);
 	}
 
 	void verify() {
@@ -233,5 +240,114 @@ TEST(ServerBenchmarks, DISABLED_Locks) {
 		done->set_value();
 	}, "BenchmarkLocks");
 	ASSERT_EQ(std::future_status::ready, finished.wait_for(std::chrono::seconds(30)));
+}
+
+// A burst on the same kind of named Engine3 queue that GroundZone uses. Each
+// session serializes movement independently. The other jobs are spatial
+// queries only, not full AI behavior trees or combat actions.
+struct PlanetBurst {
+	using Clock = std::chrono::steady_clock;
+	enum { sessions = 16, rounds = 24, perRound = sessions + 8 + 4, jobs = rounds * perRound };
+	struct Timing {
+		double waitUs;
+		double completionUs;
+		uint64 lockNs;
+		TaskWorkerThread* worker;
+	};
+
+	std::array<Timing, jobs> times{};
+	std::array<std::atomic<int>, sessions> next{};
+	std::atomic<int> errors{0};
+	std::atomic<int> outstanding{jobs};
+	std::promise<void> done;
+
+	void run(GroundNeighbors& area, int id, Clock::time_point queued) {
+		const auto start = Clock::now();
+		const auto slot = id % perRound;
+		auto worker = Thread::getCurrentThread()->asTaskWorkerThread();
+		const auto before = worker->getMutexWaitTime();
+		if (slot < sessions) {
+			if (next[slot]++ != id / perRound)
+				++errors;
+			area.query(slot);
+		} else if (area.scan(slot < sessions + 8 ? 64.f : 24.f) == 0) {
+			++errors;
+		}
+		const auto end = Clock::now();
+		using Microseconds = std::chrono::duration<double, std::micro>;
+		times[id] = {Microseconds(start - queued).count(), Microseconds(end - queued).count(),
+			worker->getMutexWaitTime() - before, worker};
+		if (--outstanding == 0)
+			done.set_value();
+	}
+};
+
+TEST(ServerBenchmarks, DISABLED_PlanetWorkers) {
+	using namespace std::chrono;
+	const String queues[] = {"PlanetBenchOne", "PlanetBenchTwo"};
+	for (int i = 0; i < 2; ++i)
+		Core::getTaskManager()->initializeCustomQueue(queues[i], i + 1, true);
+
+	auto area = std::make_shared<GroundNeighbors>(128);
+	for (int i = 0; i < PlanetBurst::sessions; ++i)
+		area->query(i);
+
+	// Warm both queues, then alternate which worker count runs first.
+	for (int trial = -1; trial < 10; ++trial) {
+		for (int pass = 0; pass < 2; ++pass) {
+			const int index = (trial % 2 == 0) ? pass : 1 - pass;
+			auto burst = std::make_shared<PlanetBurst>();
+			auto finished = burst->done.get_future();
+			std::array<Reference<OrderedOwner*>, PlanetBurst::sessions> owners;
+			for (auto& owner : owners)
+				owner = new OrderedOwner();
+
+			auto start = steady_clock::now();
+			for (int id = 0; id < PlanetBurst::jobs; ++id) {
+				const int slot = id % PlanetBurst::perRound;
+				auto job = new LambdaTask([burst, area, id, queued = steady_clock::now()] {
+					burst->run(*area, id, queued);
+				}, slot < PlanetBurst::sessions ? "MovementVisibility" : "TargetScan");
+				job->setCustomTaskQueue(queues[index]);
+				if (slot < PlanetBurst::sessions)
+					owners[slot]->getPendingTasks()->putOrdered(job, owners[slot].get());
+				else
+					job->execute();
+			}
+			ASSERT_EQ(std::future_status::ready, finished.wait_for(seconds(20)));
+			const double elapsedMs = duration<double, std::milli>(steady_clock::now() - start).count();
+			ASSERT_EQ(0, burst->errors.load());
+			for (auto& sequence : burst->next)
+				ASSERT_EQ(int(PlanetBurst::rounds), sequence.load());
+			area->verify();
+			if (trial < 0)
+				continue;
+
+			std::vector<double> movement, waits, ai;
+			uint64 lockNs = 0;
+			std::set<TaskWorkerThread*> workers;
+			for (int i = 0; i < PlanetBurst::jobs; ++i) {
+				const auto& time = burst->times[i];
+				const int slot = i % PlanetBurst::perRound;
+				if (slot < PlanetBurst::sessions) {
+					movement.push_back(time.completionUs);
+					waits.push_back(time.waitUs);
+				} else if (slot < PlanetBurst::sessions + 8) {
+					ai.push_back(time.waitUs);
+				}
+				lockNs += time.lockNs;
+				workers.insert(time.worker);
+			}
+			EXPECT_EQ(static_cast<size_t>(index + 1), workers.size());
+			auto percentile = [](std::vector<double>& values, size_t pct) {
+				std::sort(values.begin(), values.end());
+				return values[(values.size() * pct + 99) / 100 - 1];
+			};
+			std::printf("Planet workers=%d burst_ms=%.3f move_p95_us=%.2f move_p99_us=%.2f "
+				"wait_p99_us=%.2f ai_wait_p99_us=%.2f lock_ns_per_job=%.2f\n",
+				index + 1, elapsedMs, percentile(movement, 95), percentile(movement, 99),
+				percentile(waits, 99), percentile(ai, 99), double(lockNs) / PlanetBurst::jobs);
+		}
+	}
 }
 } // namespace

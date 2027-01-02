@@ -1823,6 +1823,7 @@ LairSpawn* MissionManagerImplementation::getRandomLairSpawn(CreatureObject* play
 	if (zone == nullptr)
 		return nullptr;
 
+	Reference<SpawnArea*> spawnArea; // Own the hunting spawn list throughout selection.
 	const Vector<Reference<LairSpawn*> >* availableLairList = nullptr;
 	int minLevelCeiling = 20;
 
@@ -1862,7 +1863,7 @@ LairSpawn* MissionManagerImplementation::getRandomLairSpawn(CreatureObject* play
 		CreatureManager* creatureManager = zone->getCreatureManager();
 
 		if (creatureManager != nullptr) {
-			SpawnArea* spawnArea = creatureManager->getWorldSpawnArea();
+			spawnArea = creatureManager->getWorldSpawnArea();
 
 			if (spawnArea != nullptr)
 				availableLairList = spawnArea->getSpawnList();

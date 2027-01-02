@@ -1217,8 +1217,25 @@ class SceneObject extends TreeEntry implements Logger, Metrics {
 	}
 
 	@local
-	public VectorMap<unsigned long, SceneObject> getContainerObjects() {
-		return containerObjects.getContainerObjects();
+	public ContainerObjectsMap getContainerObjectsForUpdate() {
+		containerObjects.loadObjects();
+		return containerObjects;
+	}
+
+	@local
+	@dirty
+	public ContainerObjectsMap getContainerObjectsMap() {
+		return containerObjects;
+	}
+
+	@local
+	@dirty
+	public native boolean resolveInventoryParent(SceneObject expected);
+
+	@local
+	@dirty
+	public int getMovementInventoryCount() {
+		return containerObjects.getMovementCount();
 	}
 
 	@read

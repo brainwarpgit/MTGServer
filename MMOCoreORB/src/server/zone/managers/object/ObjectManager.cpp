@@ -706,7 +706,7 @@ void ObjectManager::persistSceneObjectsRecursively(SceneObject* object, int pers
 			persistSceneObjectsRecursively(slottedObject, persistenceLevel);
 	}
 
-	const VectorMap<unsigned long long, ManagedReference<SceneObject* > >* containerObjects = object->getContainerObjects();
+	const auto* containerObjects = object->getContainerObjectsMap()->getContainerObjects();
 
 	for (int i = 0; i < containerObjects->size(); i++) {
 		SceneObject* containerObject = containerObjects->get(i).get();

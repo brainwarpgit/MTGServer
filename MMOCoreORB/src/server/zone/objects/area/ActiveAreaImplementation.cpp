@@ -217,15 +217,19 @@ void ActiveAreaImplementation::initializeChildObject(SceneObject* controllerObje
 	}
 }
 
+void ActiveAreaImplementation::setRegionFlags(uint32 flags) {
+	SpawnAreaMap::updateAreaFlags(areaFlags, flags);
+}
+
 void ActiveAreaImplementation::addAreaFlag(uint32 flag) {
 	if (!(areaFlags & flag)) {
-		areaFlags |= flag;
+		setRegionFlags(areaFlags | flag);
 	}
 }
 
 void ActiveAreaImplementation::removeAreaFlag(uint32 flag) {
 	if (areaFlags & flag) {
-		areaFlags &= ~flag;
+		setRegionFlags(areaFlags & ~flag);
 	}
 }
 

@@ -8,6 +8,7 @@
 #ifndef CONTAINEROBJECTSMAP_H_
 #define CONTAINEROBJECTSMAP_H_
 
+#include <atomic>
 #include "engine/engine.h"
 #include "system/thread/atomic/AtomicTime.h"
 
@@ -20,6 +21,12 @@ namespace server {
 
    	class ContainerObjectsMap : public Variable {
    		int operationMode;
+
+		// Transient. High word is the mutation generation, low word is count + 1.
+		// Zero denotes a map never visited by a movement inventory check.
+		std::atomic<uint64> movementCount{0};
+		void invalidateMovementCount();
+		int countForMovement(bool& cacheable, int depth);
 
    		VectorMap<uint64, ManagedReference<SceneObject*> > containerObjects;
    		AtomicReference<VectorMap<uint64, uint64>*> oids;
@@ -46,7 +53,7 @@ namespace server {
 
    		ContainerObjectsMap& operator=(const ContainerObjectsMap& c);
 
-   		VectorMap<uint64, ManagedReference<SceneObject*> >* getContainerObjects();
+		const VectorMap<uint64, ManagedReference<SceneObject*> >* getContainerObjects();
 
    		bool toBinaryStream(ObjectOutputStream* stream);
    		bool parseFromBinaryStream(ObjectInputStream* stream);
@@ -65,8 +72,10 @@ namespace server {
    		ManagedReference<SceneObject*> get(int index);
    		ManagedReference<SceneObject*> get(uint64 oid);
 
-   		void put(uint64 oid, SceneObject* object);
-   		void drop(uint64 oid);
+		int put(uint64 oid, SceneObject* object);
+		bool drop(uint64 oid);
+
+		int getMovementCount();
 
    		void setContainer(SceneObject* obj);
 

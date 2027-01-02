@@ -314,13 +314,13 @@ void BuildingObjectImplementation::notifyRemoveFromZone() {
 
 			Locker contLocker(cell->getContainerLock());
 
-			auto cont = cell->getContainerObjects();
+			auto cont = cell->getContainerObjectsForUpdate();
 
 			if (cont->size() > 0) {
 				auto test = cell->getContainerObject(0);
 
 				if (test == obj) {
-					cont->remove(0);
+					cont->removeElementAt(0);
 				}
 			}
 		}

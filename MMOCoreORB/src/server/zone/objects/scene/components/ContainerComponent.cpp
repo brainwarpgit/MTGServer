@@ -125,7 +125,7 @@ int ContainerComponent::canAddObject(SceneObject* sceneObject, SceneObject* obje
 	Locker contLocker(sceneObject->getContainerLock());
 
 	const VectorMap<String, ManagedReference<SceneObject*> >* slottedObjects = sceneObject->getSlottedObjects();
-	VectorMap<uint64, ManagedReference<SceneObject*> >* containerObjects = sceneObject->getContainerObjects();
+	auto containerObjects = sceneObject->getContainerObjectsForUpdate();
 
 	if (containmentType >= 4) {
 		int arrangementGroup = containmentType - 4;
@@ -265,7 +265,7 @@ bool ContainerComponent::transferObject(SceneObject* sceneObject, SceneObject* o
 	Locker contLocker(sceneObject->getContainerLock());
 
 	VectorMap<String, ManagedReference<SceneObject*> >* slottedObjects = sceneObject->getSlottedObjects();
-	VectorMap<uint64, ManagedReference<SceneObject*> >* containerObjects = sceneObject->getContainerObjects();
+	auto containerObjects = sceneObject->getContainerObjectsForUpdate();
 
 	bool update = true;
 
@@ -390,7 +390,7 @@ bool ContainerComponent::removeObject(SceneObject* sceneObject, SceneObject* obj
 	Locker contLocker(sceneObject->getContainerLock());
 
 	VectorMap<String, ManagedReference<SceneObject*> >* slottedObjects = sceneObject->getSlottedObjects();
-	VectorMap<uint64, ManagedReference<SceneObject*> >* containerObjects = sceneObject->getContainerObjects();
+	auto containerObjects = sceneObject->getContainerObjectsForUpdate();
 
 	ManagedReference<SceneObject*> objectKeeper = object;
 

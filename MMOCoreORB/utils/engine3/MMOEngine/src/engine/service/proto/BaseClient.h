@@ -6,6 +6,8 @@
 #ifndef BASECLIENT_H_
 #define BASECLIENT_H_
 
+#include <deque>
+
 #include "system/lang.h"
 
 #include "engine/service/DatagramServiceClient.h"
@@ -52,7 +54,7 @@ namespace engine {
 	protected:
 		WeakReference<DatagramServiceThread*> service;
 
-		Vector<BasePacket*> sequenceBuffer;
+		std::deque<BasePacket*> sequenceBuffer;
 
 		Reference<BasePacketChekupEvent*> checkupEvent;
 		Reference<BaseClientNetStatusCheckupEvent*> netcheckupEvent;
@@ -62,13 +64,13 @@ namespace engine {
 		BaseMultiPacket* bufferedPacket;
 		BaseFragmentedPacket* fragmentedPacket;
 
-		Vector<BasePacket*> sendBuffer;
+		std::deque<BasePacket*> sendBuffer;
 #ifdef LOCKFREE_BCLIENT_BUFFERS
 		typedef boost::lockfree::queue<BasePacket*, boost::lockfree::fixed_sized<false> > packet_buffer_t;
 
 		packet_buffer_t* sendLockFreeBuffer;
 #else
-		Vector<BasePacket*> sendUnreliableBuffer;
+		std::deque<BasePacket*> sendUnreliableBuffer;
 #endif
 		SortedVector<BasePacket*> receiveBuffer;
 
