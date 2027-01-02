@@ -27,24 +27,19 @@ namespace sys {
 	protected:
 		AtomicReference<StrongAndWeakReferenceCount* > weakReference;
 	public:
-		WeakReference() {
-			weakReference = nullptr;
+		WeakReference() : weakReference(nullptr) {
 		}
 
-		WeakReference(const WeakReference& ref) {
-			StrongAndWeakReferenceCount* p = ref.safeRead();
-
-			initializeObject(p);
-
-			release(p);
+		// safeRead already retained the control block for this copy.
+		WeakReference(const WeakReference& ref) : weakReference(ref.safeRead()) {
 		}
 
-		WeakReference(StrongAndWeakReferenceCount* p) {
-			initializeObject(p);
+		WeakReference(StrongAndWeakReferenceCount* p) : weakReference(p) {
+			if (p != nullptr)
+				p->increaseWeakCount();
 		}
 
-		WeakReference(O obj) {
-			initializeObject(obj);
+		WeakReference(O obj) : WeakReference(obj != nullptr ? obj->requestWeak() : nullptr) {
 		}
 
 #ifdef CXX11_COMPILER
@@ -67,7 +62,9 @@ namespace sys {
 #endif
 
 		~WeakReference() {
-			releaseObject();
+			// This handle is leaving scope. Drop its one weak count without
+			// publishing an empty replacement to a dying object.
+			release(weakReference.get());
 		}
 
 		int compareTo(const WeakReference<O>& val) const {
@@ -245,14 +242,6 @@ namespace sys {
 			}
 
 			return nullptr;
-		}
-
-		inline void initializeObject(O obj) {
-			updateObject(obj);
-		}
-
-		inline void initializeObject(StrongAndWeakReferenceCount* count) {
-			newref(count);
 		}
 
 		inline void releaseObject() {

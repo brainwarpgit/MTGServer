@@ -240,6 +240,25 @@ TEST(SpacePerformance, KnownNeighborsAreMatchedByPointerAcrossRepeatedScans) {
 	}
 }
 
+TEST(SpacePerformance, FullScanAcrossCandidateBlocksKeepsEveryNewNeighbor) {
+	SpaceGrid grid(1);
+	auto mover = grid.entries.front().get();
+	mover->setCloseObjects(new CloseObjectsVector());
+	auto nearby = mover->getCloseObjects();
+	for (int i = 0; i < 1152; ++i) {
+		auto entry = grid.add(32 + i % 32, 32 + i / 32, 32);
+		if (i % 16 == 0)
+			nearby->put(entry);
+	}
+	ASSERT_EQ(72, nearby->size());
+	for (int pass = 0; pass < 2; ++pass) {
+		grid.tree.safeInRange(mover, 32768.f);
+		ASSERT_EQ(int(grid.entries.size()), nearby->size());
+		for (const auto& entry : grid.entries)
+			ASSERT_TRUE(nearby->contains(entry));
+	}
+}
+
 TEST(SpacePerformance, CallbackCanRemoveCurrentAndUpcomingEntries) {
 	class Observer : public TreeEntry {
 	public:

@@ -819,7 +819,9 @@ void CombatManager::broadcastCombatSpam(TangibleObject* attacker, TangibleObject
 		return;
 
 	CloseObjectsVector* vec = (CloseObjectsVector*)attacker->getCloseObjects();
-	SortedVector<TreeEntry*> closeObjects;
+	// A send callback can remove the next recipient from the zone.
+	// Retain the snapshot until delivery finishes, rechecking range live.
+	SortedVector<ManagedReference<TreeEntry*>> closeObjects;
 
 	if (vec != nullptr) {
 		vec->safeCopyReceiversTo(closeObjects, CloseObjectsVector::PLAYERTYPE);
@@ -834,7 +836,7 @@ void CombatManager::broadcastCombatSpam(TangibleObject* attacker, TangibleObject
 	// and delivery in the original order and give each recipient its own packet.
 	std::unique_ptr<CombatSpam> message;
 	for (int i = 0; i < closeObjects.size(); ++i) {
-		SceneObject* object = static_cast<SceneObject*>(closeObjects.get(i));
+		SceneObject* object = static_cast<SceneObject*>(closeObjects.getUnsafe(i).get());
 
 		if (object->isPlayerCreature() && attacker->isInRange(object, COMBAT_SPAM_RANGE)) {
 			auto receiver = static_cast<CreatureObject*>(object);

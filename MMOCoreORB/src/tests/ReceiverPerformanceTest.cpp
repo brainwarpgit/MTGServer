@@ -153,6 +153,64 @@ TEST(ReceiverPerformance, PreservesOrderAcrossInsertionErasureAndReuse) {
 	check();
 }
 
+TEST(ReceiverPerformance, ReceiverOrderUsesUnsignedIdsAndMembershipUsesIdentity) {
+	CloseObjectsVector close;
+	constexpr int allTypes = (1 << CloseObjectsVector::SIZE) - 1;
+	const uint64 high = uint64{1} << 63;
+	std::vector<Reference<TreeEntry*>> entries;
+	for (uint64 id : {high + 4, uint64{9}, high, uint64{3}, high + 1}) {
+		entries.emplace_back(new ReceiverEntry(id, allTypes));
+		EXPECT_GE(close.put(entries.back()), 0);
+	}
+	Reference<TreeEntry*> sameID = new ReceiverEntry(high, allTypes);
+	EXPECT_FALSE(close.contains(sameID));
+	EXPECT_FALSE(close.drop(sameID));
+	EXPECT_TRUE(close.contains(entries[2]));
+	ASSERT_TRUE(close.drop(entries[1]));
+	ASSERT_TRUE(close.drop(entries[2]));
+	EXPECT_FALSE(close.drop(entries[2]));
+	for (int bit = 0; bit < CloseObjectsVector::SIZE; ++bit) {
+		Vector<TreeEntry*> list;
+		close.safeCopyReceiversTo(list, 1u << bit);
+		ASSERT_EQ(3, list.size());
+		EXPECT_EQ(entries[3].get(), list.get(0));
+		EXPECT_EQ(entries[4].get(), list.get(1));
+		EXPECT_EQ(entries[0].get(), list.get(2));
+	}
+}
+
+TEST(ReceiverPerformance, RawSnapshotsReplacePreviousContentsWithoutRetainingEntries) {
+	struct Custom : Vector<TreeEntry*> {
+		int resets = 0;
+		void removeAll(int size, int increment) override {
+			++resets;
+			Vector<TreeEntry*>::removeAll(size, increment);
+		}
+	};
+	CloseObjectsVector close;
+	Reference<TreeEntry*> first = new ReceiverEntry(17, 0);
+	Reference<TreeEntry*> second = new ReceiverEntry(2, 0);
+	close.put(first);
+	close.put(second);
+	const auto refs = first->getReferenceCount();
+	Vector<TreeEntry*> raw;
+	Custom custom;
+	for (auto output : {&raw, static_cast<Vector<TreeEntry*>*>(&custom)}) {
+		output->add(nullptr);
+		close.safeCopyTo(*output);
+		ASSERT_EQ(2, output->size());
+		EXPECT_EQ(close.get(0).get(), output->get(0));
+		EXPECT_EQ(close.get(1).get(), output->get(1));
+		EXPECT_EQ(refs, first->getReferenceCount());
+	}
+	close.removeAll(0, 0);
+	close.safeCopyTo(raw);
+	close.safeCopyTo(custom);
+	EXPECT_TRUE(raw.isEmpty());
+	EXPECT_TRUE(custom.isEmpty());
+	EXPECT_EQ(2, custom.resets);
+}
+
 void exerciseConcurrentSnapshots(bool registered) {
 	class Worker : public Thread {
 		std::function<void()> callback;
@@ -413,6 +471,16 @@ TEST(ServerBenchmarks, DISABLED_ReceiverRegistration) {
 			close->drop(entry);
 			close->put(entry);
 		});
+		int found = 0;
+		measureReceiver("mixed-contains", 65536, [&](int i) {
+			found += close->contains(crowd.entries[(i * 79) % crowdSize]);
+		});
+		EXPECT_EQ(11 * 65536, found);
+		Vector<TreeEntry*> snapshot;
+		measureReceiver("raw-snapshot", 4096, [&](int) { close->safeCopyTo(snapshot); });
+		ASSERT_EQ(crowdSize, snapshot.size());
+		for (int i = 0; i < crowdSize; ++i)
+			EXPECT_EQ(close->get(i).get(), snapshot.get(i));
 		ASSERT_EQ(crowdSize, close->size());
 		Vector<TreeEntry*> players;
 		close->safeCopyReceiversTo(players, CloseObjectsVector::PLAYERTYPE);

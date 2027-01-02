@@ -171,19 +171,15 @@ bool TreeNode::testInRange(float x, float y, float z, float range) const {
 }
 
 bool TreeNode::testInRange(float x, float y, float range) const {
-	bool insideX = (minX <= x) && (x < maxX);
-	bool insideY = (minY <= y) && (y < maxY);
+	// Preserve the half-open containment test for negative or NaN radii.
+	if (!(range >= 0.f))
+		return minX <= x && x < maxX && minY <= y && y < maxY;
 
-	if (insideX && insideY)
-		return true;
-
-	bool closeenoughX = (fabs(minX - x) <= range || fabs(maxX - x) <= range);
-	bool closeenoughY = (fabs(minY - y) <= range || fabs(maxY - y) <= range);
-
-	if ((insideX || closeenoughX) && (insideY || closeenoughY))
-		return true;
-	else
-		return false;
+	// Signed distances to the outer faces are nonpositive inside the
+	// rectangle. Keep the broad-phase test inclusive at every face.
+	const float dx = std::max(minX - x, x - maxX);
+	const float dy = std::max(minY - y, y - maxY);
+	return dx <= range && dy <= range;
 }
 
 void TreeNode::setBoundingSphere() {

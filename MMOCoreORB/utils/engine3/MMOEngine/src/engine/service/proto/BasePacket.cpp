@@ -5,40 +5,28 @@
 
 #include "BasePacket.h"
 
-BasePacket::BasePacket() : Message() {
-	doSeq = true;
-
-	doEncr = true;
-	doComp = false;
-	doCRCTest = true;
-
-	outOfOrderCount = 0;
+BasePacket::BasePacket() : BasePacket(0) {
 }
 
 // Stream is a virtual base. Only the most-derived constructor supplies
-// its initial capacity, so Packet(size) alone cannot reserve this buffer.
-BasePacket::BasePacket(int size) : Stream(size > 0 ? size : 0, 0), Message(size) {
+// its initial capacity. Honor existing reservations and defer allocation
+// for an empty packet until the first write.
+BasePacket::BasePacket(int size) : Stream(size > 0 ? size : 0, 0), Message(size),
+		timeout(timestamp), outOfOrderCount(0) {
 	if (size < 0)
 		throw PacketIndexOutOfBoundsException(this, size);
 
-	doSeq = true;
-
-	doEncr = true;
-	doComp = false;
-	doCRCTest = true;
-
-	outOfOrderCount = 0;
+	// Most messages start with two shorts. Avoid growing through two,
+	// four and eight bytes before the body is written. The increment
+	// doubles on growth, so bound larger hints to a single datagram.
+	if (!elementCapacity && !capacityIncrement)
+		capacityIncrement = size ? Math::min(size, Packet::RAW_MAX_SIZE) : 32;
 }
 
-BasePacket::BasePacket(const Packet* pack, uint32 seq) : Message(pack->size()) {
+BasePacket::BasePacket(const Packet* pack, uint32 seq) : BasePacket(pack->size()) {
 	pack->copy(this);
-
 	setOffset(pack->getOffset());
-
-	doSeq = true;
 	sequence = seq;
-
-	outOfOrderCount = 0;
 }
 
 BasePacket* BasePacket::clone(int startoffs) {

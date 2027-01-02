@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -24,10 +26,11 @@ struct GroundGrid {
 		return entry.get();
 	}
 
-	explicit GroundGrid(int count) {
+	explicit GroundGrid(int count, bool scatteredIDs = false) {
 		for (int i = 0; i < count; ++i) {
 			// Permute the IDs so spatial traversal doesn't imply ID order.
-			add(0x100000000ULL + ((i * 7919) % count), 1.f + 4 * (i % 32), 1.f + 4 * (i / 32));
+			const uint64 id = scatteredIDs ? ~uint64{0} - i * 0x9e3779b97f4a7c15ULL : 0x100000000ULL + ((i * 7919) % count);
+			add(id, 1.f + 4 * (i % 32), 1.f + 4 * (i / 32));
 		}
 	}
 
@@ -74,6 +77,32 @@ TEST(GroundSearch, PreservesOrderCountsAndInsertionPolicies) {
 				compareHits<ManagedEntry>(grid, plan, prefill);
 			}
 		}
+	}
+}
+
+TEST(GroundSearch, LargeResultsPreserveFullIDsAndDuplicateOrder) {
+	GroundGrid grid(1024, true);
+	using Results = SortedVector<Entry*>;
+	compareHits<Entry*>(grid, Results::NO_DUPLICATE, false);
+	compareHits<ManagedEntry>(grid, Results::ALLOW_DUPLICATE, false);
+	grid.add(grid.entries[0]->_getObjectID(), 2.f, 2.f);
+	grid.add(grid.entries[0]->_getObjectID(), 120.f, 122.f);
+	for (int plan : {Results::NO_DUPLICATE, Results::ALLOW_DUPLICATE, Results::ALLOW_OVERWRITE}) {
+		compareHits<Entry*>(grid, plan, false);
+		compareHits<ManagedEntry>(grid, plan, false);
+	}
+}
+
+TEST(GroundSearch, NodeFilterPreservesInclusiveCornersAndHalfOpenContainment) {
+	server::zone::TreeNode node(-10.f, -20.f, 10.f, 20.f, nullptr);
+	EXPECT_TRUE(node.testInRange(-12.f, 22.f, 2.f));
+	EXPECT_TRUE(node.testInRange(12.f, -22.f, 2.f));
+	EXPECT_FALSE(node.testInRange(std::nextafter(12.f, 13.f), 0.f, 2.f));
+	EXPECT_FALSE(node.testInRange(0.f, std::nextafter(-22.f, -23.f), 2.f));
+	EXPECT_TRUE(node.testInRange(10.f, 20.f, 0.f));
+	for (float radius : {-1.f, std::numeric_limits<float>::quiet_NaN()}) {
+		EXPECT_TRUE(node.testInRange(-10.f, -20.f, radius));
+		EXPECT_FALSE(node.testInRange(10.f, 20.f, radius));
 	}
 }
 
@@ -234,5 +263,8 @@ TEST(ServerBenchmarks, DISABLED_GroundSearch) {
 		measureSearch<Entry*>(grid, "raw");
 		measureSearch<ManagedEntry>(grid, "managed");
 	}
+	GroundGrid scattered(1024, true);
+	measureSearch<Entry*>(scattered, "raw-scattered");
+	measureSearch<ManagedEntry>(scattered, "managed-scattered");
 }
 } // namespace

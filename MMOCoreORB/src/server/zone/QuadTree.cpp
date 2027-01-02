@@ -729,8 +729,11 @@ int QuadTree::_inRange(const Reference<TreeNode*>& node, float x, float y,
 
 template<class Visitor>
 int QuadTree::visitRadius(const Reference<TreeNode*>& node, float x, float y, float range, Visitor& visit) const {
+	// The tree read lock keeps this node alive. Load its reference once
+	// and check only the four children this traversal can actually visit.
+	auto current = node.get();
 	int count = 0;
-	for (const auto& ref : node->objects) {
+	for (const auto& ref : current->objects) {
 		auto entry = ref.get();
 		if (entry->isInRange(x, y, range)) {
 			visit(entry);
@@ -741,16 +744,14 @@ int QuadTree::visitRadius(const Reference<TreeNode*>& node, float x, float y, fl
 	if (QuadTree::doLog())
 		Logger::console.info(true) << " QuadTree::visitRadius";
 
-	if (node->hasSubNodes()) {
-		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, range))
-			count += visitRadius(node->nwNode, x, y, range, visit);
-		if (node->neNode != nullptr && node->neNode->testInRange(x, y, range))
-			count += visitRadius(node->neNode, x, y, range, visit);
-		if (node->swNode != nullptr && node->swNode->testInRange(x, y, range))
-			count += visitRadius(node->swNode, x, y, range, visit);
-		if (node->seNode != nullptr && node->seNode->testInRange(x, y, range))
-			count += visitRadius(node->seNode, x, y, range, visit);
-	}
+	if (current->nwNode != nullptr && current->nwNode->testInRange(x, y, range))
+		count += visitRadius(current->nwNode, x, y, range, visit);
+	if (current->neNode != nullptr && current->neNode->testInRange(x, y, range))
+		count += visitRadius(current->neNode, x, y, range, visit);
+	if (current->swNode != nullptr && current->swNode->testInRange(x, y, range))
+		count += visitRadius(current->swNode, x, y, range, visit);
+	if (current->seNode != nullptr && current->seNode->testInRange(x, y, range))
+		count += visitRadius(current->seNode, x, y, range, visit);
 
 	return count;
 }

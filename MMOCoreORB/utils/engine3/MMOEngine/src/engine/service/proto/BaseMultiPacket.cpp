@@ -4,6 +4,7 @@
 */
 
 #include "BaseMultiPacket.h"
+#include <cstring>
 
 namespace {
 // As in the client queues, an accepted message transfers a raw packet
@@ -31,15 +32,18 @@ BaseMultiPacket::~BaseMultiPacket() {
 bool BaseMultiPacket::add(BasePacket* pack) {
 	constexpr int maxBatch = 460;
 
+	// Reject incomplete headers before consuming either input.
+	if (pack == nullptr || pack->size() < 4 || (singlePacket && singlePacket->size() < 4))
+		return false;
+
 	if (singlePacket != nullptr) {
 		// In a two-message batch the six-byte header and two length bytes
 		// replace both four-byte headers. Allow for the three-byte trailer.
 		// A singleton still passes through without allocating a buffer.
 		ensureCapacity(Math::min(maxBatch, singlePacket->size() + pack->size() + 3));
 		clear();
-		insertShort(0x0900);
-		insertShort(0);
-		insertShort(0x1900);
+		const uint16 header[] = {0x0900, 0, 0x1900};
+		writePrimitive(header);
 		
 		insertPacket(singlePacket);
 		
@@ -61,26 +65,20 @@ bool BaseMultiPacket::add(BasePacket* pack) {
 }
 
 void BaseMultiPacket::insertPacket(BasePacket* pack) {
-	int size = pack->size() - 4;
-		
-	if (size >= 0xFF) {
-		insertByte(0xFF);
-		insertShortNet(size);
+	const int length = pack->size() - 4;
+	const int prefix = length < 0xFF ? 1 : 3;
+	// Grow once and locate the prefix after any reallocation.
+	extendSize(prefix + length);
+	auto start = offset - length - prefix;
+	if (prefix == 1) {
+		start[0] = static_cast<char>(length);
+	} else {
+		start[0] = static_cast<char>(0xFF);
+		const uint16 encoded = htons(length);
+		std::memcpy(start + 1, &encoded, sizeof(encoded));
+	}
 
-		//something wrong here client is sending out of orders for our multi packets with size >= 0xFF
-		/*if (size == 0xFF) {
-			//insertShortNet(size - 0xFF);
-			insertByte(0);
-			insertByte(0xFF);
-		} else {
-			insertByte(1);
-			insertByte(size - 0xFF);
-		}*/
-
-	} else
-		insertByte(size);
-		
-	insertStream(pack->getBuffer() + 4, size);
+	std::memcpy(start + prefix, pack->getBuffer() + 4, length);
 }
 
 BasePacket* BaseMultiPacket::getPacket() {

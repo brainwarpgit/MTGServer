@@ -82,8 +82,8 @@ BasePacket* BaseFragmentedPacket::getFragment() {
 	// one buffer, even for a short final payload.
 	auto frag = new BasePacket(header + fragsize + trailer);
 	frag->setCompression(true);
-	frag->insertShort(0x0D00);
-	frag->insertShort(0x0000);
+	const uint16 prefix[] = {0x0D00, 0};
+	frag->writePrimitive(prefix);
 	if (first)
 		frag->insertIntNet(singlePacket->size() - 4);
 

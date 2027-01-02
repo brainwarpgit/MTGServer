@@ -5,7 +5,7 @@
 Configure Core3 with `COMPILE_TESTS=ON`. CMake builds Engine3 from `MMOCoreORB/utils/engine3/MMOEngine` in the same checkout. Regenerate IDL and reconfigure CMake after pulling new test files or updating the engine headers. Rebuild Core3 and Engine3 together. Run the commands from the test server's `MMOCoreORB/bin` directory.
 
 ```sh
-./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*:ReceiverPerformance.*:CombatMessaging.*:OrderedMemory.*:WorkerQueue.*:GroundSearch.*:VisibilityCleanup.*:PacketAssembly.*'
+./core3 runUnitTests --gtest_filter='ReferencePerformance.*:ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*:ReceiverPerformance.*:CombatMessaging.*:OrderedMemory.*:WorkerQueue.*:GroundSearch.*:VisibilityCleanup.*:PacketAssembly.*'
 ./core3 runUnitTests --gtest_also_run_disabled_tests --gtest_filter='ServerBenchmarks.*:MovementInventory.DISABLED_BenchmarkCount'
 ```
 
@@ -44,6 +44,8 @@ The second command runs the opt-in benchmarks. Most individual benchmarks report
 | Combat encoding and finalization | Construct one packet or process eight state-only hits with and without shield absorption. |
 | Save report | Scan a directory and select updates with optional class counts. No serialization or commit is timed here. |
 | Packet assembly | Batch messages, clone and close a packet or split and close fragments. |
+| Packet construction | Build and close an acknowledgement, a movement update or a batch of eight movement updates. |
+| Weak references | Copy or cast an empty or live weak handle, resolve it to a strong reference and release the temporaries. |
 
 These timings isolate individual operations, including waiting time where indicated. Validate player impact under a repeatable workload by comparing p95 and p99 movement receipt-to-send time, task queue delays, AI lateness, memory and CPU per completed action. Include quiet periods and bursts above the usual queue depth.
 
@@ -607,3 +609,137 @@ The sparse local and full space scans improved in all eight pairs. The 512-known
 Small ground radius searches and individual re-registrations took more time. To isolate the shared radius helper, eight further pairs on CPU 18 compared Phase 6 with the original ground query body against the same build with the shared helper. The 32-result managed case rose from 1.937 to 2.009 µs, with four faster pairs. The 512-result case changed by less than 1%. This check leaves the exact cause of the small-query slowdown uncertain. The 512-entry reset and serialization timings also changed direction between isolated and combined runs. Treat these as variable costs.
 
 The final build passed 324 selected tests across 42 suites, ten consecutive runs of all 91 focused tests and all 37 opt-in benchmarks. Recovery tests used a temporary Berkeley DB. The timing runs used simulated sessions without a live world, network traffic, client rendering or production database writes. They measure time for the listed operations and cannot predict player capacity or overall save pause duration.
+
+## Phase 7 measurements
+
+Phase 7 starts from `c18675efc2` on `Core-rewrite`. The priorities were small ground searches, registration changes and already-known space neighbors that cost more time in Phase 6. The same work exposed repeated allocation and reference counting in Engine3 packets and Core3 broadcasts. Rebuild Core3 and its bundled Engine3 together because the weak reference implementation is a shared header. No configuration, database schema or worker count changes are required.
+
+Both builds used Clang 23, C++14, jemalloc and `-O1 -DNDEBUG -march=native` on Linux x86-64. Each experiment alternated the stage order across eight processes per version. Times are medians of the eight process medians, normally with 11 samples per process. Isolated comparisons changed one part of the code at a time. The host also compiled the full server during these comparisons. Compare stages within each experiment and use the integrated table for the final effect. A negative percentage means less elapsed time.
+
+### Ground and space radius searches
+
+| Ground change on CPU 19 | Time for 32 managed results |
+|---|---:|
+| Phase 6 | 1.893 µs |
+| Skip the redundant child check | 1.864 µs |
+| Test signed distances to the four outer faces | 1.832 µs |
+| Read the current node pointer once under the tree lock | 1.800 µs |
+| Share one result sorter across ground and space | 1.796 µs |
+
+At 1,024 or more results, the shared sorter uses Boost integer spreadsort on the full unsigned object ID. Smaller sets keep the comparison sort. Duplicate IDs still replay the original insertion sequence. Tests include all three insertion policies, scattered 64-bit IDs and node boundaries. An independent randomized comparison matched the old 2D filter on eight million cases. Negative and NaN radii retain the earlier half-open containment check.
+
+A separate comparison with the final search code reduced the time for 1,024 managed ground results from 93.03 to 80.48 µs. With widely scattered IDs the time fell from 100.02 to 84.90 µs. Space searches with 4,096 managed results fell from 453.18 to 312.99 µs. The 64-result space case rose 1.0%. A separate sorter for each template instantiation increased time for 512 raw space results by 9.9% in one trial. Sharing the implementation removed most of that cost.
+
+### Neighbor registration and visibility
+
+In the first CPU 20 experiment, removing and reinserting a neighbor took 767 ns before changes, 738 ns with a direct pointer search and 699 ns after resolving each target ID once for all its receiver lists. In a second trial, visiting only registered receiver types reduced 677 ns to 665 ns. Releasing the removed reference directly after unlocking reduced it to 645 ns. A preliminary shared lock and a fixed-iteration search both made common cases slower and were discarded.
+
+A raw snapshot now allocates exactly enough slots under the receiver read lock and loads each pointer once from its owning reference. Derived containers retain their custom reset behavior. The isolated 512-entry copy fell from 1.683 µs to 0.305 µs. Each process ran 4,096 copies or remove/reinsert pairs per sample. This optimization alone reduced the 512-known space scan from 2.80 to 1.39 µs. Mixed ground queries and duplicate registration changed less than 1% in that comparison.
+
+| Space scan on CPU 18, original receiver code | Eight known | 512 known | Full scan, 4,096 objects |
+|---|---:|---:|---:|
+| Phase 6 | 311 ns | 2.786 µs | 318.97 µs |
+| Allocate the candidate deque on the first new neighbor | 245 ns | 2.804 µs | 297.47 µs |
+| Also check equality before searching past known entries | 234 ns | 2.204 µs | 298.71 µs |
+| Also reuse the node pointer and avoid repeated child checks | 231 ns | 2.200 µs | 292.76 µs |
+
+A scan with no new candidates can finish before resolving ship or pilot state. A scan with new neighbors retains them through callbacks and grows storage in blocks. The former 1,024-slot reservation cost 8 KiB per scan on this build. An early return alone saved 10.8% at eight known neighbors. A deque allocated on every call made 512-known scans 3.9% slower in the initial comparison. The retained version delays allocation. Tests cover a scan with over 1,024 new neighbors and a second pass over the same set.
+
+### Engine3 weak references and combat delivery
+
+| Copy or cast, resolve and release on CPU 18 | Phase 6 | Direct construction | Direct construction and release |
+|---|---:|---:|---:|
+| Empty copy | 30.63 ns | 17.23 ns | 2.15 ns |
+| Empty cast | 28.83 ns | 17.58 ns | 2.15 ns |
+| Live copy | 106.00 ns | 79.98 ns | 42.57 ns |
+| Live cast | 105.88 ns | 99.40 ns | 61.23 ns |
+
+A copy takes ownership of the weak count already acquired by the source read. Destruction releases that count directly. Assignment to an existing handle keeps its previous synchronization. The test performed 65,536 operations per sample. Four threads also completed 200,000 copy, cast, move and assignment cycles with balanced counts under ThreadSanitizer and a separate AddressSanitizer and UndefinedBehaviorSanitizer run. Readers shared a stable source and changed their own copies. Reassigning the same weak handle concurrently remains outside this test.
+
+Combat broadcasts now hold references to the recipients until delivery finishes. A regression test removes the second player during the first delivery and checks ownership, range handling and the next broadcast. Phase 6 lost the reference during the callback. The fix alone increased broadcast time from 572 to 609 ns for one player and from 23.02 to 25.84 µs for one eligible player among 128 candidates. The integrated rows include both this cost and the Engine3 changes.
+
+### Engine3 packet construction
+
+| Stage on CPU 21 | One movement update | Eight updates batched |
+|---|---:|---:|
+| Phase 6 | 488 ns | 4.079 µs |
+| Initialize the timeout from the creation timestamp | 470 ns | 3.899 µs |
+| Start unsized buffers at 32 bytes on first write | 279 ns | 2.227 µs |
+| Respect existing size hints in derived packets | 214 ns | 2.234 µs |
+
+Each sample constructed and closed 16,000 individual messages or 2,000 batches. Actual send deadlines are still set separately. In a second experiment, writing the batch header together and extending the buffer once per body reduced eight 24-byte messages from 1.444 to 1.360 µs. A single write for the fixed fragment prefix reduced 4 KiB fragmentation from 1.854 to 1.795 µs. Incomplete headers are rejected before either input is consumed.
+
+A jemalloc probe measured cumulative allocation per operation after 100 warmups. Movement messages fell from 136 to 64 bytes, acknowledgements from 24 to 8 bytes and default 24-byte payloads from 112 to 32 bytes. Default messages with no payload rose from 24 to 32 bytes and those with a 128-byte payload rose from 496 to 512 bytes. Untouched empty packets still allocated zero bytes. These figures measure allocation traffic. They do not measure resident memory.
+
+An independent check compared 9,182 deterministic packet outputs byte for byte. A second check matched 11,122 closed packets with metadata and 10,000 batch acceptance decisions, including mixed payload lengths and fragmentation.
+
+### Integrated comparison
+
+The comparison runs the same 20 benchmark fixtures in the same order in both executables. The control links the new benchmark fixtures to Phase 6 production code. Both executables ran in isolated processes on CPUs 16–19, with eight pairs alternating which build went first. The runner verifies the order, benchmark status and the space checksums for each run. The commands at the top of this file run the wider checks. Use this subset from an isolated test server directory to repeat the comparison.
+
+```sh
+filter='ServerBenchmarks.DISABLED_GroundSearch:ServerBenchmarks.DISABLED_GroundVisibility'
+filter="$filter:ServerBenchmarks.DISABLED_ReceiverRegistration:ServerBenchmarks.DISABLED_ReceiverChurn"
+filter="$filter:ServerBenchmarks.DISABLED_PlanetWorkers:ServerBenchmarks.DISABLED_VisibilityCleanup"
+filter="$filter:ServerBenchmarks.DISABLED_CombatBroadcast:ServerBenchmarks.DISABLED_CombatActionPacket"
+filter="$filter:ServerBenchmarks.DISABLED_CombatEncoding:ServerBenchmarks.DISABLED_CombatFinalization"
+filter="$filter:ServerBenchmarks.DISABLED_AreaCombat:ServerBenchmarks.DISABLED_PacketConstruction"
+filter="$filter:ServerBenchmarks.DISABLED_PacketAssembly:ServerBenchmarks.DISABLED_SpaceQueries"
+filter="$filter:ServerBenchmarks.DISABLED_SpaceNeighbors:ServerBenchmarks.DISABLED_SpaceMissionLookup"
+filter="$filter:ServerBenchmarks.DISABLED_SpaceMissionChurn:ServerBenchmarks.DISABLED_SpaceRadius"
+filter="$filter:ServerBenchmarks.DISABLED_WeakReferences:ServerBenchmarks.DISABLED_WorldPath"
+./core3 runUnitTests --gtest_also_run_disabled_tests --gtest_filter="$filter"
+```
+
+Each planet trial submitted 384 ordered movements for 16 simulated sessions and 288 target searches over a 128-entry area. Each process measured ten trials per worker count after warmup. Movement p99 is the 99th percentile of the time from submission to completion in each trial. The table uses the median of the trial percentiles within each process. Packet timings cover construction and closing. Broadcast callbacks use simulated recipients.
+
+| Workload | Phase 6 | Phase 7 | Change in time | Faster pairs |
+|---|---:|---:|---:|---:|
+| Movement p99, one worker | 9.55 ms | 9.32 ms | −2.4% | 6/8 |
+| Movement p99, two workers | 10.22 ms | 9.61 ms | −6.0% | 6/8 |
+| Wide search queue wait p99, two workers | 2.13 ms | 2.07 ms | −2.8% | 4/8 |
+| Complete burst, two workers | 10.68 ms | 10.11 ms | −5.3% | 6/8 |
+| Ground radius, eight raw results | 439 ns | 421 ns | −4.1% | 6/8 |
+| Ground radius, 32 managed results | 1.968 µs | 1.909 µs | −3.0% | 4/8 |
+| Ground radius, 512 managed results | 39.36 µs | 37.61 µs | −4.4% | 8/8 |
+| Ground radius, 1,024 managed results | 96.38 µs | 84.12 µs | −12.7% | 8/8 |
+| Ground radius, 1,024 scattered IDs, managed | 99.38 µs | 88.50 µs | −10.9% | 8/8 |
+| Ground visibility, 512 mixed neighbors | 85.69 µs | 84.78 µs | −1.1% | 7/8 |
+| Repeat one registration | 74.1 ns | 75.2 ns | +1.4% | 4/8 |
+| Remove and reinsert one neighbor | 781 ns | 669 ns | −14.3% | 8/8 |
+| Copy 512 neighbor pointers | 1701 ns | 310 ns | −81.8% | 8/8 |
+| Ground visibility, 16 of 512 removed | 99.53 µs | 97.35 µs | −2.2% | 4/8 |
+| Ground visibility, all 512 removed | 391.34 µs | 344.69 µs | −11.9% | 8/8 |
+| Check 512 neighbors for departures | 62.59 µs | 44.59 µs | −28.8% | 8/8 |
+| Space local scan, no close list | 13.00 µs | 12.03 µs | −7.5% | 8/8 |
+| Space full scan, no close list | 333.93 µs | 310.95 µs | −6.9% | 8/8 |
+| Space local scan, 32 of 4,096 listed | 32.74 µs | 30.37 µs | −7.2% | 8/8 |
+| Space full scan, 32 of 4,096 listed | 330.04 µs | 310.77 µs | −5.8% | 7/8 |
+| Space scan, eight already known | 329 ns | 224 ns | −31.8% | 8/8 |
+| Space scan, 512 already known | 2.876 µs | 0.847 µs | −70.6% | 8/8 |
+| Rotating local space search, raw results | 4.68 µs | 4.82 µs | +3.0% | 2/8 |
+| Pilot lookup, empty mission list | 6.20 ns | 6.75 ns | +8.9% | 0/8 |
+| Pilot lookup, nine targets | 10.20 ns | 10.45 ns | +2.5% | 1/8 |
+| Add and remove nine targets | 0.959 µs | 1.015 µs | +5.8% | 2/8 |
+| Add and remove 64 targets | 11.834 µs | 12.363 µs | +4.5% | 1/8 |
+| Space radius, 64 managed results | 3.37 µs | 3.42 µs | +1.5% | 3/8 |
+| Space radius, 512 managed results | 36.33 µs | 36.62 µs | +0.8% | 3/8 |
+| Space radius, 4,096 managed results | 459.16 µs | 329.81 µs | −28.2% | 8/8 |
+| Copy and resolve a live weak reference | 110.3 ns | 44.3 ns | −59.8% | 8/8 |
+| Acknowledgement packet | 231 ns | 116 ns | −49.6% | 8/8 |
+| Movement update | 490 ns | 217 ns | −55.8% | 8/8 |
+| Batch eight movement updates | 4.204 µs | 2.174 µs | −48.3% | 8/8 |
+| Batch eight 24-byte messages | 2.536 µs | 1.403 µs | −44.7% | 8/8 |
+| Fragment 4 KiB | 2.261 µs | 1.841 µs | −18.6% | 8/8 |
+| Encode 20 distinct hits | 1.315 µs | 1.288 µs | −2.1% | 4/8 |
+| Broadcast to one player | 586 ns | 483 ns | −17.6% | 7/8 |
+| Broadcast to 128 players | 44.68 µs | 32.45 µs | −27.4% | 8/8 |
+| Broadcast to one eligible player among 128 | 23.50 µs | 15.57 µs | −33.7% | 8/8 |
+
+The clearest gains were in packet construction, neighbor snapshots, stable space neighborhoods, large searches and combat broadcasts. The combined build retained the safer broadcast ownership and still reduced the 128-recipient time in all eight pairs. Repeating a registration without a removal was essentially unchanged. The small ground search moved in the right direction, but the 32-result comparison split four pairs each way.
+
+A separate eight-pair repeat ran only the planet benchmark on CPUs 16–19. Single-worker movement p99 fell 2.3% in that repeat, with seven faster pairs. Two-worker p99 varied from about 5.8 to 11.4 ms across both builds. Its median fell 16.8% but only four pairs improved. The data supports a small single-worker gain. It does not establish a reliable two-worker improvement or justify changing worker counts.
+
+Mission membership code did not change in this phase. A repeat of the mission fixtures alone on CPU 18 still showed a 0.35 ns increase for empty lookups and a 4.1% increase for adding and removing nine targets. The 64-target cycle rose 2.5%. These rates are distinct from complete visibility scans, which took less time with both sparse and populated neighborhoods.
+
+The final build passed 338 selected tests across 43 suites, all 105 focused tests ten consecutive times and all 39 opt-in benchmarks. The tests exercised isolated processes, simulated sessions and a temporary recovery database. They do not measure live player capacity, internet latency, client rendering or production database performance.

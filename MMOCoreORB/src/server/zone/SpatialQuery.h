@@ -4,10 +4,32 @@
 #include "server/zone/TreeEntry.h"
 #include <algorithm>
 #include <boost/container/small_vector.hpp>
+#include <boost/sort/spreadsort/integer_sort.hpp>
 #include <typeinfo>
 
 namespace server {
 namespace zone {
+
+struct RadiusHit {
+	uint64 id;
+	TreeEntry* entry;
+	int order;
+};
+
+using RadiusHits = boost::container::small_vector<RadiusHit, 32>;
+
+// Share one sorter between ground and space and both output types.
+// Spreadsort pays off on large sets. Keep std::sort for smaller queries
+// where the integer sorter would fall back to a different comparison sort.
+inline void sortRadiusHits(RadiusHits& hits) {
+	auto byID = [](const RadiusHit& a, const RadiusHit& b) { return a.id < b.id; };
+	if (hits.size() >= 1024) {
+		auto shift = [](const RadiusHit& hit, unsigned bits) { return hit.id >> bits; };
+		boost::sort::spreadsort::integer_sort(hits.begin(), hits.end(), shift, byID);
+	} else {
+		std::sort(hits.begin(), hits.end(), byID);
+	}
+}
 
 // The caller holds the spatial tree read lock throughout traversal and
 // materialization. Traversal reports hits in the tree's original order.
@@ -22,12 +44,7 @@ int collectRadiusResults(Output& objects, Traverse traverse) {
 	// Both TreeEntry and ManagedReference order by object ID. The tree
 	// read lock keeps entries alive while we sort, so each managed result
 	// only needs to acquire its reference once, in its final position.
-	struct Hit {
-		uint64 id;
-		TreeEntry* entry;
-		int order;
-	};
-	boost::container::small_vector<Hit, 32> hits;
+	RadiusHits hits;
 	auto collect = [&](TreeEntry* entry) {
 		hits.push_back({entry->_getObjectID(), entry, static_cast<int>(hits.size())});
 	};
@@ -40,12 +57,12 @@ int collectRadiusResults(Output& objects, Traverse traverse) {
 		throw;
 	}
 
-	std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.id < b.id; });
-	auto sameID = [](const Hit& a, const Hit& b) { return a.id == b.id; };
+	sortRadiusHits(hits);
+	auto sameID = [](const RadiusHit& a, const RadiusHit& b) { return a.id == b.id; };
 	if (std::adjacent_find(hits.begin(), hits.end(), sameID) != hits.end()) {
 		// IDs can coincide, for example before deployment. Replay traversal
 		// order to preserve all three insertion policies and the hit count.
-		std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.order < b.order; });
+		std::sort(hits.begin(), hits.end(), [](const RadiusHit& a, const RadiusHit& b) { return a.order < b.order; });
 		for (const auto& hit : hits)
 			insert(hit.entry);
 	} else {

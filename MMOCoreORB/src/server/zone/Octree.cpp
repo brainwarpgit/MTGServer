@@ -7,6 +7,8 @@
 
 #include <math.h>
 #include <algorithm>
+#include <boost/optional.hpp>
+#include <deque>
 #include <functional>
 #include "server/zone/TreeEntry.h"
 #include "server/zone/CloseObjectsVector.h"
@@ -617,14 +619,21 @@ bool Octree::_update(const Reference<TreeNode*>& node, TreeEntry* obj) {
 // A scan is collected under the tree read lock. Keep only the entries
 // needing updates alive through callbacks, which can remove later entries.
 struct Octree::VisibilitySnapshot {
+	// A stable neighborhood needs no candidate allocation. For a full
+	// scan, grow in blocks without moving previously retained references.
+	using Candidates = std::deque<Reference<TreeEntry*>>;
 	Vector<TreeEntry*> known;
-	Vector<Reference<TreeEntry*>> candidates;
-
-	VisibilitySnapshot() : known(0, 0), candidates(1024, 0) {}
+	boost::optional<Candidates> candidates;
 
 	void append(const SortedVector<Reference<TreeEntry*>>& entries) {
+		if (entries.isEmpty())
+			return;
+
 		if (known.isEmpty()) {
-			candidates.addAll(entries);
+			if (!candidates)
+				candidates.emplace();
+			for (const auto& entry : entries)
+				candidates->emplace_back(entry);
 			return;
 		}
 
@@ -635,13 +644,23 @@ struct Octree::VisibilitySnapshot {
 		const auto end = known.end();
 		for (const auto& entry : entries) {
 			auto value = entry.get();
-			if (pos != end && less(*pos, value))
-				pos = std::lower_bound(pos + 1, end, value, less);
-			if (pos != end && *pos == value) {
-				++pos;
-				continue;
+			if (pos != end) {
+				// Adjacent known entries only need a pointer comparison.
+				if (*pos == value) {
+					++pos;
+					continue;
+				}
+				if (less(*pos, value)) {
+					pos = std::lower_bound(pos + 1, end, value, less);
+					if (pos != end && *pos == value) {
+						++pos;
+						continue;
+					}
+				}
 			}
-			candidates.emplace(entry);
+			if (!candidates)
+				candidates.emplace();
+			candidates->emplace_back(entry);
 		}
 	}
 };
@@ -661,7 +680,6 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 	float z = position.getZ();
 	uint64 objectID = obj->getObjectID();
 
-	auto& inRangeObjects = snapshot.candidates;
 	ReadLocker locker(&mutex);
 
 	if (range < INRANGE_DISTANCE_MAX) {
@@ -671,6 +689,11 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 	}
 
 	locker.release();
+
+	if (!snapshot.candidates)
+		return;
+
+	const auto& inRangeObjects = *snapshot.candidates;
 
 #ifdef DEBUG_SAFE_IN_RANGE
 	if (Octree::doLog()) {
@@ -689,9 +712,9 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 	Reference<CreatureObject*> pilot;
 	bool pilotResolved = false;
 
-	for (int i = 0; i < inRangeObjects.size(); ++i) {
+	for (const auto& candidate : inRangeObjects) {
 		try {
-			TreeEntry* nearEntry = inRangeObjects.getUnsafe(i);
+			TreeEntry* nearEntry = candidate.get();
 
 			if (nearEntry == nullptr) {
 				continue;
@@ -758,38 +781,39 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 }
 
 void Octree::safeCopyObjects(const Reference<TreeNode*>& node, VisibilitySnapshot& objects) const {
-	objects.append(node->objects);
+	auto current = node.get();
+	objects.append(current->objects);
 
-	if (node->hasSubNodes()) {
-		if (node->nwNode != nullptr)
-			safeCopyObjects(node->nwNode, objects);
-		if (node->neNode != nullptr)
-			safeCopyObjects(node->neNode, objects);
-		if (node->swNode != nullptr)
-			safeCopyObjects(node->swNode, objects);
-		if (node->seNode != nullptr)
-			safeCopyObjects(node->seNode, objects);
-		if (node->nwNode2 != nullptr)
-			safeCopyObjects(node->nwNode2, objects);
-		if (node->neNode2 != nullptr)
-			safeCopyObjects(node->neNode2, objects);
-		if (node->swNode2 != nullptr)
-			safeCopyObjects(node->swNode2, objects);
-		if (node->seNode2 != nullptr)
-			safeCopyObjects(node->seNode2, objects);
-	}
+	if (current->nwNode != nullptr)
+		safeCopyObjects(current->nwNode, objects);
+	if (current->neNode != nullptr)
+		safeCopyObjects(current->neNode, objects);
+	if (current->swNode != nullptr)
+		safeCopyObjects(current->swNode, objects);
+	if (current->seNode != nullptr)
+		safeCopyObjects(current->seNode, objects);
+	if (current->nwNode2 != nullptr)
+		safeCopyObjects(current->nwNode2, objects);
+	if (current->neNode2 != nullptr)
+		safeCopyObjects(current->neNode2, objects);
+	if (current->swNode2 != nullptr)
+		safeCopyObjects(current->swNode2, objects);
+	if (current->seNode2 != nullptr)
+		safeCopyObjects(current->seNode2, objects);
 }
 
 void Octree::copyObjects(const Reference<TreeNode*>& node, float x, float y, float z, float range, VisibilitySnapshot& objects) {
-	if (node->hasSubNodes()) {
-		float distanceSqr = node->squaredDistanceToCenter(x, y, z);
-		float distanceMax = range + node->radius;
+	auto current = node.get();
+	const bool subdivided = current->hasSubNodes();
+	if (subdivided) {
+		float distanceSqr = current->squaredDistanceToCenter(x, y, z);
+		float distanceMax = range + current->radius;
 
 		if (distanceSqr > (distanceMax * distanceMax)) {
 			return;
 		}
 
-		float containment = range - node->radius;
+		float containment = range - current->radius;
 
 		if (containment >= 0.f && distanceSqr <= (containment * containment)) {
 			safeCopyObjects(node, objects);
@@ -797,45 +821,45 @@ void Octree::copyObjects(const Reference<TreeNode*>& node, float x, float y, flo
 		}
 	}
 
-	objects.append(node->objects);
+	objects.append(current->objects);
 
-	if (node->hasSubNodes()) {
-		bool checkTop = node->testInRangeTop(z, range);
-		bool checkBottom = node->testInRangeBottom(z, range);
-		bool checkSouth = node->testInRangeSouth(y, range);
-		bool checkNorth = node->testInRangeNorth(y, range);
-		bool checkWest = node->testInRangeWest(x, range);
-		bool checkEast = node->testInRangeEast(x, range);
+	if (subdivided) {
+		bool checkTop = current->testInRangeTop(z, range);
+		bool checkBottom = current->testInRangeBottom(z, range);
+		bool checkSouth = current->testInRangeSouth(y, range);
+		bool checkNorth = current->testInRangeNorth(y, range);
+		bool checkWest = current->testInRangeWest(x, range);
+		bool checkEast = current->testInRangeEast(x, range);
 
 		if (checkBottom) {
 			if (checkNorth) {
-				if (checkWest && node->nwNode != nullptr)
-					copyObjects(node->nwNode, x, y, z, range, objects);
-				if (checkEast && node->neNode != nullptr)
-					copyObjects(node->neNode, x, y, z, range, objects);
+				if (checkWest && current->nwNode != nullptr)
+					copyObjects(current->nwNode, x, y, z, range, objects);
+				if (checkEast && current->neNode != nullptr)
+					copyObjects(current->neNode, x, y, z, range, objects);
 			}
 
 			if (checkSouth) {
-				if (checkWest && node->swNode != nullptr)
-					copyObjects(node->swNode, x, y, z, range, objects);
-				if (checkEast && node->seNode != nullptr)
-					copyObjects(node->seNode, x, y, z, range, objects);
+				if (checkWest && current->swNode != nullptr)
+					copyObjects(current->swNode, x, y, z, range, objects);
+				if (checkEast && current->seNode != nullptr)
+					copyObjects(current->seNode, x, y, z, range, objects);
 			}
 		}
 
 		if (checkTop) {
 			if (checkNorth) {
-				if (checkWest && node->nwNode2 != nullptr)
-					copyObjects(node->nwNode2, x, y, z, range, objects);
-				if (checkEast && node->neNode2 != nullptr)
-					copyObjects(node->neNode2, x, y, z, range, objects);
+				if (checkWest && current->nwNode2 != nullptr)
+					copyObjects(current->nwNode2, x, y, z, range, objects);
+				if (checkEast && current->neNode2 != nullptr)
+					copyObjects(current->neNode2, x, y, z, range, objects);
 			}
 
 			if (checkSouth) {
-				if (checkWest && node->swNode2 != nullptr)
-					copyObjects(node->swNode2, x, y, z, range, objects);
-				if (checkEast && node->seNode2 != nullptr)
-					copyObjects(node->seNode2, x, y, z, range, objects);
+				if (checkWest && current->swNode2 != nullptr)
+					copyObjects(current->swNode2, x, y, z, range, objects);
+				if (checkEast && current->seNode2 != nullptr)
+					copyObjects(current->seNode2, x, y, z, range, objects);
 			}
 		}
 	}

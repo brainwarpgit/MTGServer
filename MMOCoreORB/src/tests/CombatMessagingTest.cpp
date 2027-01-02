@@ -23,6 +23,8 @@ struct Deliveries {
 	std::vector<std::unique_ptr<BasePacket>> messages;
 	bool record = false;
 	CreatureObject* moveOnFirstDelivery = nullptr;
+	CloseObjectsVector* removeFrom = nullptr;
+	TreeEntry* removeOnFirstDelivery = nullptr;
 };
 
 class CombatPlayer final : public CreatureObjectImplementation {
@@ -51,6 +53,8 @@ public:
 			sent.messages.emplace_back(packet);
 			if (sent.count == 1 && sent.moveOnFirstDelivery)
 				sent.moveOnFirstDelivery->initializePosition(100, 0, 0);
+			if (sent.count == 1 && sent.removeOnFirstDelivery)
+				EXPECT_TRUE(sent.removeFrom->drop(sent.removeOnFirstDelivery));
 		} else {
 			delete packet;
 		}
@@ -163,6 +167,29 @@ TEST(CombatMessaging, RechecksRangeDuringDispatchAndRefreshesTheNextAudience) {
 	auto& actual = audience.sent.messages.back();
 	ASSERT_EQ(expected.size(), actual->size());
 	EXPECT_EQ(0, memcmp(expected.getBuffer(), actual->getBuffer(), expected.size()));
+}
+
+TEST(CombatMessaging, SnapshotRetainsRecipientsRemovedByAnEarlierDelivery) {
+	CombatAudience audience(2);
+	Vector<TreeEntry*> ordered;
+	audience.nearby->safeCopyReceiversTo(ordered, CloseObjectsVector::PLAYERTYPE);
+	ASSERT_EQ(2, ordered.size());
+	auto last = ordered.get(1);
+	const auto before = last->getReferenceCount();
+	audience.sent.record = true;
+	audience.sent.removeFrom = audience.nearby.get();
+	audience.sent.removeOnFirstDelivery = last;
+	audience.broadcast();
+
+	// The fixture owns a reference too, so a failure is observable without
+	// dereferencing a destroyed recipient on older implementations.
+	ASSERT_EQ(2, audience.sent.count);
+	EXPECT_EQ(0, audience.sent.invalid);
+	EXPECT_FALSE(audience.nearby->contains(last));
+	EXPECT_EQ(before, audience.sent.referencesAtDelivery);
+	EXPECT_LT(last->getReferenceCount(), before);
+	audience.broadcast();
+	EXPECT_EQ(3, audience.sent.count);
 }
 
 TEST(CombatMessaging, EachReceiverOwnsASeparatePacketIncludingLongMessages) {

@@ -1,6 +1,8 @@
 #include "gtest/gtest.h"
 #include "engine/service/proto/BaseClient.h"
 #include "engine/service/proto/BaseMessage.h"
+#include "engine/service/proto/packets/AcknowledgeMessage.h"
+#include "server/zone/packets/scene/UpdateTransformMessage.h"
 
 #include <algorithm>
 #include <array>
@@ -249,6 +251,104 @@ void measureAssembly(const char* label, int count, Operation operation) {
 	}
 	std::sort(samples.begin(), samples.end());
 	std::printf("Packet assembly %s median %.2f ns/op\n", label, samples[5]);
+}
+
+TEST(PacketAssembly, IncompleteHeadersDoNotConsumeOrChangeThePendingBatch) {
+	std::array<char, 12> data{};
+	auto first = dataPacket(data.data(), data.size());
+	auto batch = new BaseMultiPacket(first);
+	BasePacket invalid;
+	invalid.insertShort(0x0900);
+	EXPECT_FALSE(batch->add(&invalid));
+	std::unique_ptr<BasePacket> original(batch->getPacket());
+	EXPECT_EQ(first, original.get());
+
+	auto shortFirst = new BasePacket();
+	shortFirst->insertShort(0x0900);
+	auto incomplete = new BaseMultiPacket(shortFirst);
+	EXPECT_FALSE(incomplete->add(original.get()));
+	std::unique_ptr<BasePacket> returned(incomplete->getPacket());
+	EXPECT_EQ(shortFirst, returned.get());
+}
+
+TEST(PacketAssembly, SizeHintsAllowEmptyAndGrowingMessages) {
+	std::array<char, 2048> body{};
+	for (int i = 0; i < int(body.size()); ++i)
+		body[i] = static_cast<char>(i * 7);
+	for (int hint : {0, 1, 7, 32, 64, 496, 1024}) {
+		BaseMessage packet(hint);
+		packet.insertStream(body.data(), body.size());
+		ASSERT_EQ(4 + int(body.size()), packet.size());
+		EXPECT_EQ(packet.size(), packet.getOffset());
+		EXPECT_EQ(0, std::memcmp(body.data(), packet.getBuffer() + 4, body.size()));
+	}
+}
+
+TEST(PacketAssembly, ControlAndMovementPacketsPreserveFieldsThroughClose) {
+	AcknowledgeMessage ack(0x1234);
+	EXPECT_FALSE(ack.doSequencing());
+	ack.close();
+	ASSERT_EQ(7, ack.size());
+	EXPECT_EQ(0x1500, ack.parseShort(0));
+	EXPECT_EQ(0x1234, ack.parseNetShort(2));
+	EXPECT_EQ(0, ack.parseByte(4));
+	EXPECT_EQ(0, ack.parseShort(5));
+
+	Reference<CreatureObject*> mover = new CreatureObject();
+	mover->_setObjectID(0x0102030405060708ULL);
+	mover->initializePosition(12.f, -15.f, 1.f);
+	UpdateTransformMessage packet(mover.get());
+	packet.close();
+	ASSERT_EQ(33, packet.size());
+	EXPECT_EQ(packet.size(), packet.getOffset());
+	EXPECT_EQ(0x0900, packet.parseShort(0));
+	EXPECT_EQ(0x1B24F808u, packet.parseInt(6));
+	EXPECT_EQ(mover->getObjectID(), packet.parseLong(10));
+	EXPECT_EQ(48, packet.parseSignedShort(18));
+	EXPECT_EQ(-60, packet.parseSignedShort(20));
+	EXPECT_EQ(4, packet.parseSignedShort(22));
+	EXPECT_EQ(0, packet.parseByte(30));
+	EXPECT_EQ(0, packet.parseShort(31));
+}
+
+TEST(PacketAssembly, DefaultSizedAndCopiedPacketsHaveIndependentTimeouts) {
+	BasePacket packet;
+	packet.insertInt(1234);
+	BasePacket sized(64);
+	BasePacket copied(&packet, 17);
+	ASSERT_EQ(packet.size(), copied.size());
+	EXPECT_EQ(17u, copied.getSequence());
+	EXPECT_EQ(1234u, copied.parseInt(0));
+	for (BasePacket* current : {&packet, &sized, &copied}) {
+		auto creation = current->getTimestamp();
+		current->setTimeout(2000);
+		EXPECT_EQ(0, current->getTimestamp().compareTo(creation));
+		auto deadline = current->getTimeout();
+		current->setTimestamp();
+		EXPECT_EQ(0, current->getTimeout().compareTo(deadline));
+	}
+}
+
+TEST(ServerBenchmarks, DISABLED_PacketConstruction) {
+	Reference<CreatureObject*> mover = new CreatureObject();
+	mover->_setObjectID(1234);
+	mover->initializePosition(12.f, -15.f, 1.f);
+	measureAssembly("acknowledgment", 16000, [] {
+		AcknowledgeMessage packet(1234);
+		packet.close();
+	});
+	measureAssembly("movement", 16000, [&] {
+		UpdateTransformMessage packet(mover.get());
+		packet.close();
+	});
+	measureAssembly("eight movement updates", 2000, [&] {
+		auto batch = new BaseMultiPacket(new UpdateTransformMessage(mover.get()));
+		for (int i = 1; i < 8; ++i)
+			batch->add(new UpdateTransformMessage(mover.get()));
+		auto packet = batch->getPacket();
+		packet->close();
+		delete packet;
+	});
 }
 
 TEST(ServerBenchmarks, DISABLED_PacketAssembly) {
