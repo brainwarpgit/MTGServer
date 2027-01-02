@@ -26,13 +26,16 @@ Distribution of this file for usage outside of Core3 is prohibited.
 
 #include <algorithm>
 #include <boost/container/small_vector.hpp>
+#include <functional>
 #include <math.h>
-#include <typeinfo>
+#include <mutex>
+#include <vector>
 
 #include "server/zone/TreeEntry.h"
 #include "engine/log/Logger.h"
 
 #include "QuadTree.h"
+#include "SpatialQuery.h"
 #include "server/zone/objects/scene/SceneObject.h"
 
 using namespace server::zone;
@@ -452,6 +455,51 @@ bool QuadTree::_update(const Reference<TreeNode*>& node, TreeEntry *obj) {
 	return cur != nullptr;
 }
 
+// A mover can usually skip its own duplicate registrations. The other
+// side still receives an insertion or position notification on every visit.
+class CloseObjectsVector::RegistrationSnapshot {
+	Reference<CloseObjectsVector*> owner;
+	uint32 revision = UINT32_MAX;
+	boost::container::small_vector<Object*, 32> keys;
+	std::vector<uint8> masks;
+
+public:
+	RegistrationSnapshot(CloseObjectsVector* list, int candidates) {
+		// Small or sparse queries are cheaper on the normal insertion path.
+		if (!list || candidates < 8 || list->size() < 8)
+			return;
+
+		owner = list;
+		std::lock_guard<ReadWriteLock> lock(list->mutex);
+		const int size = list->objects.size();
+		if (size / 2 > candidates || candidates / 4 > size)
+			return;
+
+		revision = list->registrationRevision.load(std::memory_order_relaxed);
+		keys.reserve(size);
+		for (const auto& entry : list->objects)
+			keys.push_back(entry.get());
+		masks = list->receiverMasks;
+	}
+
+	bool contains(CloseObjectsVector* list, TreeEntry* entry) const {
+		if (revision == UINT32_MAX || owner.get() != list ||
+				revision != list->registrationRevision.load(std::memory_order_acquire))
+			return false;
+
+		// Search by identity, never by ID. The snapshot holds the list
+		// alive and the candidate vector retains the object being checked.
+		const auto pos = std::lower_bound(keys.begin(), keys.end(), entry, std::less<Object*>());
+		if (pos == keys.end() || *pos != entry)
+			return false;
+
+		// Never trust a stale flag or a removal that raced the lookup.
+		const auto expected = masks.empty() ? 0 : masks[pos - keys.begin()];
+		const uint8 flags = entry->registerToCloseObjectsReceivers() & ((1u << Types::SIZE) - 1);
+		return expected == flags && revision == list->registrationRevision.load(std::memory_order_acquire);
+	}
+};
+
 void QuadTree::safeInRange(TreeEntry* obj, float range) {
 	// A callback can also remove the mover. Keep it alive until unlock.
 	Reference<TreeEntry*> mover = obj;
@@ -470,6 +518,7 @@ void QuadTree::safeInRange(TreeEntry* obj, float range) {
 
 	locker.release();
 
+	CloseObjectsVector::RegistrationSnapshot known(obj->getCloseObjects(), inRangeObjects.size());
 	const float baseRangeSqr = range >= 0.f ? range * range : -1.f;
 	for (int i = 0; i < inRangeObjects.size(); ++i) {
 		TreeEntry *o = inRangeObjects.getUnsafe(i);
@@ -484,7 +533,7 @@ void QuadTree::safeInRange(TreeEntry* obj, float range) {
 				if (distanceSqr <= baseRangeSqr || distanceSqr <= Math::sqr(Math::max(range, o->getOutOfRangeDistance()))) {
 					CloseObjectsVector* objCloseObjects = obj->getCloseObjects();
 
-					if (objCloseObjects != nullptr)
+					if (objCloseObjects != nullptr && !known.contains(objCloseObjects, o))
 						obj->addInRangeObject(o, false);
 
 					CloseObjectsVector* oCloseObjects = o->getCloseObjects();
@@ -708,49 +757,7 @@ int QuadTree::visitRadius(const Reference<TreeNode*>& node, float x, float y, fl
 
 template<class Output>
 int QuadTree::queryRadius(float x, float y, float range, Output& objects) const {
-	// A subclass may override put or compare. Existing contents also need
-	// the normal insertion path to merge results with the caller's entries.
-	auto insert = [&](TreeEntry* entry) { objects.put(entry); };
-	if (!objects.isEmpty() || typeid(objects) != typeid(Output))
-		return visitRadius(root, x, y, range, insert);
-
-	// Both TreeEntry and ManagedReference order by object ID. The tree
-	// read lock keeps entries alive while we sort, so each managed result
-	// only needs to acquire its reference once, in its final position.
-	struct Hit {
-		uint64 id;
-		TreeEntry* entry;
-		int order;
-	};
-	boost::container::small_vector<Hit, 32> hits;
-	auto collect = [&](TreeEntry* entry) {
-		hits.push_back({entry->_getObjectID(), entry, static_cast<int>(hits.size())});
-	};
-	try {
-		visitRadius(root, x, y, range, collect);
-	} catch (...) {
-		// Keep partial results just as incremental insertion did.
-		for (const auto& hit : hits)
-			insert(hit.entry);
-		throw;
-	}
-
-	std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.id < b.id; });
-	auto sameID = [](const Hit& a, const Hit& b) { return a.id == b.id; };
-	if (std::adjacent_find(hits.begin(), hits.end(), sameID) != hits.end()) {
-		// IDs can coincide, for example before deployment. Replay traversal
-		// order to preserve all three insertion policies and the hit count.
-		std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.order < b.order; });
-		for (const auto& hit : hits)
-			insert(hit.entry);
-	} else {
-		// We know the exact number of results. Reuse caller capacity
-		// where possible and avoid growing a managed vector repeatedly.
-		if (objects.capacity() < static_cast<int>(hits.size()))
-			objects.removeAll(static_cast<int>(hits.size()), 0);
-		for (const auto& hit : hits)
-			objects.emplace(hit.entry);
-	}
-
-	return static_cast<int>(hits.size());
+	return collectRadiusResults(objects, [&](auto& visit) {
+		return visitRadius(root, x, y, range, visit);
+	});
 }

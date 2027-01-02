@@ -37,7 +37,7 @@ import system.thread.Mutex;
 import system.thread.ReadWriteLock;
 import server.zone.objects.creature.credits.CreditObject;
 include engine.util.u3d.Vector3;
-include system.util.SortedVector;
+include server.zone.objects.creature.variables.MissionRangeIndex;
 include system.lang.ref.WeakReference;
 include engine.log.Logger;
 include server.zone.CloseObjectsVector;
@@ -141,10 +141,7 @@ class CreatureObject extends TangibleObject {
 	protected transient DeltaSet<unsigned long, unsigned long> spaceMissionObjects;
 
 	@dereferenced
-	private transient Mutex missionRangeObjectsMutex;
-
-	@dereferenced
-	protected transient SortedVector<unsigned long> missionRangeObjects;
+	private transient MissionRangeIndex missionRangeObjects;
 
 	protected byte frozen;
 
@@ -2430,5 +2427,6 @@ class CreatureObject extends TangibleObject {
 	@dirty
 	public native abstract float getOutOfRangeDistance(unsigned long specialRangeObjectID = 0);
 
+	@dirty
 	public native boolean isMissionRangeObject(@dereferenced final unsigned long objectID);
 }

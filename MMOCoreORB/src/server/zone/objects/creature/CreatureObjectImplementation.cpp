@@ -3,9 +3,7 @@
 		See file COPYING for copying conditions. */
 
 #include "server/zone/objects/creature/CreatureObject.h"
-#include <algorithm>
 #include <memory>
-#include <mutex>
 #include "server/zone/objects/creature/ai/AiAgent.h"
 #include "server/zone/objects/creature/ai/HelperDroidObject.h"
 #include "templates/params/creature/CreatureState.h"
@@ -3930,8 +3928,10 @@ void CreatureObjectImplementation::addSpaceMissionObject(uint64 missionOwnerID, 
 		return;
 	}
 
-	// Add Mission object to DeltaSet
+	// A send callback can clear missions. Publish both changes before
+	// calling out so a nested clear cannot leave an orphaned range entry.
 	spaceMissionObjects.addWithKey(missionOwnerID, missionObjectID);
+	missionRangeObjects.add(missionObjectID);
 
 	if (notifyClient) {
 		CreatureObjectDeltaMessage4* delta4 = new CreatureObjectDeltaMessage4(asCreatureObject());
@@ -3947,13 +3947,6 @@ void CreatureObjectImplementation::addSpaceMissionObject(uint64 missionOwnerID, 
 
 			sendMessage(delta4);
 		}
-	}
-
-	{
-		std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
-		// A target can belong to several missions. Keep a sorted entry for
-		// each registration so binary searches and individual drops agree.
-		missionRangeObjects.put(missionObjectID);
 	}
 
 	if (!isGrouped() || !notifyGroup) {
@@ -3977,6 +3970,8 @@ void CreatureObjectImplementation::removeSpaceMissionObject(uint64 missionOwnerI
 		return;
 	}
 
+	missionRangeObjects.drop(missionObjectID);
+
 	if (notifyClient) {
 		CreatureObjectDeltaMessage4* delta4 = new CreatureObjectDeltaMessage4(asCreatureObject());
 
@@ -3991,11 +3986,6 @@ void CreatureObjectImplementation::removeSpaceMissionObject(uint64 missionOwnerI
 
 			sendMessage(delta4);
 		}
-	}
-
-	{
-		std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
-		missionRangeObjects.drop(missionObjectID);
 	}
 
 	if (!isGrouped() || !notifyGroup) {
@@ -4022,10 +4012,7 @@ void CreatureObjectImplementation::removeAllSpaceMissionObjects(bool notifyClien
 	}
 
 	spaceMissionObjects.removeAll(delta.get());
-	{
-		std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
-		missionRangeObjects.removeAll();
-	}
+	missionRangeObjects.clear();
 
 	if (delta) {
 		delta->close();
@@ -4808,13 +4795,5 @@ float CreatureObjectImplementation::getOutOfRangeDistance(uint64 specialRangeID)
 }
 
 bool CreatureObjectImplementation::isMissionRangeObject(const uint64& objectID) {
-	if (objectID == 0) {
-		return false;
-	}
-
-	// The mission list has its own nonrecursive lock. Acquire it even
-	// for callers without an Engine3 thread identity.
-	std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
-	return !missionRangeObjects.isEmpty() &&
-			std::binary_search(missionRangeObjects.begin(), missionRangeObjects.end(), objectID);
+	return missionRangeObjects.contains(objectID);
 }

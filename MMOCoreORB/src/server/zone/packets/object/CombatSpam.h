@@ -10,10 +10,14 @@
 #include "server/zone/objects/tangible/TangibleObject.h"
 
 class CombatSpam : public StandaloneObjectControllerMessage {
+	// Controller header, three object IDs, damage, two ASCII lengths,
+	// padding, color and the Unicode length. Strings follow their lengths.
+	static constexpr int fixedBytes = 26 + 24 + 4 + 4 + 4 + 1 + 4;
 public:
 
 	CombatSpam(TangibleObject* attacker, TangibleObject* defender, CreatureObject* receiver, TangibleObject* item, uint32 damage, const String& file, const String& stringName, byte color)
-			: StandaloneObjectControllerMessage(receiver->getObjectID(), 0x1B, 0x134) {
+			: Stream(fixedBytes + file.length() + stringName.length(), 0),
+			  StandaloneObjectControllerMessage(receiver->getObjectID(), 0x1B, 0x134) {
 
 		if (attacker != nullptr)
 			insertLong(attacker->getObjectID()); //%TU in strings.
@@ -49,7 +53,8 @@ public:
 
 	//For custom combat spam messages.
 	CombatSpam(CreatureObject* receiver, const UnicodeString& uniString, byte color)
-			: StandaloneObjectControllerMessage(receiver->getObjectID(), 0x1B, 0x134) {
+			: Stream(fixedBytes + 2 * uniString.length(), 0),
+			  StandaloneObjectControllerMessage(receiver->getObjectID(), 0x1B, 0x134) {
 
 		insertLong(0);
 		insertLong(0);

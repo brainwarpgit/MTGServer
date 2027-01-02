@@ -4,6 +4,8 @@
 #include "server/zone/ZoneProcessServer.h"
 #include "server/zone/managers/combat/CombatManager.h"
 #include "server/zone/packets/object/CombatSpam.h"
+#include "server/zone/objects/creature/commands/CombatQueueCommand.h"
+#include "server/zone/managers/combat/DefenderHitList.h"
 
 #include <algorithm>
 #include <array>
@@ -17,6 +19,7 @@ namespace {
 struct Deliveries {
 	int count = 0;
 	int invalid = 0;
+	uint32 referencesAtDelivery = 0;
 	std::vector<std::unique_ptr<BasePacket>> messages;
 	bool record = false;
 	CreatureObject* moveOnFirstDelivery = nullptr;
@@ -44,6 +47,7 @@ public:
 		if (packet->parseLong(14) != getObjectID())
 			++sent.invalid;
 		if (sent.record) {
+			sent.referencesAtDelivery = asCreatureObject()->getReferenceCount();
 			sent.messages.emplace_back(packet);
 			if (sent.count == 1 && sent.moveOnFirstDelivery)
 				sent.moveOnFirstDelivery->initializePosition(100, 0, 0);
@@ -178,6 +182,97 @@ TEST(CombatMessaging, EachReceiverOwnsASeparatePacketIncludingLongMessages) {
 	EXPECT_NE(0u, lastID);
 	EXPECT_EQ(lastID, last->parseLong(14));
 	EXPECT_EQ(0, memcmp(first->getBuffer() + 22, last->getBuffer() + 22, first->size() - 22));
+}
+
+class StateOnlyCommand : public CombatQueueCommand {
+public:
+	StateOnlyCommand() : CombatQueueCommand("testcombat", nullptr) {
+		poolsToDamage = 0;
+	}
+	int doQueueCommand(CreatureObject*, const uint64&, const UnicodeString&) const override { return 0; }
+};
+
+TEST(CombatMessaging, RetainsDefenderAndSendsOnlyAbsorbedShieldDamage) {
+	StateOnlyCommand command;
+	const CreatureAttackData data("", &command, 0);
+	CombatAudience audience(1);
+	audience.sent.record = true;
+	auto player = audience.players.front().get();
+	DefenderHitList hit;
+	hit.setDefender(player);
+	SortedVector<DefenderHitList*> list;
+	list.add(&hit);
+
+	Locker guard(audience.attacker);
+	const auto before = player->getReferenceCount();
+	audience.manager->finalCombatSpam(audience.attacker, nullptr, list, data);
+	EXPECT_EQ(0, audience.sent.count);
+
+	// The shield could have been unequipped after absorbing this hit.
+	hit.setPsgMitigation(5);
+	audience.manager->finalCombatSpam(audience.attacker, nullptr, list, data);
+	EXPECT_GT(audience.sent.referencesAtDelivery, before);
+	EXPECT_EQ(before, player->getReferenceCount());
+	ASSERT_EQ(1u, audience.sent.messages.size());
+	CombatSpam expected(player, nullptr, player, nullptr, 5, "cbt_spam", "shield_damaged", 1);
+	auto& actual = audience.sent.messages.front();
+	ASSERT_EQ(expected.size(), actual->size());
+	EXPECT_EQ(0, memcmp(expected.getBuffer(), actual->getBuffer(), actual->size()));
+}
+
+TEST(CombatMessaging, CustomSpamPreservesUnicodeBytes) {
+	CombatAudience audience(1);
+	auto player = audience.players.front().get();
+	UnicodeString text = "Custom message ";
+	const uint16 omega = 0x03A9;
+	text.append(&omega, 1);
+	CombatSpam actual(player, text, 11);
+	StandaloneObjectControllerMessage expected(player->getObjectID(), 0x1B, 0x134);
+	expected.insertLong(0);
+	expected.insertLong(0);
+	expected.insertLong(0);
+	expected.insertInt(0);
+	expected.insertAscii("");
+	expected.insertInt(0);
+	expected.insertAscii("");
+	expected.insertByte(11);
+	expected.insertUnicode(text);
+	ASSERT_EQ(expected.size(), actual.size());
+	EXPECT_EQ(0, memcmp(expected.getBuffer(), actual.getBuffer(), actual.size()));
+}
+
+TEST(ServerBenchmarks, DISABLED_CombatFinalization) {
+	using namespace std::chrono;
+	StateOnlyCommand command;
+	const CreatureAttackData data("", &command, 0);
+	ASSERT_TRUE(data.isStateOnlyAttack());
+	CombatAudience audience(8);
+	std::array<DefenderHitList, 8> hits;
+	SortedVector<DefenderHitList*> list;
+	for (int i = 0; i < 8; ++i) {
+		hits[i].setDefender(audience.players[i]);
+		list.add(&hits[i]);
+	}
+	Locker guard(audience.attacker);
+	constexpr int count = 1500;
+	for (int shielded : {0, 8}) {
+		for (auto& hit : hits)
+			hit.setPsgMitigation(shielded ? 5 : 0);
+		std::array<double, 11> samples;
+		for (int trial = -1; trial < int(samples.size()); ++trial) {
+			audience.sent.count = 0;
+			auto start = steady_clock::now();
+			for (int i = 0; i < count; ++i)
+				audience.manager->finalCombatSpam(audience.attacker, nullptr, list, data);
+			auto elapsed = duration<double, std::nano>(steady_clock::now() - start).count();
+			ASSERT_EQ(shielded * count, audience.sent.count);
+			ASSERT_EQ(0, audience.sent.invalid);
+			if (trial >= 0)
+				samples[trial] = elapsed / count;
+		}
+		std::sort(samples.begin(), samples.end());
+		std::printf("Combat finalization %d of 8 shielded median %.2f ns/op\n", shielded, samples[5]);
+	}
 }
 
 TEST(ServerBenchmarks, DISABLED_CombatBroadcast) {

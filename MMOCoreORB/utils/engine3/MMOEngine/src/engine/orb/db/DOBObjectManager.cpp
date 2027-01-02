@@ -32,6 +32,7 @@
 #include "engine/service/proto/BaseProtocol.h"
 
 #include "engine/core/ManagedObject.h"
+#include "FullSave.h"
 #include "IncrementalSave.h"
 
 #include "engine/orb/control/ObjectBrokerDirector.h"
@@ -966,6 +967,10 @@ void DOBObjectManager::dispatchUpdateModifiedObjectsThread(int& currentThread, i
 
 	thread->waitFinishedWork();
 
+	// Check the published range on the producer. During a full scan the
+	// worker must not read the list's size while the producer appends.
+	E3_ASSERT(lastThreadCount >= 0 && objectsToUpdateCount >= 0 &&
+		lastThreadCount <= objectsToUpdate->size() - objectsToUpdateCount);
 	thread->setObjectsToUpdateVector(objectsToUpdate);
 	thread->setStartOffset(lastThreadCount);
 	thread->setEndOffset(lastThreadCount + objectsToUpdateCount);
@@ -988,72 +993,16 @@ int DOBObjectManager::runObjectsMarkedForUpdate(engine::db::berkeley::Transactio
 		ArrayList<DistributedObject*>* objectsToUpdate, ArrayList<DistributedObject*>& objectsToDelete,
 		ArrayList<DistributedObject* >& objectsToDeleteFromRAM, VectorMap<String, int>* inRamClassCount, int flags) {
 
-	objectsToUpdate->removeAll(localObjectDirectory.getSize(), 1); //need to make sure no reallocs happen or threads will read garbage data
-	objectsToDelete.removeAll(100000, 0);
-
-	auto iterator = localObjectDirectory.getObjectHashTable().iterator();
-	int objectsToUpdateCount = 0;
 	int currentThread = 0;
 	int lastThreadCount = 0;
-
 	Timer profile;
 	profile.start();
 
-	while (iterator.hasNext()) {
-		DistributedObjectAdapter* adapter = iterator.getNextValue();
-
-		DistributedObject* dobObject = adapter->getStub();
-
-		if (dobObject->getReferenceCount() == 2) // 2 is the lowest count now
-			objectsToDeleteFromRAM.emplace(dobObject);
-		else if (inRamClassCount != nullptr) {
-			StringBuffer buf;
-
-			if (dobObject->isPersistent()) {
-				inRamClassCount->put("isPersistent", inRamClassCount->get("isPersistent") + 1);
-				buf << "Persistent ";
-			} else {
-				inRamClassCount->put("isNotPersistent", inRamClassCount->get("isNotPersistent") + 1);
-				buf << "Non-persistent ";
-			}
-
-			std::string className = TypeInfo<DistributedObject>::getClassName(dobObject, false);
-
-			int pos = 0;
-			for (int stop = 2; stop > 0 && (pos = className.rfind("::", pos - 1)) != std::string::npos;) {
-				if (className[pos] == ':') {
-					--stop;
-				}
-			}
-
-			buf << className.substr(pos + 2);
-
-			auto reportKey = buf.toString();
-
-			inRamClassCount->put(reportKey, inRamClassCount->get(reportKey) + 1);
-		}
-
-		ManagedObject* managedObject = static_cast<ManagedObject*>(dobObject);
-
-		if (dobObject->_isMarkedForDeletion()) {
-			if (!dobObject->_isDeletedFromDatabase() || (flags & SAVE_DUMP))
-				objectsToDelete.emplace(dobObject);
-		} else if (dobObject->_isUpdated() && managedObject->isPersistent()) {
-			objectsToUpdate->emplace(dobObject);
-
-			objectsToUpdateCount++;
-		}
-
-		if (objectsToUpdateCount >= DOB::MAXOBJECTSTOUPDATEPERTHREAD) {
-			dispatchUpdateModifiedObjectsThread(currentThread, lastThreadCount, objectsToUpdateCount, transaction, objectsToUpdate,
-					nullptr, flags);
-		}
-	}
-
-	if (objectsToUpdateCount || objectsToDelete.size()) {
-		dispatchUpdateModifiedObjectsThread(currentThread, lastThreadCount, objectsToUpdateCount, transaction, objectsToUpdate,
-				&objectsToDelete, flags);
-	}
+	FullSave batch{*objectsToUpdate, objectsToDelete, objectsToDeleteFromRAM};
+	batch.collect(localObjectDirectory, DOB::MAXOBJECTSTOUPDATEPERTHREAD, flags & SAVE_DUMP, inRamClassCount,
+		[&](int count, ArrayList<DistributedObject*>* deletes) {
+			dispatchUpdateModifiedObjectsThread(currentThread, lastThreadCount, count, transaction, objectsToUpdate, deletes, flags);
+		});
 
 	auto elapsed = profile.stopMs();
 

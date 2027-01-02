@@ -71,7 +71,9 @@ void UpdateModifiedObjectsThread::commitObjectsToDatabase() {
 			int j = 0;
 
 			for (int i = startOffset; i < endOffset; ++i) {
-				DistributedObject* object = objectsToUpdate->get(i);
+				// Dispatch validated this range. The backing storage is stable,
+				// but a full scan can still be appending to the list.
+				DistributedObject* object = objectsToUpdate->getUnsafe(i);
 
 				if (object->isPersistent() && objectManager->commitUpdatePersistentObjectToDB(object) == 0)
 					++j;

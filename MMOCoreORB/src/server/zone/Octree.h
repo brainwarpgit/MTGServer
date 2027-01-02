@@ -72,8 +72,9 @@ namespace server {
 		bool _update(const Reference<TreeNode*>& node, TreeEntry *obj);
 
 		void _inRange(const Reference<TreeNode*>& node, TreeEntry *obj, float range);
-		int _inRange(const Reference<TreeNode*>& node, float x, float y, float z, float range, SortedVector<ManagedReference<TreeEntry*> >& objects) const;
-		int _inRange(const Reference<TreeNode*>& node, float x, float y, float z, float range, SortedVector<TreeEntry* >& objects) const;
+		template<class Visitor>
+		int visitRadius(const Reference<TreeNode*>& node, float x, float y, float z, float range, Visitor& visit) const;
+
 		int _inRange(const Reference<TreeNode*>& node, float x, float y, float z, SortedVector<ManagedReference<TreeEntry*> >& objects) const;
 		int _inRange(const Reference<TreeNode*>& node, float x, float y, float z, SortedVector<TreeEntry*>& objects) const;
 

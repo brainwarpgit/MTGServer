@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <functional>
 #include <future>
+#include <string>
 #include <vector>
 
 namespace {
@@ -226,6 +227,129 @@ TEST(ReceiverPerformance, NativeThreadsAlsoSerializeRegistration) {
 }
 #endif
 
+// The first reciprocal callback changes a later registration. The target
+// order comes from the tree, not allocation order or numeric object IDs.
+class MovementReceiver final : public ReceiverImplementation {
+	std::function<void()> onUpdate;
+public:
+	MovementReceiver(TreeEntry* entry, std::function<void()> fn)
+		: ReceiverImplementation(entry, 0), onUpdate(std::move(fn)) {}
+
+	void notifyPositionUpdate(TreeEntry*) override {
+		onUpdate();
+	}
+};
+
+class MovementNeighbor final : public TreeEntry {
+public:
+	MovementNeighbor(uint64 id, std::function<void()> fn) : TreeEntry(DummyConstructorParameter::instance()) {
+		_setImplementation(new MovementReceiver(this, std::move(fn)));
+		_setObjectID(id);
+	}
+
+	void setFlags(int flags) {
+		static_cast<MovementReceiver*>(_getImplementationForRead())->setFlags(flags);
+	}
+};
+
+TEST(ReceiverPerformance, MovementRechecksRegistrationsAfterCallbacks) {
+	QuadTree tree(-8192, -8192, 8192, 8192);
+	Reference<ReceiverEntry*> mover = new ReceiverEntry(100, 0);
+	mover->initializePosition(1, 0, 1);
+	mover->setCloseObjects(new CloseObjectsVector());
+	tree.insert(mover);
+
+	std::vector<Reference<MovementNeighbor*>> targets;
+	std::vector<int> visits;
+	std::function<void()> change;
+	for (int i = 0; i < 16; ++i) {
+		Reference<MovementNeighbor*> target = new MovementNeighbor(i + 1, [&, i] {
+			visits.push_back(i);
+			if (visits.size() == 1 && change)
+				change();
+		});
+		target->initializePosition(5 + i * 4, 0, 5);
+		target->setCloseObjects(new CloseObjectsVector());
+		tree.insert(target);
+		targets.emplace_back(target);
+	}
+
+	auto query = [&] {
+		visits.clear();
+		tree.safeInRange(mover, 192.f);
+	};
+	query();
+	EXPECT_TRUE(visits.empty()); // First encounter sends insertions.
+	query();
+	ASSERT_EQ(targets.size(), visits.size());
+	const auto order = visits;
+	auto last = targets[order.back()].get();
+	auto close = mover->getCloseObjects();
+
+	change = [&] { last->setFlags(playerFlags); };
+	query();
+	EXPECT_EQ(order, visits);
+	Vector<TreeEntry*> players;
+	close->safeCopyReceiversTo(players, CloseObjectsVector::PLAYERTYPE);
+	ASSERT_EQ(1, players.size());
+	EXPECT_EQ(last, players.get(0));
+
+	// Remove and replace a member during the scan without changing size.
+	// A different object with the same ID must not satisfy the lookup.
+	Reference<TreeEntry*> other = new ReceiverEntry(last->getObjectID(), 0);
+	change = [&] {
+		EXPECT_TRUE(close->drop(last));
+		close->put(other);
+	};
+	const int inserts = mover->receiver()->inserts;
+	query();
+	EXPECT_EQ(order, visits);
+	EXPECT_EQ(inserts + 1, mover->receiver()->inserts);
+	EXPECT_TRUE(close->contains(last));
+	EXPECT_TRUE(close->drop(other));
+
+	change = [&] {
+		last->setFlags(0);
+		close->put(last);
+		last->setFlags(playerFlags);
+	};
+	query();
+	EXPECT_EQ(order, visits);
+	players.removeAll();
+	close->safeCopyReceiversTo(players, CloseObjectsVector::PLAYERTYPE);
+	ASSERT_EQ(1, players.size());
+	EXPECT_EQ(last, players.get(0));
+
+#ifndef TRACE_LOCKS
+	// A native writer may also finish during the reciprocal callback.
+	change = [&] {
+		auto erased = std::async(std::launch::async, [=] { return close->drop(last); });
+		EXPECT_TRUE(erased.get());
+	};
+	query();
+	EXPECT_EQ(order, visits);
+	EXPECT_TRUE(close->contains(last));
+#endif
+
+	change = [&] { close->removeAll(); };
+	query();
+	EXPECT_EQ(order, visits);
+	EXPECT_TRUE(close->contains(last));
+	change = nullptr;
+	query();
+	change = [&] { mover->setCloseObjects(new CloseObjectsVector()); };
+	query();
+	EXPECT_EQ(order, visits);
+	EXPECT_TRUE(mover->getCloseObjects()->contains(last));
+
+	for (auto& target : targets) {
+		target->removeInRangeObjects();
+		tree.remove(target);
+	}
+	mover->removeInRangeObjects();
+	tree.remove(mover);
+}
+
 constexpr int crowdSize = 512;
 
 struct ReceiverCrowd {
@@ -295,6 +419,23 @@ TEST(ServerBenchmarks, DISABLED_ReceiverRegistration) {
 		ASSERT_EQ(crowdSize / 4, players.size());
 		for (int i = 0; i < players.size(); ++i)
 			EXPECT_EQ(crowd.entries[4 * i].get(), players.get(i));
+	}
+}
+
+// Invalidate part of the mover's neighborhood before each query. Keep
+// the reciprocal side populated to isolate mover-side registration cost.
+TEST(ServerBenchmarks, DISABLED_ReceiverChurn) {
+	for (int count : {1, 16, 128, 512}) {
+		ReceiverCrowd crowd(true);
+		crowd.query();
+		auto close = crowd.entries.front()->getCloseObjects();
+		std::string label = "drop + query " + std::to_string(count);
+		measureReceiver(label.c_str(), 24, [&](int offset) {
+			for (int i = 0; i < count; ++i)
+				close->drop(crowd.entries[(offset + i * 79) % crowdSize]);
+			crowd.query();
+		});
+		ASSERT_EQ(crowdSize, close->size());
 	}
 }
 } // namespace

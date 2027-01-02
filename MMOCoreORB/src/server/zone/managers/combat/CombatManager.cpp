@@ -676,7 +676,7 @@ void CombatManager::broadcastCombatAction(CreatureObject* attacker, WeaponObject
 	DefenderHitList* hitList = targetDefenders.get(0);
 
 	if (hitList != nullptr && weapon != nullptr) {
-		TangibleObject* defenderObject = hitList->getDefender();
+		auto defenderObject = hitList->getDefender();
 
 		if (defenderObject != nullptr) {
 			uint32 animationCRC = 0;
@@ -734,7 +734,8 @@ void CombatManager::finalCombatSpam(TangibleObject* attacker, WeaponObject* weap
 			continue;
 		}
 
-		TangibleObject* defender = hitList->getDefender();
+		// Keep the weakly tracked defender alive through the callbacks and unlock.
+		auto defender = hitList->getDefender();
 
 		// Combat Spam
 		if (defender != nullptr) {
@@ -778,9 +779,8 @@ void CombatManager::finalCombatSpam(TangibleObject* attacker, WeaponObject* weap
 						sendMitigationCombatSpam(defenderCreo, nullptr, forceAbsorb, FORCEABSORB);
 					}
 
-					ManagedReference<ArmorObject*> psg = getPSGArmor(defenderCreo);
-
 					if (psgDmgAbsorbed > 0) {
+						ManagedReference<ArmorObject*> psg = getPSGArmor(defenderCreo);
 						sendMitigationCombatSpam(defenderCreo, psg, psgDmgAbsorbed, PSG);
 					}
 

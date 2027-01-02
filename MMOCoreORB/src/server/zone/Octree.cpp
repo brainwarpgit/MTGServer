@@ -12,6 +12,7 @@
 #include "server/zone/CloseObjectsVector.h"
 #include "server/zone/TreeNode.h"
 #include "Octree.h"
+#include "SpatialQuery.h"
 #include "server/zone/objects/scene/SceneObject.h"
 #include "server/zone/objects/ship/ShipObject.h"
 #include "server/zone/objects/ship/ShipVisibilityRange.h"
@@ -221,7 +222,9 @@ int Octree::inRange(float x, float y, float z, float range, SortedVector<Managed
 	}
 
 	try {
-		return _inRange(root, x, y, z, range, objects);
+		return collectRadiusResults(objects, [&](auto& visit) {
+			return visitRadius(root, x, y, z, range, visit);
+		});
 	} catch (Exception& e) {
 		Logger::console.info(true) << "[Octree] " << e.getMessage();
 		e.printStackTrace();
@@ -238,7 +241,9 @@ int Octree::inRange(float x, float y, float z, float range, SortedVector<TreeEnt
 	}
 
 	try {
-		return _inRange(root, x, y, z, range, objects);
+		return collectRadiusResults(objects, [&](auto& visit) {
+			return visitRadius(root, x, y, z, range, visit);
+		});
 	} catch (Exception& e) {
 		Logger::console.info(true) << "[Octree] " << e.getMessage();
 		e.printStackTrace();
@@ -1047,111 +1052,33 @@ int Octree::_inRange(const Reference<TreeNode*>& node, float x, float y, float z
 	return count;
 }
 
-int Octree::_inRange(const Reference<TreeNode*>& node, float x, float y, float z, float range, SortedVector<ManagedReference<TreeEntry*> >& objects) const {
+template<class Visitor>
+int Octree::visitRadius(const Reference<TreeNode*>& node, float x, float y, float z, float range, Visitor& visit) const {
+	if (Octree::doLog())
+		Logger::console.info(true) << "Octree::visitRadius range " << range << " node " << node->toStringData();
+
 	int count = 0;
-
-	if (Octree::doLog()) {
-		Logger::console.info(true) << "Octree::_inRange-4 -- Range: " << range << " Location - X: " << x << " Z: " << z << " Y: " << y << " Node: " << node->toStringData();
-	}
-
-	for (int i = 0; i < node->objects.size(); i++) {
-		TreeEntry* treeEntry = node->objects.get(i);
-
-		if (treeEntry->isInRange(x, y, z, range)) {
+	for (const auto& ref : node->objects) {
+		auto entry = ref.get();
+		if (entry->isInRange(x, y, z, range)) {
+			visit(entry);
 			++count;
-			objects.put(treeEntry);
 		}
 	}
 
 	if (node->hasSubNodes()) {
-		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->nwNode, x, y, z, range, objects);
-		}
-		if (node->neNode != nullptr && node->neNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->neNode, x, y, z, range, objects);
-		}
-		if (node->swNode != nullptr && node->swNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->swNode, x, y, z, range, objects);
-		}
-		if (node->seNode != nullptr && node->seNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->seNode, x, y, z, range, objects);
-		}
-		//////////////////////////////////////////////////////
-		if (node->nwNode2 != nullptr && node->nwNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->nwNode2, x, y, z, range, objects);
-		}
-		if (node->neNode2 != nullptr && node->neNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->neNode2, x, y, z, range, objects);
-		}
-		if (node->swNode2 != nullptr && node->swNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->swNode2, x, y, z, range, objects);
-		}
-		if (node->seNode2 != nullptr && node->seNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->seNode2, x, y, z, range, objects);
-		}
-	}
-
-	return count;
-}
-
-int Octree::_inRange(const Reference<TreeNode*>& node, float x, float y, float z, float range,	SortedVector<TreeEntry*>& objects) const {
-	int count = 0;
-
-	if (Octree::doLog()) {
-		Logger::console.info(true) << "Octree::_inRange-5 -- Range: " << range << " Location - X: " << x << " Z: " << z << " Y: " << y << " Node: " << node->toStringData();
-	}
-
-	for (int i = 0; i < node->objects.size(); i++) {
-		TreeEntry* treeEntry = node->objects.getUnsafe(i);
-
-		if (Octree::doLog()) {
-			Logger::console.info(true) << "_inRange-5 is check if object #" << i << " is in range. Node: " << node->toStringData();
-		}
-
-		if (treeEntry->isInRange(x, y, z, range)) {
-			objects.put(treeEntry);
-			count++;
-		}
-	}
-
-	if (node->hasSubNodes()) {
-		if (Octree::doLog()) {
-			Logger::console.info(true) << "Octree::_inRange-5 -- has Sub Nodes - Current Object Count: Node: " << node->toStringData();
-		}
-
-		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->nwNode, x, y, z, range, objects);
-		}
-
-		if (node->neNode != nullptr && node->neNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->neNode, x, y, z, range, objects);
-		}
-
-		if (node->swNode != nullptr && node->swNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->swNode, x, y, z, range, objects);
-		}
-
-		if (node->seNode != nullptr && node->seNode->testInRange(x, y, z, range)) {
-			count += _inRange(node->seNode, x, y, z, range, objects);
-		}
-
-		//////////////////////////////////////////////////////
-
-		if (node->nwNode2 != nullptr && node->nwNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->nwNode2, x, y, z, range, objects);
-		}
-
-		if (node->neNode2 != nullptr && node->neNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->neNode2, x, y, z, range, objects);
-		}
-
-		if (node->swNode2 != nullptr && node->swNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->swNode2, x, y, z, range, objects);
-		}
-
-		if (node->seNode2 != nullptr && node->seNode2->testInRange(x, y, z, range)) {
-			count += _inRange(node->seNode2, x, y, z, range, objects);
-		}
+		auto descend = [&](const Reference<TreeNode*>& child) {
+			if (child != nullptr && child->testInRange(x, y, z, range))
+				count += visitRadius(child, x, y, z, range, visit);
+		};
+		descend(node->nwNode);
+		descend(node->neNode);
+		descend(node->swNode);
+		descend(node->seNode);
+		descend(node->nwNode2);
+		descend(node->neNode2);
+		descend(node->swNode2);
+		descend(node->seNode2);
 	}
 
 	return count;

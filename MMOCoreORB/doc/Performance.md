@@ -38,6 +38,11 @@ The second command runs the opt-in benchmarks. Most individual benchmarks report
 | Indoor waypoint | Choose the nearest reachable waypoint on a connected or divided test floor. |
 | Detour route | Build a path over two or 32 navigation mesh crossings. |
 | Space neighbors and missions | Refresh an existing neighborhood and check pilot mission visibility. |
+| Space radius | Fill and release an empty sorted vector of raw or managed results from an octree. |
+| Space mission churn | Add an entire set of targets with distinct owners, read its size, then remove the set with notifications off. |
+| Receiver churn | Remove a chosen number of registrations, then refresh the mover's visibility. |
+| Combat encoding and finalization | Construct one packet or process eight state-only hits with and without shield absorption. |
+| Save report | Scan a directory and select updates with optional class counts. No serialization or commit is timed here. |
 | Packet assembly | Batch messages, clone and close a packet or split and close fragments. |
 
 These timings isolate individual operations, including waiting time where indicated. Validate player impact under a repeatable workload by comparing p95 and p99 movement receipt-to-send time, task queue delays, AI lateness, memory and CPU per completed action. Include quiet periods and bursts above the usual queue depth.
@@ -489,3 +494,116 @@ The final comparison used an isolated Phase 4 executable linked with the same be
 The gains on ground searches carry over into sloped world paths and the planet workload. Open world paths and sparse combat broadcasts showed little change. The space results depend on how many candidates are already known. Profile full scans separately from neighborhood refreshes on a populated zone before estimating overall space performance.
 
 The final build passed 312 selected tests across 42 suites, all 79 focused tests in ten consecutive runs and all 31 opt-in benchmarks. The tests used isolated server processes. They do not measure connected players, live databases, network latency or rendering. No server configuration or worker counts changed.
+
+## Phase 6 measurements
+
+Phase 6 uses Phase 5 at `f55eb3d9c6` on `Core-rewrite` as its baseline. The priorities were to recover the sparse space scans that slowed down in Phase 5 and reduce repeated work during ground movement, combat and full saves. Regenerate IDL and rebuild Core3 with the bundled Engine3 before using the changes. Mission membership is transient. No database migration, server settings or worker count changes are required.
+
+Both builds used Linux x86-64, Clang 23, C++14, jemalloc and `-O1 -DNDEBUG -march=native` in isolated test directories. Times are medians across eight processes per stage, with forward and reverse order alternating. Most processes measured 11 samples and reported the median. The host was shared during the isolated experiments. Compare results within each experiment. Negative percentages mean less elapsed time.
+
+### Space visibility and queries
+
+A read of the pilot's mission list previously marked the pilot as updated. The generated read accessor keeps a clean pilot clean. With nine targets the accessor change alone reduced lookup time from 40.8 ns to 39.6 ns. Mission additions and removals now update visibility before calling the notification handler. A test that clears the missions inside that handler left a target behind on Phase 5. The fix took 1.239 µs per nine-target add/remove cycle with notifications off, versus 1.238 µs before.
+
+The mission index uses an atomic 64-bit mask of the low six bits of target IDs. A clear bit proves absence. A set bit still requires a locked lookup of the complete ID, including when several owners registered the same target. Dropping one registration rebuilds the mask from the remaining IDs. The table isolates the index on CPU 18, excluding pilot calls and the replicated mission list.
+
+| Index operation | Phase 5 | Sorted IDs and standard mutex | Add negative filter |
+|---|---:|---:|---:|
+| Lookup, empty | 29.62 ns | 22.30 ns | 2.20 ns |
+| Lookup, nine targets | 33.86 ns | 25.16 ns | 4.84 ns |
+| Guaranteed hit, nine targets | 37.97 ns | 28.23 ns | 28.50 ns |
+| Add and drop, nine existing targets | 98.68 ns | 60.82 ns | 67.96 ns |
+| Lookup, 64 targets | 38.21 ns | 28.23 ns | 29.11 ns |
+| Add and drop, 64 existing targets | 152.73 ns | 107.04 ns | 158.89 ns |
+| Inline storage for these fields | 136 B | 64 B | 72 B |
+
+The probe used 65,536 lookups cycling through 32,768 IDs or only registered targets. Each update sample added and removed about 16,384 interleaved IDs in batches equal to the initial count. All 64 bits are set for the 64-target fixture. Filtering then saves no locks and maintaining the mask added 4.0% to the Phase 5 update time. Tests cover concurrent changes, collisions, multiple owners of one target, cleanup and reads through a ship. A separate index stress test compared 30,000 randomized operations against a multiset and exercised two readers and two writers. It passed ThreadSanitizer and a separate AddressSanitizer and UndefinedBehaviorSanitizer run.
+
+Radius queries now share the ground search's sort-once path. Entries with duplicate IDs replay the original insertion order. Populated or customized vectors still use their own insertion behavior. On CPU 18, 512 managed results fell from 92.97 to 34.63 µs and 4,096 from 2.474 ms to 0.443 ms. Each sample covered 16,384 returned entries. Rotating local queries dropped from 6.39 to 5.14 µs for managed results. Radius results and visibility scans are separate operations.
+
+### Ground movement
+
+A mover snapshots registered object pointers and receiver flags once for sufficiently dense queries. A removal, reset or flag change invalidates the snapshot, including changes inside callbacks. The other side still receives its normal notifications. A 512-entry mixed snapshot uses about 4.5 KiB of temporary storage. The receiver list stayed at 304 bytes inline on this build.
+
+In separate CPU 19 trials, tracking changes alone took 107.98 µs versus 108.85 µs for Phase 5. Snapshotting pointers and flags together cut another trial from 109.04 to 91.16 µs. Aligning flags with every candidate increased time from 85.25 to 92.15 µs, so that version was discarded. Keeping pointers and flags in separate arrays took 83.79 µs versus 88.19 µs together. The final version checks the revision both before and after lookup.
+
+The direct comparison used 96 stable queries per sample or 24 rounds of removing entries with stride 79 and refreshing visibility. For 512 mixed registrations the stable case fell from 103.73 to 86.32 µs. Removing 16 registrations per query fell from 116.58 to 98.19 µs. Removing all 512 took 384.23 µs versus 371.95 µs, a 3.3% increase with overlapping ranges.
+
+### Combat messages and callbacks
+
+| Stage on CPU 21 | Encode 20 distinct hits | Finalize eight hits without shield absorption |
+|---|---:|---:|
+| Phase 5 | 2.458 µs | 1.886 µs |
+| Reserve packet storage | 2.025 µs | |
+| Retain defender during encoding | 2.119 µs | |
+| Append each hit in one write | 1.277 µs | 1.896 µs |
+| Retain defender through callbacks | | 1.911 µs |
+| Skip unused shield lookups | | 1.289 µs |
+
+The columns are separate trials. A sample encoded `24000 / hitCount` lists or ran 1,500 finalizations. Holding the defender alive added some cost to encoding. Writing each 15-byte record at once more than recovered it. A separate jemalloc thread allocation probe measured 784 to 384 bytes allocated per 20-hit packet and 208 to 96 per ASCII combat message. The probe counted allocation traffic. It did not measure resident memory. An independent comparison of 9,000 deterministic packets matched all 2,506,910 bytes including length prefixes. Delivery used simulated recipients.
+
+### Engine3 full saves
+
+| Stage on CPU 20 | 32,768 objects | 262,144 objects | 32,768 with class report |
+|---|---:|---:|---:|
+| Phase 5 | 1.270 ms | 28.148 ms | 54.014 ms |
+| Allocate deletion storage on demand | 1.255 ms | 28.065 ms | 54.446 ms |
+| Count by concrete type | 1.254 ms | 27.168 ms | 5.462 ms |
+| Gather 64 object pointers at a time | 1.023 ms | 25.092 ms | 3.794 ms |
+| Final build with worker range fix | 1.016 ms | 25.297 ms | 2.848 ms |
+
+The fixture had one managed object type, 75% persistent objects and one updated object in 16. The optional class report resolves each type name once per scan and retains complete short names. Report timings varied, especially after grouping. The worker range fix does no work in this scan fixture. The empty deletion list avoids a reservation of 100,000 pointers, or 800,000 bytes on this platform. In a separate 32,768-object test, selection with 32 deletes took 1.033 ms before and 0.876 ms after. With every object marked for deletion it took 1.058 and 0.847 ms respectively.
+
+The producer checks each job's bounds before dispatch. Workers can then read their assigned entries without reading the changing size of the preallocated list. In a separate 2,048-object serialization and CRC test, time rose from 950 to 977 µs with one change record per object and from 888 to 907 µs with four. The change addresses a concurrent read, with a 2–3% cost in this isolated test. Selection preserves iteration order, update batches and final deletion dispatch. Neither database writes nor worker pauses are included in the scan timings.
+
+### Integrated comparison
+
+The integrated comparison used 17 benchmarks from the two commands above. To run that subset after rebuilding, use the following command in the isolated test server directory.
+
+```sh
+./core3 runUnitTests --gtest_also_run_disabled_tests \
+    --gtest_filter='ServerBenchmarks.DISABLED_GroundSearch:ServerBenchmarks.DISABLED_GroundVisibility:ServerBenchmarks.DISABLED_ReceiverRegistration:ServerBenchmarks.DISABLED_ReceiverChurn:ServerBenchmarks.DISABLED_PlanetWorkers:ServerBenchmarks.DISABLED_CombatBroadcast:ServerBenchmarks.DISABLED_CombatActionPacket:ServerBenchmarks.DISABLED_CombatEncoding:ServerBenchmarks.DISABLED_CombatFinalization:ServerBenchmarks.DISABLED_AreaCombat:ServerBenchmarks.DISABLED_SpaceQueries:ServerBenchmarks.DISABLED_SpaceNeighbors:ServerBenchmarks.DISABLED_SpaceMissionLookup:ServerBenchmarks.DISABLED_SpaceMissionChurn:ServerBenchmarks.DISABLED_SpaceRadius:ServerBenchmarks.DISABLED_SaveReport:ServerBenchmarks.DISABLED_IncrementalSave'
+```
+
+The Phase 5 control used the same benchmark fixtures, with the previous full scan loop in the save fixture. The first comparison used different test registration orders. The table uses a second set of eight alternating pairs after matching the link order and checking the test sequence. Both builds ran on CPUs 16–19 with normal database handles disabled.
+
+Each planet burst ran 384 ordered movements from 16 simulated sessions and 288 target queries over 128 entries. Movement p99 measures submission through completion. Each process reported ten trials per worker count after warmup. The comparison uses the median of those ten p99 values per process. Space visibility used a 4,096-object grid with nine mission targets and no close list, or a pilot with no mission targets and 32 listed neighbors. The separate 512-known fixture measures a stable neighborhood.
+
+| Workload | Phase 5 | Phase 6 | Change in time | Faster pairs |
+|---|---:|---:|---:|---:|
+| Movement p99, one worker | 11.63 ms | 9.80 ms | −15.7% | 7/8 |
+| Movement p99, two workers | 8.36 ms | 6.91 ms | −17.3% | 5/8 |
+| Wide search queue wait p99, two workers | 1.65 ms | 1.62 ms | −1.9% | 4/8 |
+| Complete burst, two workers | 8.77 ms | 7.45 ms | −15.1% | 5/8 |
+| Ground radius, eight raw results | 437 ns | 458 ns | +4.9% | 1/8 |
+| Ground radius, 32 managed results | 1.928 µs | 2.045 µs | +6.1% | 1/8 |
+| One ground registration removed and reinserted | 765 ns | 793 ns | +3.6% | 2/8 |
+| Ground visibility, 512 mixed neighbors | 107.41 µs | 84.11 µs | −21.7% | 8/8 |
+| Ground visibility, 16 of 512 removed | 120.11 µs | 98.14 µs | −18.3% | 8/8 |
+| Ground visibility, all 512 removed | 391.12 µs | 380.44 µs | −2.7% | 6/8 |
+| Space local scan, no close list | 18.58 µs | 13.19 µs | −29.0% | 8/8 |
+| Space full scan, no close list | 532.52 µs | 330.30 µs | −38.0% | 8/8 |
+| Space local scan, 32 of 4,096 listed | 48.87 µs | 32.43 µs | −33.6% | 8/8 |
+| Space full scan, 32 of 4,096 listed | 497.96 µs | 329.38 µs | −33.9% | 8/8 |
+| Space scan, 512 already known | 2.79 µs | 2.85 µs | +2.1% | 2/8 |
+| Space radius, 512 managed results | 93.72 µs | 36.41 µs | −61.1% | 8/8 |
+| Space radius, 4,096 managed results | 2.537 ms | 0.458 ms | −82.0% | 8/8 |
+| Pilot lookup, nine targets | 41.0 ns | 10.2 ns | −75.0% | 8/8 |
+| Pilot lookup, 64 targets | 46.6 ns | 35.1 ns | −24.7% | 8/8 |
+| Add and remove nine targets | 1.27 µs | 0.97 µs | −23.9% | 8/8 |
+| Add and remove 64 targets | 13.50 µs | 12.20 µs | −9.6% | 8/8 |
+| Encode 20 distinct hits | 2.540 µs | 1.352 µs | −46.8% | 8/8 |
+| Finalize eight hits, no shield damage | 1.986 µs | 1.357 µs | −31.7% | 8/8 |
+| Finalize eight hits with shield damage | 6.979 µs | 4.753 µs | −31.9% | 8/8 |
+| Broadcast to one player | 885 ns | 592 ns | −33.1% | 8/8 |
+| Broadcast to 128 players | 47.47 µs | 45.52 µs | −4.1% | 6/8 |
+| Full selection, 32,768 objects | 1.275 ms | 1.024 ms | −19.7% | 8/8 |
+| Full selection, 262,144 objects | 27.18 ms | 24.28 ms | −10.6% | 7/8 |
+| Full selection and report, 32,768 objects | 45.23 ms | 2.33 ms | −94.8% | 8/8 |
+| Serialize and CRC, 2,048 updates | 1.033 ms | 0.988 ms | −4.4% | 5/8 |
+
+The sparse local and full space scans improved in all eight pairs. The 512-known refresh rose by 2.1%. The two-worker movement p99 improved in five pairs, so the size of that gain is less certain than the ground visibility result. The two-worker search queue wait split evenly. There is no clear queue wait gain.
+
+Small ground radius searches and individual re-registrations took more time. To isolate the shared radius helper, eight further pairs on CPU 18 compared Phase 6 with the original ground query body against the same build with the shared helper. The 32-result managed case rose from 1.937 to 2.009 µs, with four faster pairs. The 512-result case changed by less than 1%. This check leaves the exact cause of the small-query slowdown uncertain. The 512-entry reset and serialization timings also changed direction between isolated and combined runs. Treat these as variable costs.
+
+The final build passed 324 selected tests across 42 suites, ten consecutive runs of all 91 focused tests and all 37 opt-in benchmarks. Recovery tests used a temporary Berkeley DB. The timing runs used simulated sessions without a live world, network traffic, client rendering or production database writes. They measure time for the listed operations and cannot predict player capacity or overall save pause duration.

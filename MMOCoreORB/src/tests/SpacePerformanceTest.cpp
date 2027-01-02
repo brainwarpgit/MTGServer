@@ -1,15 +1,18 @@
 #include "gtest/gtest.h"
 #include "server/zone/Octree.h"
 #include "server/zone/objects/creature/CreatureObject.h"
+#include "server/zone/objects/creature/variables/MissionRangeIndex.h"
 #include "server/zone/objects/ship/ShipObject.h"
 #include "server/zone/packets/creature/CreatureObjectDeltaMessage4.h"
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -320,11 +323,41 @@ TEST(SpacePerformance, MissionRangeTracksUnsortedTargetsOwnersAndCleanup) {
 	EXPECT_FLOAT_EQ(2048.f, player.ship->getOutOfRangeDistance(900));
 }
 
-TEST(SpacePerformance, MissionCleanupSendsOneClearWhenRequested) {
-	class PilotStub : public CreatureObject {
+class PilotStub : public CreatureObject {
+public:
+	PilotStub() : CreatureObject(DummyConstructorParameter::instance()) {}
+};
+
+TEST(SpacePerformance, MissionNotificationsSeeUpdatedRangeEvenWhenClearingDuringSend) {
+	class Capture : public CreatureObjectImplementation {
 	public:
-		PilotStub() : CreatureObject(DummyConstructorParameter::instance()) {}
+		using CreatureObjectImplementation::_setStub;
+		int sends = 0;
+		void sendMessage(BasePacket* message) override {
+			std::unique_ptr<BasePacket> packet(message);
+			++sends;
+			EXPECT_EQ(sends == 1, isMissionRangeObject(123));
+			if (sends == 1)
+				removeAllSpaceMissionObjects(false);
+		}
 	};
+
+	Reference<CreatureObject*> pilot = new PilotStub();
+	auto capture = new Capture();
+	pilot->_setImplementation(capture);
+	capture->_setStub(pilot);
+	pilot->_setObjectID(50001);
+	pilot->initializeContainerObjectsMap();
+	pilot->addSpaceMissionObject(1, 123, true);
+	EXPECT_EQ(0, pilot->getSpaceMissionObjects()->size());
+	EXPECT_FALSE(pilot->isMissionRangeObject(123));
+	pilot->addSpaceMissionObject(1, 123, false);
+	pilot->removeSpaceMissionObject(1, 123, true);
+	EXPECT_EQ(2, capture->sends);
+	EXPECT_FALSE(pilot->isMissionRangeObject(123));
+}
+
+TEST(SpacePerformance, MissionCleanupSendsOneClearWhenRequested) {
 	class Capture : public CreatureObjectImplementation {
 	public:
 		using CreatureObjectImplementation::_setStub;
@@ -467,4 +500,157 @@ TEST(ServerBenchmarks, DISABLED_SpaceMissionLookup) {
 			ASSERT_FALSE(player.pilot->isMissionRangeObject(i * 503 + 1));
 	}
 }
+
+TEST(ServerBenchmarks, DISABLED_SpaceMissionChurn) {
+	PilotShip player;
+	for (int count : {9, 64}) {
+		// One operation is a complete add and remove cycle for the whole set.
+		timeSpaceQueries(count == 9 ? "cycle-9" : "cycle-64", 8192 / count, [&](int) {
+			for (int i = 0; i < count; ++i)
+				player.pilot->addSpaceMissionObject(i + 1, i * 503 + 1, false);
+			const int active = player.pilot->getSpaceMissionObjects()->size();
+			for (int i = 0; i < count; ++i)
+				player.pilot->removeSpaceMissionObject(i + 1, i * 503 + 1, false);
+			return active;
+		});
+		ASSERT_EQ(0, player.pilot->getSpaceMissionObjects()->size());
+		for (int i = 0; i < count; ++i)
+			ASSERT_FALSE(player.pilot->isMissionRangeObject(i * 503 + 1));
+	}
 }
+
+TEST(SpacePerformance, ConcurrentMissionChangesKeepCollidingRegistrations) {
+	MissionRangeIndex index;
+	index.add(63);
+	std::atomic<int> ready{0};
+	std::atomic<bool> valid{true};
+	std::atomic<bool> published{false};
+	auto read = [&] {
+		++ready;
+		while (ready.load() < 3)
+			std::this_thread::yield();
+		for (int i = 0; i < 2048; ++i) {
+			if (!index.contains(63) || index.contains(191))
+				valid = false;
+		}
+		while (!published.load())
+			std::this_thread::yield();
+		if (!index.contains(64) || index.contains(127))
+			valid = false;
+	};
+	std::thread first(read);
+	std::thread second(read);
+	++ready;
+	while (ready.load() < 3)
+		std::this_thread::yield();
+	for (int i = 0; i < 1024; ++i) {
+		index.add(127);
+		index.add(63);
+		index.drop(63);
+		index.drop(127);
+	}
+	index.add(64);
+	published = true;
+	first.join();
+	second.join();
+	EXPECT_TRUE(valid.load());
+	EXPECT_TRUE(index.contains(64));
+	EXPECT_FALSE(index.contains(127));
+	index.drop(63);
+	EXPECT_FALSE(index.contains(63));
+}
+
+TEST(SpacePerformance, ReadingMissionRangeLeavesPilotClean) {
+	PilotShip player;
+	auto pilot = player.pilot.get();
+	pilot->addSpaceMissionObject(50001, 123, false);
+	pilot->_setUpdated(false);
+	EXPECT_TRUE(pilot->isMissionRangeObject(123));
+	EXPECT_FALSE(pilot->isMissionRangeObject(456));
+	EXPECT_FALSE(pilot->_isUpdated());
+	EXPECT_FLOAT_EQ(32768.f, player.ship->getOutOfRangeDistance(123));
+	EXPECT_FALSE(pilot->_isUpdated());
+}
+
+TEST(SpacePerformance, ConflictingLowBitsKeepExactMissionMembership) {
+	PilotShip player;
+	auto pilot = player.pilot.get();
+	const uint64 first = 63;
+	const uint64 second = first + 64;
+	const uint64 third = first + (uint64{1} << 56);
+	pilot->addSpaceMissionObject(1, first, false);
+	pilot->addSpaceMissionObject(2, second, false);
+	pilot->addSpaceMissionObject(3, first, false);
+	EXPECT_FALSE(pilot->isMissionRangeObject(third));
+	pilot->removeSpaceMissionObject(1, first, false);
+	EXPECT_TRUE(pilot->isMissionRangeObject(first));
+	pilot->removeSpaceMissionObject(3, first, false);
+	EXPECT_FALSE(pilot->isMissionRangeObject(first));
+	EXPECT_TRUE(pilot->isMissionRangeObject(second));
+	pilot->addSpaceMissionObject(4, third, false);
+	pilot->removeSpaceMissionObject(2, second, false);
+	EXPECT_TRUE(pilot->isMissionRangeObject(third));
+	EXPECT_FALSE(pilot->isMissionRangeObject(second));
+	pilot->removeAllSpaceMissionObjects(false);
+	EXPECT_FALSE(pilot->isMissionRangeObject(third));
+}
+
+template<class T>
+void verifyRadiusOrder(SpaceGrid& grid, int plan, bool prefill) {
+	// Derived result vectors retain the ordinary virtual insertion path.
+	class Incremental : public SortedVector<T> {};
+	Incremental expected;
+	SortedVector<T> actual;
+	expected.setInsertPlan(plan);
+	actual.setInsertPlan(plan);
+	if (prefill) {
+		expected.put(grid.entries.back().get());
+		actual.put(grid.entries.back().get());
+	}
+	const int hits = grid.tree.inRange(0, 0, 0, 32768.f, actual);
+	ASSERT_EQ(int(grid.entries.size()), hits);
+	ASSERT_EQ(hits, grid.tree.inRange(0, 0, 0, 32768.f, expected));
+	ASSERT_EQ(expected.size(), actual.size());
+	for (int i = 0; i < expected.size(); ++i)
+		ASSERT_EQ(static_cast<TreeEntry*>(expected.get(i)), static_cast<TreeEntry*>(actual.get(i)));
+}
+
+TEST(SpacePerformance, RadiusResultsPreserveIdentityOrderAndInsertionPlans) {
+	SpaceGrid grid(4);
+	for (int step = 0; step < 2; ++step) {
+		if (step) {
+			for (int i = 0; i < 3; ++i)
+				grid.add(48 + 10 * i, 32, 20)->_setObjectID(12);
+		}
+		using List = SortedVector<TreeEntry*>;
+		for (int plan : {List::ALLOW_DUPLICATE, List::ALLOW_OVERWRITE, List::NO_DUPLICATE}) {
+			for (bool prefill : {false, true}) {
+				verifyRadiusOrder<TreeEntry*>(grid, plan, prefill);
+				verifyRadiusOrder<ManagedReference<TreeEntry*>>(grid, plan, prefill);
+			}
+		}
+	}
+}
+
+template<class T>
+void measureSpaceRadius(SpaceGrid& grid, const char* name, int count) {
+	int last = 0;
+	timeSpaceQueries(name, 16384 / count, [&](int) {
+		SortedVector<T> hits;
+		hits.setNoDuplicateInsertPlan();
+		grid.tree.inRange(0, 0, 0, 32768.f, hits);
+		last = hits.size();
+		return last;
+	});
+	ASSERT_EQ(count, last);
+}
+
+TEST(ServerBenchmarks, DISABLED_SpaceRadius) {
+	for (int side : {4, 8, 16}) {
+		SpaceGrid grid(side);
+		const int count = side * side * side;
+		measureSpaceRadius<TreeEntry*>(grid, side == 4 ? "raw-64" : side == 8 ? "raw-512" : "raw-4096", count);
+		measureSpaceRadius<ManagedReference<TreeEntry*>>(grid, side == 4 ? "managed-64" : side == 8 ? "managed-512" : "managed-4096", count);
+	}
+}
+} // namespace

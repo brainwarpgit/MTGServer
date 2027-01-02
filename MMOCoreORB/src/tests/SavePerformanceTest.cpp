@@ -1,5 +1,6 @@
 #include "gtest/gtest.h"
 #include "engine/core/ManagedObject.h"
+#include "engine/orb/db/FullSave.h"
 #include "engine/orb/db/IncrementalSave.h"
 #include "engine/orb/db/SaveWorkerSignal.h"
 #include "engine/service/proto/BaseProtocol.h"
@@ -41,6 +42,96 @@ public:
 		return object;
 	}
 };
+
+TEST(SavePerformance, FullScanPreservesDirectoryOrderAndDispatchesDeletesLast) {
+	SaveFixture fixture;
+	ArrayList<DistributedObject*> updates, deletions, retired;
+	FullSave batch{updates, deletions, retired};
+	batch.collect(fixture.directory, 16, false, nullptr, [](int, auto) { FAIL() << "Empty directory dispatched work"; });
+
+	for (int i = 0; i < 129; ++i)
+		fixture.add()->_setUpdated(true);
+	auto transient = fixture.add(false);
+	transient->_setUpdated(true);
+	auto deleted = fixture.add();
+	deleted->_setUpdated(true);
+	deleted->_setMarkedForDeletion(true);
+	auto historical = fixture.add();
+	historical->_setMarkedForDeletion(true);
+	historical->_setDeletedFromDatabase(true);
+	auto unreferenced = fixture.add();
+	fixture.objects.pop_back(); // Only the directory holds this object.
+	ASSERT_EQ(2u, unreferenced->getReferenceCount());
+
+	std::vector<DistributedObject*> expected;
+	auto iterator = fixture.directory.getObjectHashTable().iterator();
+	while (iterator.hasNext()) {
+		auto object = iterator.getNextValue()->getStub();
+		if (object->_getObjectID() <= 129)
+			expected.push_back(object);
+	}
+
+	VectorMap<String, int> totals;
+	totals.setNullValue(0);
+	int dispatched = 0;
+	DistributedObject** published = nullptr;
+	batch.collect(fixture.directory, 16, false, &totals, [&](int count, auto deletes) {
+		if (!published)
+			published = updates.begin();
+		EXPECT_EQ(published, updates.begin()); // Published slices must never move.
+		EXPECT_EQ(dispatched < 128 ? 16 : 1, count);
+		dispatched += count;
+		EXPECT_EQ(dispatched, updates.size());
+		EXPECT_EQ(dispatched == 129 ? &deletions : nullptr, deletes);
+	});
+	ASSERT_EQ(129, dispatched);
+	ASSERT_EQ(expected.size(), updates.size());
+	EXPECT_TRUE(std::equal(expected.begin(), expected.end(), updates.begin()));
+	ASSERT_EQ(1, deletions.size());
+	EXPECT_EQ(deleted, deletions.get(0));
+	ASSERT_EQ(1, retired.size());
+	EXPECT_EQ(unreferenced, retired.get(0));
+	EXPECT_EQ(131, totals.get("isPersistent"));
+	EXPECT_EQ(1, totals.get("isNotPersistent"));
+
+	// Exact update batches still require a final, deletion-only dispatch.
+	int jobs = 0;
+	batch.collect(fixture.directory, 129, true, nullptr, [&](int count, auto deletes) {
+		EXPECT_EQ(jobs == 0 ? 129 : 0, count);
+		EXPECT_EQ(jobs == 0 ? nullptr : &deletions, deletes);
+		++jobs;
+	});
+	EXPECT_EQ(2, jobs);
+	EXPECT_EQ(2, deletions.size());
+	EXPECT_TRUE(deletions.contains(deleted));
+	EXPECT_TRUE(deletions.contains(historical));
+}
+
+TEST(SavePerformance, ClassReportSeparatesTypesAndPersistenceLevels) {
+	class Other : public ManagedObject {};
+	Reference<Other*> other = new Other();
+	other->setPersistent(1);
+	SaveFixture fixture;
+	auto persistent = fixture.add();
+	auto transient = fixture.add(false);
+	SaveClassReport report;
+	VectorMap<String, int> totals;
+	totals.setNullValue(0);
+	report.appendTo(totals);
+	EXPECT_EQ(0, totals.size());
+	report.count(persistent);
+	report.count(transient);
+	report.count(persistent);
+	report.count(other.get());
+	report.appendTo(totals);
+	EXPECT_EQ(5, totals.size());
+	EXPECT_EQ(3, totals.get("isPersistent"));
+	EXPECT_EQ(1, totals.get("isNotPersistent"));
+#if GCC_VERSION >= 40100
+	EXPECT_EQ(2, totals.get("Persistent core::ManagedObject"));
+	EXPECT_EQ(1, totals.get("Non-persistent core::ManagedObject"));
+#endif
+}
 
 TEST(SavePerformance, DeduplicatesAcrossWorkersUsingFinalState) {
 	SaveFixture fixture;
@@ -361,6 +452,48 @@ void measureSave(const char* label, int copies, int expectedCount, F run) {
 	std::printf("Save %s (%d records per changed object) median %.2f us/batch\n", label, copies, samples[5]);
 }
 
+void measureFullSave(int total, bool report) {
+	using namespace std::chrono;
+	SaveFixture fixture;
+	for (int i = 0; i < total; ++i) {
+		auto object = fixture.add(i % 4 != 0);
+		if ((i % 16) == 1)
+			object->_setUpdated(true);
+	}
+
+	std::array<double, 11> samples;
+	for (int pass = -1; pass < int(samples.size()); ++pass) {
+		auto start = steady_clock::now();
+		ArrayList<DistributedObject*> updates, deletions, retired;
+		VectorMap<String, int> totals;
+		totals.setNullValue(0);
+		FullSave batch{updates, deletions, retired};
+		int submitted = 0;
+		batch.collect(fixture.directory, 15000, false, report ? &totals : nullptr,
+			[&](int count, auto) { submitted += count; });
+		const auto elapsed = duration<double, std::micro>(steady_clock::now() - start).count();
+		ASSERT_EQ(total / 16, submitted);
+		ASSERT_EQ(submitted, updates.size());
+		ASSERT_TRUE(deletions.isEmpty());
+		ASSERT_TRUE(retired.isEmpty());
+		if (report) {
+			ASSERT_EQ(3 * total / 4, totals.get("isPersistent"));
+			ASSERT_EQ(total / 4, totals.get("isNotPersistent"));
+			ASSERT_EQ(4, totals.size());
+		}
+		if (pass >= 0)
+			samples[pass] = elapsed;
+	}
+	std::sort(samples.begin(), samples.end());
+	std::printf("Save scan %d %s median %.2f us/batch\n", total, report ? "with report" : "without report", samples[5]);
+}
+
+TEST(ServerBenchmarks, DISABLED_SaveReport) {
+	measureFullSave(32768, false);
+	measureFullSave(32768, true);
+	measureFullSave(262144, false);
+}
+
 TEST(ServerBenchmarks, DISABLED_IncrementalSave) {
 	SaveFixture fixture;
 	constexpr int total = 32768, changed = 2048;
@@ -392,8 +525,9 @@ TEST(ServerBenchmarks, DISABLED_IncrementalSave) {
 		measureSave("worker serialization", copies, changed, [&] {
 			IncrementalSave batch;
 			select(batch);
-			for (auto object : batch.updates)
-				serialize(object);
+			const int end = batch.updates.size();
+			for (int i = 0; i < end; ++i)
+				serialize(batch.updates.getUnsafe(i));
 			return batch.updates.size();
 		});
 		measureSave("delta selection", copies, changed, [&] {
@@ -402,16 +536,9 @@ TEST(ServerBenchmarks, DISABLED_IncrementalSave) {
 			return batch.updates.size();
 		});
 		measureSave("full selection", copies, changed, [&] {
-			ArrayList<DistributedObject*> updates(total);
-			ArrayList<DistributedObject*> deletions;
-			auto iterator = fixture.directory.getObjectHashTable().iterator();
-			while (iterator.hasNext()) {
-				auto object = iterator.getNextValue()->getStub();
-				if (object->_isMarkedForDeletion())
-					deletions.emplace(object);
-				else if (object->_isUpdated() && object->isPersistent())
-					updates.emplace(object);
-			}
+			ArrayList<DistributedObject*> updates, deletions, retired;
+			FullSave batch{updates, deletions, retired};
+			batch.collect(fixture.directory, 15000, false, nullptr, [](int, auto) {});
 			return updates.size() + deletions.size();
 		});
 	}

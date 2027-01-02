@@ -100,12 +100,21 @@ bool CloseObjectsVector::contains(const Reference<TreeEntry*>& o) const {
 	return ret;
 }
 
+void CloseObjectsVector::invalidateRegistrations() {
+	// All writers hold mutex. Disable snapshots rather than wrap the
+	// revision and accidentally validate a suspended reader's old copy.
+	const auto revision = registrationRevision.load(std::memory_order_relaxed);
+	if (revision != UINT32_MAX)
+		registrationRevision.store(revision + 1, std::memory_order_release);
+}
+
 void CloseObjectsVector::removeAll(int newSize, int newIncrement) {
 	// Last-reference destruction can call back into the world. Retire the
 	// references after the receiver lists are cleared and the lock is free.
 	SortedVector<Reference<TreeEntry*>> removed;
 	std::lock_guard<ReadWriteLock> locker(mutex);
 
+	invalidateRegistrations();
 	removed = std::move(objects);
 	objects.removeAll(newSize, newIncrement);
 
@@ -137,6 +146,7 @@ Reference<TreeEntry*> CloseObjectsVector::removeLocked(int index) {
 	// Use the registered mask even if the object has changed flags since
 	// insertion. Never leave a raw receiver behind when its reference goes.
 	const auto& ref = objects.get(index);
+	invalidateRegistrations();
 	if (!receiverMasks.empty()) {
 		dropReceiver(ref, receiverMasks[index]);
 		receiverMasks.erase(receiverMasks.begin() + index);
@@ -278,6 +288,7 @@ int CloseObjectsVector::putEntry(TreeEntry* entry, Reference<TreeEntry*>* movabl
 
 	if (index < objects.size() && objects.getUnsafe(index).get() == entry) {
 		if (!receiverMasks.empty() && receiverMasks[index] != flags) {
+			invalidateRegistrations();
 			const uint8 oldFlags = receiverMasks[index];
 			dropReceiver(entry, oldFlags & ~flags);
 			putReceiver(entry, flags & ~oldFlags);

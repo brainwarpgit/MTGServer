@@ -3,11 +3,13 @@
 #include "server/zone/managers/combat/DefenderHitList.h"
 #include "server/zone/objects/creature/CreatureObject.h"
 #include "server/zone/packets/object/CombatAction.h"
+#include "server/zone/packets/object/CombatSpam.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <future>
 #include <memory>
 #include <stdexcept>
@@ -238,5 +240,127 @@ TEST(ServerBenchmarks, DISABLED_CombatActionPacket) {
 	}
 	std::sort(samples.begin(), samples.end());
 	std::printf("CombatAction (20 hits) median %.2f ns/op\n", samples[5]);
+}
+
+TEST(AreaCombatTest, RetainsDefenderAndPreservesSparseHitBytes) {
+	class Defender : public CreatureObject {
+	public:
+		mutable uint32 referencesDuringRead = 0;
+
+		byte getPosture() const override {
+			referencesDuringRead = const_cast<Defender*>(this)->getReferenceCount();
+			return 5;
+		}
+	};
+
+	auto attacker = target(101);
+	Reference<Defender*> defender = new Defender();
+	defender->_setObjectID(0x1122334455667788ULL);
+	defender->initializeContainerObjectsMap();
+	DefenderHitList missing, hit;
+	hit.setDefender(defender);
+	hit.setHit(0x181);
+	hit.setHitLocation(4);
+	hit.setInitialDamage(525);
+	SortedVector<DefenderHitList*> hits;
+	hits.add(nullptr);
+	hits.add(&missing);
+	hits.add(&hit);
+
+	const auto before = defender->getReferenceCount();
+	CombatAction action(attacker, hits, 1234, 2, 999);
+	EXPECT_GT(defender->referencesDuringRead, before);
+	EXPECT_EQ(before, defender->getReferenceCount());
+
+	StandaloneObjectControllerMessage expected(101, 0x1B, 0xCC);
+	expected.insertInt(1234);
+	expected.insertLong(101);
+	expected.insertLong(999);
+	expected.insertByte(0);
+	expected.insertByte(2);
+	expected.insertByte(0);
+	expected.insertShort(3); // Ordinals include skipped slots.
+	expected.insertLong(0x1122334455667788ULL);
+	expected.insertByte(5);
+	expected.insertByte(0x81);
+	expected.insertByte(0);
+	expected.insertByte(4);
+	expected.insertByte(13); // Initial damage is a single byte on the wire.
+	ASSERT_EQ(expected.size(), action.size());
+	EXPECT_EQ(0, std::memcmp(expected.getBuffer(), action.getBuffer(), action.size()));
+}
+
+TEST(AreaCombatTest, StopsAfterWritingSlotTwentyAndSkipsMissingSlots) {
+	auto attacker = target(101);
+	auto defender = target(102);
+	DefenderHitList hit;
+	hit.setDefender(defender);
+	for (bool missing : {false, true}) {
+		SortedVector<DefenderHitList*> hits;
+		for (int i = 1; i <= 21; ++i)
+			hits.add(i == 20 && missing ? nullptr : &hit);
+		CombatAction packet(attacker, hits, 1234, 1, 999);
+		ASSERT_EQ(49 + 20 * 15, packet.size());
+		EXPECT_EQ(missing ? 21 : 20, packet.parseShort(49 + 19 * 15));
+	}
+}
+
+template<class Encode>
+void measureEncoding(const char* label, int count, int expectedBytes, Encode encode) {
+	std::array<double, 11> samples;
+	for (int trial = -1; trial < int(samples.size()); ++trial) {
+		int bytes = 0;
+		auto start = steady_clock::now();
+		for (int i = 0; i < count; ++i)
+			bytes += encode();
+		auto elapsed = duration<double, std::nano>(steady_clock::now() - start).count();
+		ASSERT_EQ(count * expectedBytes, bytes);
+		if (trial >= 0)
+			samples[trial] = elapsed / count;
+	}
+	std::sort(samples.begin(), samples.end());
+	std::printf("Combat encoding %s median %.2f ns/op\n", label, samples[5]);
+}
+
+TEST(ServerBenchmarks, DISABLED_CombatEncoding) {
+	Reference<CreatureObject*> attacker = new CreatureObject();
+	attacker->_setObjectID(123456);
+	attacker->initializeContainerObjectsMap();
+	Reference<CreatureObject*> defender = new CreatureObject();
+	defender->_setObjectID(456789);
+	defender->initializeContainerObjectsMap();
+	measureEncoding("animation", 12000, 51, [&] {
+		return CombatAction(attacker.get(), 1234).size();
+	});
+	measureEncoding("direct", 12000, 62, [&] {
+		return CombatAction(attacker.get(), defender.get(), 1234, 1, 999L).size();
+	});
+
+	std::array<DefenderHitList, 20> hits;
+	std::array<Reference<CreatureObject*>, 20> targets;
+	SortedVector<DefenderHitList*> list;
+	for (int i = 0; i < 20; ++i) {
+		targets[i] = new CreatureObject();
+		targets[i]->_setObjectID(0x1122334400000000ULL + i);
+		targets[i]->initializeContainerObjectsMap();
+		hits[i].setDefender(targets[i]);
+		hits[i].setInitialDamage(i * 27);
+		hits[i].setHitLocation(i % 9);
+		hits[i].setHit(i % 4);
+		list.add(&hits[i]);
+		const int n = i + 1;
+		if (n == 1 || n == 8 || n == 20)
+			measureEncoding(n == 1 ? "list-1" : n == 8 ? "list-8" : "list-20", 24000 / n, 49 + 15 * n, [&] {
+				return CombatAction(attacker, list, 1234, 1, 999).size();
+			});
+	}
+	const String file = "cbt_spam", word = "attack_hit";
+	measureEncoding("spam", 12000, 67 + file.length() + word.length(), [&] {
+		return CombatSpam(attacker, defender, defender, nullptr, 512, file, word, 1).size();
+	});
+	const UnicodeString text = "Custom combat message";
+	measureEncoding("unicode", 12000, 67 + 2 * text.length(), [&] {
+		return CombatSpam(defender, text, 1).size();
+	});
 }
 } // namespace

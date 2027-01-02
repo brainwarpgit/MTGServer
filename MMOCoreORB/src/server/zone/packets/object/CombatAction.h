@@ -5,18 +5,23 @@
 #ifndef COMBATACTION_H_
 #define COMBATACTION_H_
 
+#include <cstring>
 #include "StandaloneObjectControllerMessage.h"
 #include "server/zone/managers/combat/DefenderHitList.h"
 
 class CombatAction : public StandaloneObjectControllerMessage {
+	// The 26-byte controller header precedes 23 fixed action bytes.
+	// Simple actions add a count and optionally one 11-byte target.
+	// Area actions instead append a 15-byte record per hit.
+	static constexpr int actionBytes = 26 + 23;
+	static constexpr int hitBytes = 15;
 	int defenderSize;
-
 
 public:
 	// set the new posture of attacker and defender BEFORE constructing a CombatAction
 
 	CombatAction(CreatureObject* attacker, TangibleObject* defender, uint32 animcrc, uint8 hit, uint8 trails, long weaponID = 0) :
-			StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
+			Stream(actionBytes + 2 + 11, 0), StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
 
 		insertInt(animcrc);
 
@@ -41,7 +46,7 @@ public:
 	}
 
 	CombatAction(CreatureObject* attacker, uint32 animcrc) :
-			StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
+			Stream(actionBytes + 2, 0), StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
 		insertInt(animcrc);
 
 		insertLong(attacker->getObjectID());
@@ -56,7 +61,7 @@ public:
 	}
 
 	CombatAction(CreatureObject* attacker, uint32 animcrc, long weaponID) :
-			StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
+			Stream(actionBytes + 2, 0), StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
 		insertInt(animcrc);
 
 		insertLong(attacker->getObjectID());
@@ -72,7 +77,7 @@ public:
 
 
 	CombatAction(TangibleObject* attacker, CreatureObject* defender, uint32 animcrc, uint8 hit, long wpnID = 0) :
-			StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
+			Stream(actionBytes + 2 + 11, 0), StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
 			insertInt(animcrc);
 
 			insertLong(attacker->getObjectID());
@@ -94,7 +99,7 @@ public:
 
 	CombatAction(CreatureObject* attacker, CreatureObject* defender,
 			uint32 animcrc,uint8 hit, long wpnID) :
-			StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
+			Stream(actionBytes + 2 + 11, 0), StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC) {
 		insertInt(animcrc);
 
 		insertLong(attacker->getObjectID());
@@ -114,7 +119,7 @@ public:
 	}
 
 	CombatAction(TangibleObject* attacker, const SortedVector<DefenderHitList*>& targetDefenders, uint32 animcrc, uint8 trails, long weaponID) :
-		StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC, true) {
+		Stream(actionBytes + hitBytes * Math::min(20, targetDefenders.size()), 0), StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC, true) {
 
 		insertInt(animcrc);
 		insertLong(attacker->getObjectID());
@@ -136,19 +141,26 @@ public:
 				continue;
 			}
 
-			TangibleObject* defender = hitList->getDefender();
+			// Hold the resolved weak reference until this record is complete.
+			auto defender = hitList->getDefender();
 
 			if (defender == nullptr) {
 				continue;
 			}
 
-			insertShort(i + 1);
-			insertLong(defender->getObjectID());
-			insertByte((defender->isCreatureObject() ? defender->asCreatureObject()->getPosture() : 0x00));
-			insertByte(hitList->getHit());
-			insertByte(0); // clientEffectID
-			insertByte(hitList->getHitLocation());
-			insertByte(hitList->getInitialDamage());
+			// Append one record instead of growing the stream for each
+			// field. Native byte order matches insertShort and insertLong.
+			const uint16 ordinal = i + 1;
+			const uint64 id = defender->getObjectID();
+			uint8 record[hitBytes];
+			std::memcpy(record, &ordinal, sizeof(ordinal));
+			std::memcpy(record + sizeof(ordinal), &id, sizeof(id));
+			record[10] = defender->isCreatureObject() ? defender->asCreatureObject()->getPosture() : 0;
+			record[11] = hitList->getHit();
+			record[12] = 0; // clientEffectID
+			record[13] = hitList->getHitLocation();
+			record[14] = hitList->getInitialDamage();
+			writePrimitive(record);
 
 			if (i == 19) {
 				return;

@@ -26,6 +26,10 @@ class CloseObjectsVector : public Object {
 	VectorMap<uint32, SortedVector<server::zone::TreeEntry*> > messageReceivers;
 
 	std::atomic<uint32> count{0};
+	// A mover can reuse positive membership checks until an entry leaves
+	// or changes its receiver flags. Insertions alone preserve those hits.
+	std::atomic<uint32> registrationRevision{0};
+	void invalidateRegistrations();
 
 	// Parallel to objects, in pointer order. An empty mask vector means
 	// every entry is untyped. All mutations share the object-list lock.
@@ -52,6 +56,8 @@ public:
 		//MAXTYPES = 1 << 31,
 		SIZE = 7
 	};
+
+	class RegistrationSnapshot;
 
 	CloseObjectsVector();
 
