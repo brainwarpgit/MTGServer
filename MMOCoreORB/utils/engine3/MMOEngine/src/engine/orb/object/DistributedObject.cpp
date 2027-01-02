@@ -4,11 +4,25 @@
 */
 
 #include "engine/core/Core.h"
+#include "engine/core/TaskWorkerThread.h"
 #include "engine/orb/messages/DOBServiceClient.h"
 
 #include "DistributedObject.h"
 
 #include "engine/orb/db/DOBObjectManager.h"
+#include "engine/orb/db/IncrementalSave.h"
+
+// Only paused task workers can transfer their lists safely to the saver.
+// Other threads (including Core) must leave the authoritative directory scan on.
+static TaskWorkerThread* saveWorker() {
+	auto thread = Thread::getCurrentThread();
+	auto worker = thread ? thread->asTaskWorkerThread() : nullptr;
+	if (worker && worker->doBlockWorkerDuringSave() && worker->getCurrentTask())
+		return worker;
+
+	IncrementalSave::requestFullScan();
+	return nullptr;
+}
 
 DistributedObject::DistributedObject() : Object(), _objectID(0), _objectBroker(nullptr),
 	_deletedFromDatabase(false) {
@@ -69,15 +83,8 @@ DistributedObject::UpdatedHelper& DistributedObject::UpdatedHelper::operator=(bo
 	if (!enabled)
 		return *this;
 
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread) {
-		Logger::console.warning("null current thread in managed object updated mark");
-
-		return *this;
-	}
-
-	thread->addModifiedObject(obj);
+	if (auto worker = saveWorker())
+		worker->addModifiedObject(obj);
 
 	return *this;
 }
@@ -95,15 +102,8 @@ DistributedObject::DeleteHelper& DistributedObject::DeleteHelper::operator=(bool
 	if (!enabled)
 		return *this;
 
-	auto thread = Thread::getCurrentThread();
-
-	if (!thread) {
-		Logger::console.warning("null current thread in managed object delete mark");
-
-		return *this;
-	}
-
-	thread->addDeleteFromDatabaseObject(obj);
+	if (auto worker = saveWorker())
+		worker->addDeleteFromDatabaseObject(obj);
 
 	return *this;
 }

@@ -11,6 +11,7 @@
 #include "server/zone/managers/ship/ShipManager.h"
 #include "server/zone/objects/scene/SceneObject.h"
 #include "server/zone/objects/ship/ShipObject.h"
+#include "server/zone/objects/ship/ShipVisibilityRange.h"
 #include "server/zone/objects/ship/components/ShipComponent.h"
 #include "server/zone/objects/ship/components/ShipEngineComponent.h"
 #include "server/zone/objects/ship/components/ShipWeaponComponent.h"
@@ -2329,15 +2330,7 @@ int ShipObjectImplementation::getReceiverFlags() const {
 }
 
 float ShipObjectImplementation::getOutOfRangeDistance(uint64 specialRangeID) {
-	if (specialRangeID > 0) {
-		auto pilot = getPilot();
-
-		if (pilot != nullptr && pilot->isMissionRangeObject(specialRangeID)) {
-			return ZoneServer::SPACESTATIONRANGE;
-		}
-	}
-
-	return ZoneServer::SPACECLOSEOBJECTRANGE;
+	return server::zone::shipVisibilityRange(specialRangeID > 0 ? getPilot() : nullptr, specialRangeID);
 }
 
 float ShipObjectImplementation::getInRangeDistance(bool lightUpdate) {

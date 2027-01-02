@@ -1023,6 +1023,7 @@ String ObjectManager::getInfo() {
 
 void ObjectManager::onUpdateModifiedObjectsToDatabase(int flags) {
 	galaxyId = -1;
+	charactersSaved = nullptr;
 
 	if (server != nullptr && server->getZoneServer() != nullptr) {
 		galaxyId = server->getZoneServer()->getGalaxyID();
@@ -1041,6 +1042,7 @@ void ObjectManager::onUpdateModifiedObjectsToDatabase(int flags) {
 		if (swgRealmsAPI != nullptr) {
 			String errorMessage;
 			if (!swgRealmsAPI->beginCharactersCommitBlocking(galaxyId, errorMessage)) {
+				galaxyId = -1;
 				error("Failed to begin character commit: " + errorMessage);
 			}
 		}
@@ -1133,8 +1135,9 @@ void ObjectManager::stopUpdateModifiedObjectsThreads() {
 }
 
 void ObjectManager::shutdown() {
-	stopUpdateModifiedObjectsThreads();
+	// The master must finish any pending commit before its workers are freed.
 	CommitMasterTransactionThread::instance()->shutdown();
+	stopUpdateModifiedObjectsThreads();
 	databaseManager->closeDatabases();
 	databaseManager->finalizeInstance();
 	databaseManager = nullptr;

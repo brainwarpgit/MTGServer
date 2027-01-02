@@ -8,7 +8,7 @@
 
 #include "engine/engine.h"
 
-#include "system/thread/atomic/AtomicBoolean.h"
+#include "SaveWorkerSignal.h"
 #include "DOBObjectManager.h"
 
 namespace engine {
@@ -23,18 +23,9 @@ namespace engine {
 		int endOffset;
 		int threadId;
 
-		Mutex blockMutex;
-		Condition waitCondition;
-		Condition finishedWorkCondition;
-		Condition waitMasterTransaction;
-
-		AtomicBoolean copyRAMFinished;
-		AtomicBoolean doRun;
-		AtomicBoolean working;
-		AtomicBoolean finishedCommiting;
-		AtomicBoolean waitingToCommit;
-		AtomicBoolean waitingToStart;
-		AtomicBoolean loadedDBHandles;
+		SaveWorkerSignal signal;
+		bool loadedDBHandles = false;
+		bool hasWork = false;
 
 		engine::db::berkeley::Transaction* transaction;
 
@@ -69,64 +60,27 @@ namespace engine {
 		}
 
 		inline void stopWork() {
-			doRun = false;
-
-			signalCopyFinished();
-
-			waitFinishedWork();
-
+			signal.submit(SaveWorkerSignal::Job::Stop);
 			join();
 		}
 
-		inline void setRAMCopyFinished(bool val) {
-			copyRAMFinished = val;
-		}
-
-		inline bool hasFinishedCommiting() const {
-			return finishedCommiting;
-		}
-
-		inline void signalMasterTransactionFinish() {
-			blockMutex.lock();
-
-			waitMasterTransaction.broadcast(&blockMutex);
-
-			blockMutex.unlock();
-		}
-
-		inline void signalCopyFinished() {
-			blockMutex.lock();
-
-			setRAMCopyFinished(true);
-
-			waitCondition.broadcast(&blockMutex);
-
-			blockMutex.unlock();
-		}
-
 		inline void signalActivity() {
-			blockMutex.lock();
-
-			working = true;
-
-			waitCondition.broadcast(&blockMutex);
-
-			blockMutex.unlock();
+			signal.submit(SaveWorkerSignal::Job::Copy);
 		}
 
 		inline void waitFinishedWork() {
-			blockMutex.lock();
+			signal.waitIdle();
+		}
 
-			while (doRun && waitingToStart && objectsToUpdate != nullptr) {
-				waitCondition.broadcast(&blockMutex);
-				blockMutex.unlock();
-				blockMutex.lock();
-			}
+		// The master calls this after all copies have finished, one worker at
+		// a time. Each worker commits on its own thread-local database handle.
+		inline bool commitAndWait() {
+			if (!hasWork)
+				return false;
 
-			if (working)
-				finishedWorkCondition.wait(&blockMutex);
-
-			blockMutex.unlock();
+			signal.submit(SaveWorkerSignal::Job::Commit);
+			signal.waitIdle();
+			return true;
 		}
 	};
 

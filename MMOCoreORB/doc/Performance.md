@@ -5,7 +5,7 @@
 Configure Core3 with `COMPILE_TESTS=ON`. CMake builds Engine3 from `MMOCoreORB/utils/engine3/MMOEngine` in the same checkout. Regenerate IDL and reconfigure CMake after pulling new test files or updating the engine headers. Rebuild Core3 and Engine3 together. Run the commands from the test server's `MMOCoreORB/bin` directory.
 
 ```sh
-./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*'
+./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*'
 ./core3 runUnitTests --gtest_also_run_disabled_tests --gtest_filter='ServerBenchmarks.*:MovementInventory.DISABLED_BenchmarkCount'
 ```
 
@@ -13,7 +13,7 @@ The first command checks that a burst of 1,000 queued tasks runs in order, repea
 
 The regression suite also checks concurrent ordered submissions, nested transfers, inventory exclusions, world-area cache invalidation, packet order, cumulative ACKs across sequence wrap and cleanup.
 
-The second command runs the opt-in benchmarks. Individual operation benchmarks report the median of 11 samples. The planet test prints each paired trial. Use identical compiler settings, allocator, CPU placement and configuration for comparisons. Keep the machine idle and alternate the order of builds. Run the benchmark command separately from the regression tests to avoid interference from other fixtures.
+The second command runs the opt-in benchmarks. Most individual benchmarks report the median of 11 samples. The commit wait test uses five samples and the garbage collection test runs one sequence per process. The planet test prints each paired trial. Use identical compiler settings, allocator, CPU placement and configuration for comparisons. Keep the machine idle and alternate the order of builds. Run the benchmark command separately from the regression tests to avoid interference from other fixtures.
 
 | Output | What one operation measures |
 |---|---|
@@ -27,7 +27,7 @@ The second command runs the opt-in benchmarks. Individual operation benchmarks r
 | Ordered burst | Submit 4,096 prebuilt tasks behind a gated first task, then run them on one worker. The total includes submission and handoff through a final completion task. |
 | Planet workers | Compare one and two workers on named Engine3 queues with the same movement and target search workload. |
 
-These timings isolate CPU costs. Validate player impact under a repeatable workload by comparing p95 and p99 movement receipt-to-send time, task queue delays, AI lateness, memory and CPU per completed action. Include quiet periods and bursts above the usual queue depth.
+These timings isolate individual operations, including waiting time where indicated. Validate player impact under a repeatable workload by comparing p95 and p99 movement receipt-to-send time, task queue delays, AI lateness, memory and CPU per completed action. Include quiet periods and bursts above the usual queue depth.
 
 ## Runtime diagnostics
 
@@ -167,3 +167,90 @@ The opt-in test creates one-worker and two-worker queues using the same Engine3 
 All six process pairs showed lower movement p99 with two workers. The diagnostic row uses three additional processes with `TaskManager.lockTimingSampleEvery = 1`. Lock acquisition time includes instrumentation and uncontended acquisitions. All other planet timings use the default disabled setting. Every measured burst checks session order, worker participation and visibility membership.
 
 This is a saturated queue test with spatial queries. It excludes real client traffic, full AI decisions, combat resolution and database saves. Keep the default worker count at one. To evaluate two workers on a busy test planet, set the corresponding startup property such as `Core3.Zone.ThreadsTatooine` to 2 before the zone is created. Compare movement receipt-to-send p99, AI lateness, save pauses, lock waits and session order under the same player workload before deployment.
+
+## Phase 3 measurements
+
+Compared with `292d957fd9` on `Core-rewrite`, the integrated build took **60.2% less time for a full space visibility scan**. The eight-target combat loop took **71.8% less time**. The biggest save improvements removed repeated waits from background work after the task manager had resumed. Full directory scans remain the default.
+
+These are separate measurements on a shared Linux x86-64 host. They cannot be added together or converted to a player capacity estimate. Core3 and the bundled Engine3 used Clang 23, C++14, jemalloc and `-O1 -DNDEBUG -march=native`. Runs alternated build order on the same CPUs. Unless specified otherwise, a value is the median of six process medians, each covering 11 timed samples. Intermediate builds isolate changes. The final integrated binary also ran all nine Phase 3 benchmarks.
+
+### World paths
+
+| Request | Phase 2 | Skip temporary work on open ground | Reuse mesh floor within one request | Final with movement first-hit check |
+|---|---:|---:|---:|---:|
+| Open ground, 1 endpoint | 341 ns | 222 ns | 226 ns | 227 ns |
+| Open ground, 8 endpoints | 1.185 µs | 0.836 µs | 0.841 µs | 0.842 µs |
+| Slope, 1 endpoint | 11.50 µs | 10.97 µs | 11.57 µs | 11.51 µs |
+| Slope, 8 endpoints | 92.17 µs | 88.34 µs | 30.21 µs | 29.94 µs |
+| Movement crossing a mesh boundary | 9.03 µs | 8.71 µs | 9.14 µs | 8.64 µs |
+
+The common single-destination case improved 33.5% on open ground. Timing on the slope stayed flat. Reusing a center floor probe helped when several destinations shared a mesh, reducing the eight-endpoint slope case by 67.5%. Current gameplay callers generally supply one destination. The cache expires when the request returns. Movement can now test whether a boundary exists without allocating collision records that the old caller left behind. The crossing timings overlap.
+
+Each of seven processes per version ran 20,000 open-ground requests or 2,000 slope or crossing requests per sample on CPU 13. The fixture uses a 128-entry ground zone and a sloped Detour mesh around a 16 m square obstruction. There is no planet manager, so the center probe uses the terrain fallback. The original crossing benchmark freed its temporary hits to allow repeated measurements.
+
+### Area and cone attacks
+
+| Operation | Phase 2 | Skip last yield and scope the lock | Add backoff after four stalled passes |
+|---|---:|---:|---:|
+| 1 target | 1,591 ns | 97 ns | 96 ns |
+| 8 targets | 2,098 ns | 601 ns | 592 ns |
+| 32 targets | 3,835 ns | 2,295 ns | 2,301 ns |
+| Empty passes during a 2 ms conflict | 1,477 | 1,525 | 26 |
+| Elapsed time during that conflict | 2,072 µs | 2,064 µs | 2,113 µs |
+| Encode a 20-hit packet | 2,303 ns | 2,275 ns | 2,277 ns |
+
+The attacker stays locked after the last target. A prolonged conflict now releases the attacker and requests a 25 µs sleep between failed passes. A separate 12-pair thread CPU check measured 2,075 → 229 µs of attacker CPU time, down 88.9%, with elapsed time increasing by 42 µs. Attacks remain synchronous. A permanently held defender lock can still delay completion. Passing hit lists by reference removed copies, but the packet timing difference was inconclusive.
+
+On CPUs 20 and 21 each sample used 5,000 traversals with real locks and a fixed callback, one contested traversal, or 3,000 packet encodes. This excludes damage calculations, line of sight and network delivery. Tests cover reverse traversal, positive damage per pass, caller-owned locks, exceptions and hit order.
+
+### Space visibility
+
+The original traversal missed all eight nearby visibility pairs in the octant test. The raw and managed range tests counted 7,722 results across the timed queries where the corrected traversal counted 134,057. Local comparisons therefore start with corrected geometry. The original full scan visited the entire tree and is a valid baseline.
+
+| Change measured in isolation | Before | After | Elapsed time |
+|---|---:|---:|---:|
+| Prune raw range queries against node boxes | 15.50 µs | 13.89 µs | −10.4% |
+| Prune managed range queries against node boxes | 15.75 µs | 14.27 µs | −9.4% |
+| Reuse the moving ship's pilot during a local scan | 77.28 µs | 32.02 µs | −58.6% |
+| Reuse the pilot during a full scan | 2.364 ms | 0.951 ms | −59.8% |
+| Return movers to children after 512 divider crossings | 14.56 µs | 6.08 µs | −58.2% |
+
+In a separate six-pair run against the integrated build, the 32,768-unit scan fell from **1.176 ms to 0.468 ms**. The local scan fell from **39.46 µs to 17.12 µs** against corrected geometry. Absolute timings varied with host load, so compare stages within the same run. The fixture used CPU 12, 4,096 entries, one pilot and nine mission IDs, with 512 local queries at radius 2,048 or 16 full queries per sample. It excludes packet delivery and close-object callbacks.
+
+Full scans still visit every entry because either object can extend the visibility range. The pilot is resolved again after callbacks, and each pair still checks current mission membership. Correctness checks compare both query overloads with exhaustive results across octants, dividers, all six zone faces and moving objects. They also verify reciprocal removal and mission changes.
+
+### Database saves
+
+The save fixture has 32,768 resident objects, 2,048 changed objects and four worker lists. Each object appears once or on all four lists. Times include selection, serialization with `ManagedObject::writeObject` and CRC calculation in a single process on CPU 22. They exclude task scheduling, database writes and disk latency.
+
+| Work per batch | Phase 2 | Deduplicate and validate | Reserve table space and check stale stubs first | Overall change |
+|---|---:|---:|---:|---:|
+| 1 record per change | 554 µs | 939 µs | 819 µs | +47.7% |
+| 4 records per change | 2,063 µs | 912 µs | 813 µs | −60.6% |
+
+Validation has a measurable cost when the input already contains one record per object. With four records the worker serializes each change once instead of four times. Measuring **selection only** on the final fixture, a full scan took 1,031 µs versus 230 µs for the single-record lists. With four records per change the comparison was 1,014 µs versus 264 µs. The full-scan comparison excludes garbage collection and reporting.
+
+| Background wait | Phase 2 | Phase 3 |
+|---|---:|---:|
+| Coordinator observing one simulated 1 ms commit | 500.14 ms | 1.15 ms |
+| Cleanup after 99 removals, 40 skips and one removal | 41 sleeps, 1,036.83 ms | 1 sleep, 25.14 ms |
+
+In a separate test with a **private Berkeley DB**, four real Engine3 workers copied 100 managed objects in nine jobs. Each run opened a fresh database on a memory-backed filesystem. The driver used each version's worker coordination loop, committed the parent transaction, ran a checkpoint and checked the saved data. Six alternating pairs gave these medians.
+
+| Four-worker full save stage | Phase 2 | Phase 3 |
+|---|---:|---:|
+| Full scan and copy | 5.73 ms | 5.66 ms |
+| Worker commits, parent commit and checkpoint | 2,001.04 ms | 3.95 ms |
+
+The scan and copy ranges overlapped. The background difference comes from eliminating four 500 ms polling delays. It does not imply two seconds less gameplay pause. Disk latency, SQL character updates and the live broker were outside this test.
+
+The simulated wait test compares the previous polling loop with the production worker signal. It uses three processes per version and five samples per process. Workers still commit serially on their owning threads. An explicitly positive `ObjectManager.databaseWatchThreadThrottle` adds that many milliseconds of delay after each active worker commits. The default is now zero. Cleanup counts successful removals and scanned candidates independently. Nonpositive intervals disable their respective throttle.
+
+#### Checking incremental saves on a test server
+
+1. Leave `ObjectManager.saveMode = 0` and `ObjectManager.saveDeltas = 0` for the normal full-scan path. A full scan writes changed persistent objects and pending deletes. It also identifies memory cleanup candidates.
+2. To compare worker records with the directory while continuing full saves, start a test server with `ObjectManager.saveMode = 1` and `ObjectManager.saveDeltas = 0`. Inspect the match and mismatch logs across saves, restarts, moves, trades, character changes and deletions. The comparison includes object identity and the final action. Changes outside participating task workers request a full scan.
+3. After a representative reload and recovery check, a positive `ObjectManager.saveDeltas` limits consecutive incremental saves on explicit delta requests. A value of 2 permits up to two between full scans. Startup, mismatches, explicit full saves, dumps and reports require full scans. A dump cannot establish agreement. Restore both properties to zero and restart to return to the default. These settings are read at startup or first use.
+4. Compare the logged task-manager stop wait, pause through release, scan and dispatch, per-worker copying, worker commit wait, master commit and checkpoint. Copying can overlap dispatch. Correlate the pause with movement p99 under the same load.
+
+The Linux recovery test writes serialized managed objects to a private Berkeley DB directory. It verifies a committed update, a modify-then-delete and an aborted update after reopening. Three separate process-interruption runs also recovered the last committed state after flushing an uncommitted write. An additional Engine3 integration check saved 100 objects, submitted eight copies of the same records, then ran delete-only and empty batches. A fresh process found the correct 65 updated objects and confirmed all 35 deletions. These checks bypass the live broker, SQL character store and production databases. They do not establish recovery from every storage failure or measure live save pauses.

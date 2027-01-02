@@ -11,6 +11,8 @@
 #include "server/zone/TreeNode.h"
 #include "Octree.h"
 #include "server/zone/objects/scene/SceneObject.h"
+#include "server/zone/objects/ship/ShipObject.h"
+#include "server/zone/objects/ship/ShipVisibilityRange.h"
 
 #define NO_ENTRY_REF_COUNTING
 
@@ -151,8 +153,12 @@ void Octree::inRange(TreeEntry* obj, float range) {
 
 	try {
 		if (closeObjects != nullptr) {
-			for (int i = 0; i < closeObjects->size(); i++) {
-				TreeEntry* o = closeObjects->get(i).castTo<TreeEntry*>();
+			// Removal shrinks the live vector. Keep the original order and
+			// retain entries across reciprocal visibility notifications.
+			Vector<ManagedReference<TreeEntry*>> previous;
+			closeObjects->safeCopyTo(previous);
+			for (int i = 0; i < previous.size(); i++) {
+				TreeEntry* o = previous.getUnsafe(i);
 				ManagedReference<TreeEntry*> objectToRemove = o;
 				ManagedReference<TreeEntry*> rootParent = o->getRootParent();
 
@@ -347,9 +353,9 @@ void Octree::_insert(const Reference<TreeNode*>& node, TreeEntry* obj) {
 		for (int i = node->objects.size() - 1; i >= 0; i--) {
 			TreeEntry* existing = node->getObject(i);
 
-			// We remove the Object from the Node if its not locked
-			// for crossing boundaries to add it to another Node
-			if (existing->isBounding()) {
+			// Leaf inserts can skip the split-plane check until subdivision.
+			if (existing->isBounding() || existing->isInArea(node) || (node == root && !node->testInsideOctree(existing))) {
+				existing->setBounding();
 				continue;
 			}
 
@@ -446,7 +452,7 @@ void Octree::_insert(const Reference<TreeNode*>& node, TreeEntry* obj) {
 	* of the boundaries, so we cannot put it into a lower node. It will be
 	* placed in this one regardless and locked.
 	*/
-	if (obj->isInArea(node)) {
+	if (obj->isInArea(node) || (node == root && !node->testInsideOctree(obj))) {
 		obj->setBounding();
 		node->addObject(obj);
 
@@ -511,12 +517,17 @@ void Octree::_insert(const Reference<TreeNode*>& node, TreeEntry* obj) {
 			}
 
 			_insert(node->nwNode2, obj);
-		} else {
+		} else if (obj->isInNE2Area(node)) {
 			if (node->neNode2 == nullptr) {
 				node->neNode2 = new TreeNode(node->dividerX, node->dividerY, node->dividerZ, node->maxX, node->maxY, node->maxZ, node);
 			}
 
 			_insert(node->neNode2, obj);
+		} else {
+			// Zone edges and zero-radius objects on a divider have no
+			// strict child quadrant. Keep them in this node.
+			obj->setBounding();
+			node->addObject(obj);
 		}
 
 #ifdef DEBUG_OCTREE
@@ -527,17 +538,6 @@ void Octree::_insert(const Reference<TreeNode*>& node, TreeEntry* obj) {
 
 		return;
 	}
-
-	/*
-	* If we reach here, the node has subnodes but the object didn’t classify
-	* into any child. This can happen due to FP edge cases or if the object
-	* conceptually spans multiple children. Fall back to keeping it in the
-	* current node and mark it as bounding so future rebalancing doesn’t
-	* endlessly try to push it down.
-
-	* No children nodes were created and we have only one data entry, so it can stay
-	* this way. Data can be Inserted, and the recursion is over.
-	*/
 
 	node->addObject(obj);
 
@@ -551,8 +551,31 @@ bool Octree::_update(const Reference<TreeNode*>& node, TreeEntry* obj) {
 		Logger::console.info(true) << "Octree::_update -- Line: 547 -- Poisition (" << obj->getPositionX() << "," << obj->getPositionZ() << "," << obj->getPositionY() << ")\n";
 	}
 
-	// Still in the same node square
-	if (node->testInsideOctree(obj)) {
+	// The root owns objects whose centers are on or inside the zone faces.
+	// Descending requires the whole extent to fit the child.
+	auto containsMover = [this, obj](TreeNode* candidate) {
+		if (candidate != root.get())
+			return candidate->testInsideOctree(obj);
+
+		const auto pos = obj->getPosition();
+		return pos.getX() >= candidate->minX && pos.getX() <= candidate->maxX &&
+			pos.getY() >= candidate->minY && pos.getY() <= candidate->maxY &&
+			pos.getZ() >= candidate->minZ && pos.getZ() <= candidate->maxZ;
+	};
+
+	if (containsMover(node)) {
+		// Once a mover clears a split plane it belongs in a child again.
+		// Otherwise every ship crossing the origin stays in the root forever.
+		if (node->hasSubNodes() && obj->isBounding() && !obj->isInArea(node)) {
+			const auto& pos = obj->getPosition();
+			if ((node != root || node->testInsideOctree(obj)) &&
+					pos.getX() != node->dividerX && pos.getY() != node->dividerY && pos.getZ() != node->dividerZ) {
+				ManagedReference<TreeEntry*> moving = obj;
+				node->removeObject(moving);
+				_insert(node, moving);
+			}
+		}
+
 		return true;
 	}
 
@@ -561,7 +584,7 @@ bool Octree::_update(const Reference<TreeNode*>& node, TreeEntry* obj) {
 	Reference<TreeNode*> currentNode = node->parentNode.get();
 
 	// Move up parent nodes until the object is in the square
-	while (currentNode != nullptr && !currentNode->testInsideOctree(obj)) {
+	while (currentNode != nullptr && !containsMover(currentNode)) {
 		currentNode = currentNode->parentNode.get();
 	}
 
@@ -634,6 +657,13 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 	float outOfRange = obj->getOutOfRangeDistance();
 	float outOfRangeSqr = Math::sqr(outOfRange);
 
+	// The mover is locked. Resolve the pilot slot once per scan, leaving
+	// mission membership and the other object's range live for every pair.
+	auto ship = dynamic_cast<ShipObject*>(obj);
+	const bool playerShip = ship != nullptr && ship->isPlayerShip();
+	Reference<CreatureObject*> pilot;
+	bool pilotResolved = false;
+
 	for (int i = 0; i < inRangeObjects.size(); ++i) {
 		try {
 			auto nearEntry = inRangeObjects.getUnsafe(i);
@@ -644,6 +674,7 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 
 			if (nearEntry == obj) {
 				if (closeObjectsVector != nullptr) {
+					pilotResolved = false;
 					obj->addInRangeObject(obj, false);
 				}
 
@@ -665,14 +696,23 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 			float distanceSqr = (dX*dX + dY*dY + dZ*dZ);
 
 			if (distanceSqr > outOfRangeSqr) {
-				float entryOutOfRange = Math::max(obj->getOutOfRangeDistance(nearEntry->getObjectID()), nearEntry->getOutOfRangeDistance(objectID));
+				const auto nearID = nearEntry->getObjectID();
+				if (playerShip && !pilotResolved) {
+					pilot = ship->getPilot();
+					pilotResolved = true;
+				}
+
+				const float moverRange = playerShip ? shipVisibilityRange(pilot, nearID) : obj->getOutOfRangeDistance(nearID);
+				const float entryOutOfRange = Math::max(moverRange, nearEntry->getOutOfRangeDistance(objectID));
 
 				if (distanceSqr > (entryOutOfRange * entryOutOfRange)) {
 					continue;
 				}
 			}
 
+			// Callbacks may change the occupant even while we hold the ship lock.
 			if (closeObjectsVector != nullptr) {
+				pilotResolved = false;
 #ifdef DEBUG_SAFE_IN_RANGE
 				if (Octree::doLog()) {
 					SceneObject* nearSceneO = cast<SceneObject*>(nearEntry);
@@ -683,6 +723,7 @@ void Octree::safeInRange(TreeEntry* obj, float range) {
 			}
 
 			if (nearEntry->getCloseObjects() != nullptr) {
+				pilotResolved = false;
 				nearEntry->addInRangeObject(obj, false);
 			}
 		} catch (...) {
@@ -770,7 +811,7 @@ void Octree::copyObjects(const Reference<TreeNode*>& node, float x, float y, flo
 		bool checkWest = node->testInRangeWest(x, range);
 		bool checkEast = node->testInRangeEast(x, range);
 
-		if (checkTop) {
+		if (checkBottom) {
 			if (checkNorth) {
 				if (checkWest && node->nwNode != nullptr)
 					copyObjects(node->nwNode, x, y, z, range, objects);
@@ -786,7 +827,7 @@ void Octree::copyObjects(const Reference<TreeNode*>& node, float x, float y, flo
 			}
 		}
 
-		if (checkBottom) {
+		if (checkTop) {
 			if (checkNorth) {
 				if (checkWest && node->nwNode2 != nullptr)
 					copyObjects(node->nwNode2, x, y, z, range, objects);
@@ -833,7 +874,7 @@ void Octree::copyObjects(const Reference<TreeNode*>& node, float x, float y, flo
 		bool checkWest = node->testInRangeWest(x, range);
 		bool checkEast = node->testInRangeEast(x, range);
 
-		if (checkTop) {
+		if (checkBottom) {
 			if (checkNorth) {
 				if (checkWest && node->nwNode != nullptr)
 					copyObjects(node->nwNode, x, y, z, range, objects);
@@ -849,7 +890,7 @@ void Octree::copyObjects(const Reference<TreeNode*>& node, float x, float y, flo
 			}
 		}
 
-		if (checkBottom) {
+		if (checkTop) {
 			if (checkNorth) {
 				if (checkWest && node->nwNode2 != nullptr)
 					copyObjects(node->nwNode2, x, y, z, range, objects);
@@ -1041,7 +1082,7 @@ int Octree::_inRange(const Reference<TreeNode*>& node, float x, float y, float z
 			Logger::console.info(true) << "_inRange-5 is check if object #" << i << " is in range. Node: " << node->toStringData();
 		}
 
-		if (treeEntry->isInRange(x, y, z)) {
+		if (treeEntry->containsPoint(x, y, z)) {
 			++count;
 			objects.put(treeEntry);
 		}

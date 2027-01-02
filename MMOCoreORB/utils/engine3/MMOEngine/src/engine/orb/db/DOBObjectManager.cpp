@@ -12,6 +12,7 @@
 #ifndef DOBOBJECTMANAGER_CPP_
 #define DOBOBJECTMANAGER_CPP_
 
+#include <algorithm>
 #include <cstddef>
 #include <sstream>
 #include <iomanip>
@@ -31,6 +32,7 @@
 #include "engine/service/proto/BaseProtocol.h"
 
 #include "engine/core/ManagedObject.h"
+#include "IncrementalSave.h"
 
 #include "engine/orb/control/ObjectBrokerDirector.h"
 #include "engine/orb/control/ObjectBrokerAgent.h"
@@ -97,7 +99,7 @@ DOBObjectManager::DOBObjectManager() : Logger("ObjectManager") {
 	DOB::INITIALUPDATEMODIFIEDOBJECTSTHREADS = Core::getIntProperty("ObjectManager.initialUpdateModifiedObjectsThreads", DOB::INITIALUPDATEMODIFIEDOBJECTSTHREADS);
 	DOB::MAXOBJECTSTOUPDATEPERTHREAD = Core::getIntProperty("ObjectManager.maxObjectsToUpdatePerThread", DOB::MAXOBJECTSTOUPDATEPERTHREAD);
 	DOB::MIN_UPDATE_THREADS = Core::getIntProperty("ObjectManager.minUpdateThreads", DOB::MIN_UPDATE_THREADS);
-	DOB::MAX_UPDATE_THREADS = Core::getIntProperty("ObjectManager.maxUpdateThreads", DOB::MAX_UPDATE_THREADS);
+	DOB::MAX_UPDATE_THREADS = std::max(1, Core::getIntProperty("ObjectManager.maxUpdateThreads", DOB::MAX_UPDATE_THREADS));
 	UPDATETODATABASETIME = Core::getIntProperty("ObjectManager.updateToDatabaseTime", UPDATETODATABASETIME);
 	dumpLastModifiedTraces = Core::getIntProperty("ObjectManager.trackLastUpdatedTrace", 0);
 
@@ -288,7 +290,9 @@ int DOBObjectManager::commitUpdatePersistentObjectToDB(DistributedObject* object
 			} else {
 				delete objectData;
 
+				IncrementalSave::requestFullScan();
 				error() << "unknown database id of objectID 0x" << hex << oid;
+				return 1;
 			}
 		}
 	} catch (...) {
@@ -385,14 +389,6 @@ DOBObjectManager::UpdateCollection DOBObjectManager::collectModifiedObjectsFromT
 		}
 	};
 
-	auto mainThread = Core::getCoreInstance();
-
-	if (mainThread != nullptr) {
-		addUniqueObjects(mainThread, uniqueModifiedObjectValues, uniqueDeletedFromDbObjectValues, collection);
-	} else {
-		warning("No main core instance found for save event");
-	}
-
 	for (const auto& entry : lockers) {
 		if (entry.second != nullptr) {
 			addUniqueObjects(entry.second, uniqueModifiedObjectValues, uniqueDeletedFromDbObjectValues, collection);
@@ -422,7 +418,8 @@ void DOBObjectManager::updateModifiedObjectsToDatabase(int flags) {
 		<< ((flags & SAVE_JSON) ? " with ram json dump" : "");
 
 	const static int saveMode = Core::getIntProperty("ObjectManager.saveMode", 0);
-	const static uint32 saveDeltas = Core::getIntProperty("ObjectManager.saveDeltas", 0);
+	const static int saveDeltas = Core::getIntProperty("ObjectManager.saveDeltas", 0);
+	const static bool alwaysReport = Core::getIntProperty("ObjectManager.AlwaysReportTopInRam", 0);
 
 	Vector<DistributedObject*> objectsToUpdate;
 	Vector<DistributedObject*> objectsToDelete;
@@ -447,6 +444,8 @@ void DOBObjectManager::updateModifiedObjectsToDatabase(int flags) {
 
 	UniqueReference<Vector<Pair<Locker*, TaskWorkerThread*>>*> lockers(Core::getTaskManager()->blockTaskManager());
 
+	Timer paused;
+	paused.start();
 	info(true) << "waited for task manager to stop for " << nsToString(stopWaitTimer.stop());
 
 	Locker _locker(this);
@@ -473,17 +472,38 @@ void DOBObjectManager::updateModifiedObjectsToDatabase(int flags) {
 
 	auto collection = collectModifiedObjectsFromThreads(*lockers, flags);
 
-	if (!(flags & SAVE_FULL) && saveMode && (saveDeltaCount++ < saveDeltas)) {
+	const bool requireScan = saveMode && IncrementalSave::takeFullScanRequest();
+	const bool fullRequested = alwaysReport || (flags & (SAVE_FULL | SAVE_REPORT | SAVE_DUMP | SAVE_JSON));
+	if (saveMode && rootBroker && (flags & SAVE_DELTA) && !fullRequested && !requireScan &&
+			IncrementalSave::canUseDelta(saveDeltas, saveCount, saveDeltaCount)) {
 		info("running delta update", true);
-
+		++saveDeltaCount;
 		executeDeltaUpdateThreads(collection, transaction, flags);
 	} else {
-		info("running full update", true);
+		info(true) << "running full update" << (requireScan ? " (change outside worker lists)" : "");
 
-		executeUpdateThreads(&objectsToUpdate, &objectsToDelete,
-                                 objectsToDeleteFromRAM, transaction, flags);
+		// Capture the proposed operations before any worker clears a dirty flag.
+		// Dumps include historical deletions, so they cannot validate a delta.
+		const bool verify = saveMode && !(flags & SAVE_DUMP);
+		IncrementalSave shadow;
+		if (verify)
+			shadow.collect(localObjectDirectory, collection);
 
-		saveDeltaCount = 0;
+		executeUpdateThreads(&objectsToUpdate, &objectsToDelete, objectsToDeleteFromRAM, transaction, flags);
+
+		saveDeltaCount = verify ? 0 : -1;
+		if (verify) {
+			if (shadow.matches(objectsToUpdate, objectsToDelete)) {
+				info(true) << "save lists matched full scan for " << shadow.updates.size() << " updates and "
+					<< shadow.deletions.size() << " deletes";
+			} else {
+				// A subsequent full scan must agree before another delta is safe.
+				saveDeltaCount = -1;
+				warning() << "save lists differed from full scan, forcing another full save. Worker lists had "
+					<< shadow.updates.size() << " updates and " << shadow.deletions.size()
+					<< " deletes, full scan had " << objectsToUpdate.size() << " updates and " << objectsToDelete.size() << " deletes";
+			}
+		}
 	}
 
 #ifdef WITH_STM
@@ -493,8 +513,7 @@ void DOBObjectManager::updateModifiedObjectsToDatabase(int flags) {
 
 	Core::getTaskManager()->unblockTaskManager(lockers);
 
-	info(true) << "copied objects into ram in "
-	       << copyTime << " ms";
+	info(true) << "task manager paused for " << paused.stopMs() << " ms, including " << copyTime << " ms for selection and copying";
 
 	if (flags & SAVE_FULL && flags & (SAVE_DUMP | SAVE_JSON)) {
 		Time startTime;
@@ -516,16 +535,21 @@ void DOBObjectManager::updateModifiedObjectsToDatabase(int flags) {
 		}
 	}
 
-	CommitMasterTransactionThread::instance()->startWatch(transaction, &updateModifiedObjectsThreads,
-			updateModifiedObjectsThreads.size(), objectsToDeleteFromRAM);
-
 #ifndef WITH_STM
 	_locker.release();
 #endif
 
-	onUpdateModifiedObjectsToDatabase(flags); //this might cause some chars to remain dirty in sql until next save, but we dont care
+	// Prepare the character snapshot before a fast commit can consume it.
+	// Failure here must not leave the Berkeley transaction waiting forever.
+	try {
+		onUpdateModifiedObjectsToDatabase(flags);
+	} catch (...) {
+		error("Exception while preparing character data for the current save");
+	}
 
-	//cleanup thread objecuts
+	// Check the optional diagnostic pointers while worker and database
+	// records still own their objects. Release every original record once.
+	checkCommitedObjects();
 	for (auto& entry : collection) {
 		auto objectsToUpdate = entry.first;
 		auto objectsToDelete = entry.second;
@@ -546,6 +570,10 @@ void DOBObjectManager::updateModifiedObjectsToDatabase(int flags) {
 			delete objectsToDelete;
 		}
 	}
+
+	// Publish the transaction last. The master may finish immediately.
+	CommitMasterTransactionThread::instance()->startWatch(transaction, &updateModifiedObjectsThreads,
+			updateModifiedObjectsThreads.size(), objectsToDeleteFromRAM);
 }
 
 void DOBObjectManager::dumpSnapshot(const String& baseFilename, Time timestamp,
@@ -830,8 +858,6 @@ int DOBObjectManager::executeUpdateThreads(ArrayList<DistributedObject*>* object
 	}
 
 	for (auto thread : updateModifiedObjectsThreads) {
-		thread->signalCopyFinished();
-
 		thread->waitFinishedWork();
 	}
 
@@ -896,32 +922,31 @@ int DOBObjectManager::executeDeltaUpdateThreads(UpdateCollection& updateObjects,
 	totalActuallyChangedObjects = 0;
 	commitedObjects.objects.clear();
 
+	Timer selection;
+	selection.start();
+	IncrementalSave batch;
+	batch.collect(localObjectDirectory, updateObjects);
+	info(true) << "selected " << batch.updates.size() << " delta updates and " << batch.deletions.size()
+		<< " deletes in " << nsToString(selection.stop());
+
+	// The vectors are immutable from dispatch through the last worker's copy.
+	// Keep the previous parallelism without submitting an object more than once.
+	const int workers = std::max(1, std::min(updateObjects.size(), DOB::MAX_UPDATE_THREADS));
+	const int chunk = std::max(1, std::min(DOB::MAXOBJECTSTOUPDATEPERTHREAD,
+			(batch.updates.size() + workers - 1) / workers));
 	int currentThread = 0;
-	int objectsToUpdateCount = 0;
-	int count = 0;
-
-	for (auto& entry : updateObjects) {
-		auto updateObjects = entry.first;
-		auto deleteObjects = entry.second;
-
-		int lastThreadCount = 0;
-		int objectsToUpdateCount = updateObjects ? updateObjects->size() : 0;
-
-		dispatchUpdateModifiedObjectsThread(currentThread, lastThreadCount,
-				objectsToUpdateCount, transaction, updateObjects, deleteObjects, flags);
-
-		++count;
+	int offset = 0;
+	while (offset < batch.updates.size() || (currentThread == 0 && batch.deletions.size())) {
+		int count = std::min(chunk, batch.updates.size() - offset);
+		auto deletes = offset + count == batch.updates.size() ? &batch.deletions : nullptr;
+		dispatchUpdateModifiedObjectsThread(currentThread, offset, count, transaction, &batch.updates, deletes, flags);
 	}
 
 	for (auto thread : updateModifiedObjectsThreads) {
-		thread->signalCopyFinished();
-
-		Thread::yield();
-
 		thread->waitFinishedWork();
 	}
 
-	return count;
+	return currentThread;
 }
 
 void DOBObjectManager::dispatchUpdateModifiedObjectsThread(int& currentThread, int& lastThreadCount,
@@ -948,8 +973,6 @@ void DOBObjectManager::dispatchUpdateModifiedObjectsThread(int& currentThread, i
 	thread->setObjectsToDeleteVector(objectsToDelete);
 
 	thread->signalActivity();
-
-	Thread::yield();
 
 	lastThreadCount += objectsToUpdateCount;
 	objectsToUpdateCount = 0;
@@ -1013,7 +1036,8 @@ int DOBObjectManager::runObjectsMarkedForUpdate(engine::db::berkeley::Transactio
 		ManagedObject* managedObject = static_cast<ManagedObject*>(dobObject);
 
 		if (dobObject->_isMarkedForDeletion()) {
-			objectsToDelete.emplace(dobObject);
+			if (!dobObject->_isDeletedFromDatabase() || (flags & SAVE_DUMP))
+				objectsToDelete.emplace(dobObject);
 		} else if (dobObject->_isUpdated() && managedObject->isPersistent()) {
 			objectsToUpdate->emplace(dobObject);
 
@@ -1082,8 +1106,6 @@ void DOBObjectManager::checkCommitedObjects() {
 void DOBObjectManager::finishObjectUpdate() {
 	Locker _locker(this);
 
-	objectUpdateInProgress = false;
-
 	updateModifiedObjectsTask->schedule(UPDATETODATABASETIME);
 
 	info(true) << "marked updated objects: " << commas << totalUpdatedObjects
@@ -1091,7 +1113,11 @@ void DOBObjectManager::finishObjectUpdate() {
 
 	saveCount++;
 
+	// Keep saves serialized without taking the director lock under the
+	// object manager lock. The director also calls into the object manager.
+	_locker.release();
 	ObjectBrokerAgent::instance()->finishBackup();
+	objectUpdateInProgress = false;
 }
 
 void DOBObjectManager::scheduleUpdateToDatabase() {

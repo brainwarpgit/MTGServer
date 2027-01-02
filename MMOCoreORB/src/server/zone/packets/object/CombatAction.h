@@ -113,7 +113,7 @@ public:
 		insertByte(0);
 	}
 
-	CombatAction(TangibleObject* attacker, SortedVector<DefenderHitList*> targetDefenders, uint32 animcrc, uint8 trails, long weaponID) :
+	CombatAction(TangibleObject* attacker, const SortedVector<DefenderHitList*>& targetDefenders, uint32 animcrc, uint8 trails, long weaponID) :
 		StandaloneObjectControllerMessage(attacker->getObjectID(), 0x1B, 0xCC, true) {
 
 		insertInt(animcrc);

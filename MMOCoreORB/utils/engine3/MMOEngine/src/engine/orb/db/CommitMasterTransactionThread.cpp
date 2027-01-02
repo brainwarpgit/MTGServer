@@ -16,6 +16,7 @@
 #include "UpdateModifiedObjectsThread.h"
 
 #include "CommitMasterTransactionThread.h"
+#include "IncrementalSave.h"
 
 CommitMasterTransactionThread::CommitMasterTransactionThread() : Logger("CommitMasterTransactionThread") {
 	transaction = nullptr;
@@ -38,12 +39,11 @@ void CommitMasterTransactionThread::startWatch(engine::db::berkeley::Transaction
 	fatal(workers != nullptr) << "workers is null";
 	fatal(objectsToCollect != nullptr) << "objectsToCollect is null";
 
+	blockMutex.lock();
 	transaction = trans;
 	threads = workers;
 	numberOfThreads = number;
 	objectsToDeleteFromRam = objectsToCollect;
-
-	blockMutex.lock();
 
 	waitCondition.signal(&blockMutex);
 
@@ -51,21 +51,19 @@ void CommitMasterTransactionThread::startWatch(engine::db::berkeley::Transaction
 }
 
 void CommitMasterTransactionThread::run() {
-	while (doRun) {
-		blockMutex.lock();
+	blockMutex.lock();
+	while (doRun || threads != nullptr) {
+		while (doRun && threads == nullptr)
+			waitCondition.wait(&blockMutex);
 
-		waitCondition.wait(&blockMutex);
-
-		if (doRun) {
+		if (threads != nullptr)
 			commitData();
-		}
 
 		transaction = nullptr;
 		threads = nullptr;
 		objectsToDeleteFromRam = nullptr;
-
-		blockMutex.unlock();
 	}
+	blockMutex.unlock();
 }
 
 void CommitMasterTransactionThread::shutdown() {
@@ -91,29 +89,21 @@ int CommitMasterTransactionThread::garbageCollect(DOBObjectManager* objectManage
 	static const int actualObjectsToDeleteSleep = Core::getIntProperty("ObjectManager.actualObjectsToDeleteSleepThrottle", 100);
 	static const int objectsToDeleteSleep = Core::getIntProperty("ObjectManager.objectsToDeleteSleepThrottle", 25);
 
-	//      while (objectsToDeleteFromRam->size() != 0) {
 	for (int j = 0; j < objectsToDeleteFromRam->size(); ++j) {
 		DistributedObject* object = objectsToDeleteFromRam->getUnsafe(j);
 
 		Locker locker(objectManager);
 
-		//printf("object ref count:%d and updated flag:%d\n", object->getReferenceCount(), object->_isUpdated());
+		bool removed = false;
 
-		if (object->getReferenceCount() == 2 && (!object->_isUpdated() || object->_isDeletedFromDatabase() || !object->isPersistent())) {
+		if (object->getReferenceCount() == 2 && canCollectObject(object)) {
 			if (objectManager->localObjectDirectory.tryRemoveHelper(object->_getObjectID())) {
-				//localObjectDirectory.removeHelper(object->_getObjectID());
-
 				++i;
-
-				object = nullptr;
+				removed = true;
 			}
-		} /*else if (object->_isUpdated() && !object->_isDeletedFromDatabase()) {
-			String text = TypeInfo<DistributedObject>::getClassName(object) + " 0x" + String::hexvalueOf((int64)object->_getObjectID());
+		}
 
-			printf("%s refs:%d\n", text.toCharArray(), object->getReferenceCount());
-		}*/
-
-		if ((((j + 1) % objectsToDeletePerSleep) == 0) || ((i + 1) % actualObjectsToDeleteSleep ) == 0) {
+		if (objectsToDeleteSleep > 0 && shouldThrottleCollection(j + 1, i, removed, objectsToDeletePerSleep, actualObjectsToDeleteSleep)) {
 			locker.release();
 
 			Thread::sleep(objectsToDeleteSleep);
@@ -127,30 +117,31 @@ int CommitMasterTransactionThread::garbageCollect(DOBObjectManager* objectManage
 }
 
 void CommitMasterTransactionThread::commitData() NO_THREAD_SAFETY_ANALYSIS {
+	Timer workers;
+	workers.start();
+	// Retain an explicitly configured delay, but completion no longer needs
+	// a periodic poll. Never commit two child transactions concurrently.
+	static const int throttle = Core::getIntProperty("ObjectManager.databaseWatchThreadThrottle", 0);
 	for (int i = 0; i < numberOfThreads; ++i) {
-		UpdateModifiedObjectsThread* worker = threads->get(i);
-
-		while (!worker->hasFinishedCommiting()) {
-			worker->signalMasterTransactionFinish();
-
-			static const int databaseWatchThreadThrottle = Core::getIntProperty("ObjectManager.databaseWatchThreadThrottle", 500);
-
-			Thread::sleep(databaseWatchThreadThrottle);
-		}
+		if (threads->get(i)->commitAndWait() && throttle > 0)
+			Thread::sleep(throttle);
 	}
 
 	DOBObjectManager* objectManager = DistributedObjectBroker::instance()->getObjectManager();
 
+	objectManager->info(true) << "waited for worker commits in " << workers.stopMs() << " ms";
+
 	if (DistributedObjectBroker::instance()->isRootBroker()) {
+		Timer master;
+		master.start();
 		ObjectDatabaseManager::instance()->commitTransaction(transaction);
+		auto commitMs = master.stopMs();
+		master.start();
 		ObjectDatabaseManager::instance()->checkpoint();
+		objectManager->info(true) << "master commit in " << commitMs << " ms, checkpoint in " << master.stopMs() << " ms";
 
 		objectManager->onCommitData();
 	}
-
-	objectManager->info(true) << "master transaction commited";
-
-	objectManager->checkCommitedObjects();
 
 	objectManager->info(true) << "starting garbage collection for " << objectsToDeleteFromRam->size() << " candidates";
 

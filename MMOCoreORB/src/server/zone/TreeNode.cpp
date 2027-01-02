@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <math.h>
 
 #include "TreeNode.h"
@@ -141,7 +142,10 @@ bool TreeNode::testInsideOctree(TreeEntry* obj) const {
 	float y = obj->getPositionY();
 	float z = obj->getPositionZ();
 
-	bool ret = ((x > minX) && (x < maxX) && (y > minY) && (y < maxY) && (z > minZ) && (z < maxZ));
+	// Child point queries exclude faces, so the entire extent must fit.
+	const float r = obj->getRadius();
+	bool ret = testInside(x, y, z) && x - r >= minX && x + r <= maxX &&
+		y - r >= minY && y + r <= maxY && z - r >= minZ && z + r <= maxZ;
 
 #ifdef DEBUG_TREE_NODE_AI
 	SceneObject* scno = cast<SceneObject*>(obj);
@@ -158,8 +162,12 @@ bool TreeNode::testInsideOctree(TreeEntry* obj) const {
 }
 
 bool TreeNode::testInRange(float x, float y, float z, float range) const {
-	float distance = range + radius;
-	return squaredDistanceToCenter(x,y,z) <= (distance * distance);
+	// Distance to the nearest point of this box. A circumscribed sphere
+	// also admits many disjoint nodes near faces and edges.
+	const float dx = std::max(0.f, std::max(minX - x, x - maxX));
+	const float dy = std::max(0.f, std::max(minY - y, y - maxY));
+	const float dz = std::max(0.f, std::max(minZ - z, z - maxZ));
+	return dx * dx + dy * dy + dz * dz <= range * range;
 }
 
 bool TreeNode::testInRange(float x, float y, float range) const {
@@ -180,15 +188,10 @@ bool TreeNode::testInRange(float x, float y, float range) const {
 
 void TreeNode::setBoundingSphere() {
 	if (nodeType == TreeNode::OCTREE_NODE) {
-		centerX = (maxX - minX) * 0.5f;
-		centerY = (maxY - minY) * 0.5f;
-		centerZ = (maxZ - minZ) * 0.5f;
-		radius = sqrtf(centerX*centerX + centerY*centerY + centerZ*centerZ);
-	} else {
-		/* unused variable in quadtree
-		centerX = (maxX - minX) * 0.5f;
-		centerY = (maxY - minY) * 0.5f;
-		radius = sqrtf(centerX*centerX + centerY*centerY);*/
+		centerX = dividerX;
+		centerY = dividerY;
+		centerZ = dividerZ;
+		radius = sqrtf(squaredDistanceToCenter(maxX, maxY, maxZ));
 	}
 }
 

@@ -6,6 +6,7 @@
  */
 
 #include "CombatManager.h"
+#include "AreaCombat.h"
 #include "CreatureAttackData.h"
 #include "DefenderHitList.h"
 #include "server/zone/objects/scene/variables/DeltaVector.h"
@@ -235,33 +236,10 @@ int CombatManager::doCombatAction(CreatureObject* attacker, WeaponObject* weapon
 	if (data.getCommand()->isAreaAction() || data.getCommand()->isConeAction()) {
 		Reference<SortedVector<ManagedReference<TangibleObject*>>*> areaDefenders = getAreaTargets(attacker, weapon, defenderObject, data);
 
-		while (areaDefenders->size() > 0) {
-			int areaDam = 0;
-
-			for (int i = areaDefenders->size() - 1; i >= 0; i--) {
-				TangibleObject* tano = areaDefenders->get(i);
-				if (tano == attacker || tano == nullptr) {
-					areaDefenders->remove(i);
-					continue;
-				}
-
-				if (!tano->tryWLock()) {
-					continue;
-				}
-
-				areaDam += doTargetCombatAction(attacker, weapon, areaDefenders->get(i), &targetDefenders, data, &shouldGcwCrackdownTef, &shouldGcwTef, &shouldBhTef);
-				areaDefenders->remove(i);
-
-				tano->unlock();
-			}
-
-			if (areaDam > 0)
-				damage += areaDam;
-
-			attacker->unlock();
-			Thread::yield();
-			attacker->wlock(true);
-		}
+		auto result = AreaCombat::resolve(attacker, *areaDefenders.get(), [&](TangibleObject* target) {
+			return doTargetCombatAction(attacker, weapon, target, &targetDefenders, data, &shouldGcwCrackdownTef, &shouldGcwTef, &shouldBhTef);
+		});
+		damage += result.damage;
 	}
 
 	if (damage > 0) {
@@ -688,7 +666,7 @@ int CombatManager::tanoTargetCombatAction(TangibleObject* attacker, WeaponObject
 
 */
 
-void CombatManager::broadcastCombatAction(CreatureObject* attacker, WeaponObject* weapon, SortedVector<DefenderHitList*> targetDefenders, const CreatureAttackData& data) const {
+void CombatManager::broadcastCombatAction(CreatureObject* attacker, WeaponObject* weapon, const SortedVector<DefenderHitList*>& targetDefenders, const CreatureAttackData& data) const {
 	if (attacker == nullptr) {
 		return;
 	}
@@ -736,7 +714,7 @@ void CombatManager::broadcastCombatAction(CreatureObject* attacker, WeaponObject
 	}
 }
 
-void CombatManager::finalCombatSpam(TangibleObject* attacker, WeaponObject* weapon, SortedVector<DefenderHitList*> targetDefenders, const CreatureAttackData& data) const {
+void CombatManager::finalCombatSpam(TangibleObject* attacker, WeaponObject* weapon, const SortedVector<DefenderHitList*>& targetDefenders, const CreatureAttackData& data) const {
 	if (attacker == nullptr) {
 		return;
 	}

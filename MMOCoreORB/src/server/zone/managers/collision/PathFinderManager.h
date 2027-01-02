@@ -71,6 +71,8 @@ public:
 	Vector<WorldCoordinates>* findPathFromWorldToWorld(const WorldCoordinates& pointA, const Vector<WorldCoordinates>& endPoints, Zone* zone, bool allowPartial);
 	bool getSpawnPointInArea(const Sphere& area, Zone* zone, Vector3& point, bool checkPath = true);
 
+	bool hasNavMeshCollision(const SortedVector<ManagedReference<NavArea*>>& areas, const Vector3& start, const Vector3& end);
+
 	// The caller of this function is responsible for deleting the NavCollision objects.
 	// Collisions should be sorted from closest to farthest.
 	void getNavMeshCollisions(SortedVector<NavCollision*> *collisions, const SortedVector<ManagedReference<NavArea*>> *area, const Vector3& start, const Vector3& end);
@@ -86,6 +88,8 @@ protected:
 
 	dtNavMeshQuery* getNavQuery();
 private:
+	Vector<WorldCoordinates>* findWorldPath(const WorldCoordinates& pointA, const WorldCoordinates* endPoints, int count, Zone* zone, bool allowPartial);
+
 	dtQueryFilter m_filter;
 	dtQueryFilter m_spawnFilter;
 	ThreadLocal<dtNavMeshQuery*> m_navQuery;

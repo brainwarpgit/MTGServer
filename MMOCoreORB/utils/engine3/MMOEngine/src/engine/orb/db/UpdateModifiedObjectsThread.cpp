@@ -4,6 +4,7 @@
 */
 
 #include "UpdateModifiedObjectsThread.h"
+#include "IncrementalSave.h"
 
 UpdateModifiedObjectsThread::UpdateModifiedObjectsThread(int id, DOBObjectManager* manager, int cpu) {
 	objectManager = manager;
@@ -11,14 +12,7 @@ UpdateModifiedObjectsThread::UpdateModifiedObjectsThread(int id, DOBObjectManage
 	objectsToDelete = nullptr;
 	startOffset = 0;
 	endOffset = 0;
-	doRun = true;
-	waitingToStart = true;
 	threadId = id;
-	working = false;
-	finishedCommiting = false;
-	waitingToCommit = false;
-	loadedDBHandles = false;
-
 	transaction = nullptr;
 
 	this->cpu = cpu;
@@ -27,78 +21,45 @@ UpdateModifiedObjectsThread::UpdateModifiedObjectsThread(int id, DOBObjectManage
 void UpdateModifiedObjectsThread::run() NO_THREAD_SAFETY_ANALYSIS {
 	assignToCPU(cpu);
 
-	while (doRun) {
-		blockMutex.lock();
+	for (;;) {
+		auto job = signal.waitForJob();
+		if (job == SaveWorkerSignal::Job::Stop)
+			return;
 
-		while (!copyRAMFinished) {
-			waitingToStart = true;
-
-			waitCondition.wait(&blockMutex);
-
-			waitingToStart = false;
-
-			working = true;
-			finishedCommiting = false;
-
+		if (job == SaveWorkerSignal::Job::Copy) {
 			commitObjectsToDatabase();
 
 			if (!loadedDBHandles) {
 				auto dbManager = ObjectDatabaseManager::instance();
 				auto dbCount = dbManager->getTotalDatabaseCount();
 
-				for (int i = 0; i < dbCount; i++) {
+				for (int i = 0; i < dbCount; i++)
 					dbManager->getDatabase(i)->getDatabaseHandle();
-				}
 
 				loadedDBHandles = true;
 			}
 
-			working = false;
-
 			objectsToUpdate = nullptr;
 			objectsToDelete = nullptr;
-
-			finishedWorkCondition.broadcast(&blockMutex);
+			hasWork = true;
+		} else {
+			commitTransaction();
+			hasWork = false;
 		}
 
-		commitTransaction();
+		signal.finish();
 	}
 }
 
 void UpdateModifiedObjectsThread::commitTransaction() NO_THREAD_SAFETY_ANALYSIS {
-	bool rootBroker = DistributedObjectBroker::instance()->isRootBroker();
-
 	if (transaction != nullptr) {
-		waitingToCommit = true;
-
-		waitMasterTransaction.wait(&blockMutex);
-
-		Timer clockTimer(Time::MONOTONIC_TIME);
-		clockTimer.start();
-
+		Timer timer;
+		timer.start();
 		ObjectDatabaseManager::instance()->commitLocalTransaction(transaction);
-
-		uint64 delta = clockTimer.stop();
-
-		objectManager->info(true) << "thread " << threadId << " commited objects into database in " << delta / 1000000 << " ms";
-
 		transaction = nullptr;
-
-		copyRAMFinished = false;
-
-		finishedCommiting = true;
-
-		blockMutex.unlock();
-	} else {
-		finishedCommiting = true;
-
-		copyRAMFinished = false;
-
-		blockMutex.unlock();
-
-		if (rootBroker) {
-			ObjectDatabaseManager::instance()->commitLocalTransaction();
-		}
+		objectManager->info(true) << "thread " << threadId << " committed objects in " << timer.stopMs() << " ms";
+	} else if (DistributedObjectBroker::instance()->isRootBroker()) {
+		ObjectDatabaseManager::instance()->commitLocalTransaction();
 	}
 }
 
@@ -127,8 +88,10 @@ void UpdateModifiedObjectsThread::commitObjectsToDatabase() {
 				DistributedObject* object = objectsToDelete->getUnsafe(i);
 
 				if (!object->_isDeletedFromDatabase()) {
-					objectManager->commitDestroyObjectToDB(object->_getObjectID());
-					object->_setDeletedFromDatabase(true);
+					if (objectManager->commitDestroyObjectToDB(object->_getObjectID()) == 0)
+						object->_setDeletedFromDatabase(true);
+					else
+						IncrementalSave::requestFullScan();
 				}
 			}
 
@@ -136,8 +99,10 @@ void UpdateModifiedObjectsThread::commitObjectsToDatabase() {
 				<< commas << objectsToDelete->size() <<  " objects for deletion into ram in " << start.miliDifference(Time::MONOTONIC_TIME) << " ms";
 		}
 	} catch (const Exception& e) {
+		IncrementalSave::requestFullScan();
 		objectManager->error(e.getMessage());
 	} catch (...) {
+		IncrementalSave::requestFullScan();
 		objectManager->error("unreported exception caught");
 
 		throw;

@@ -6,6 +6,7 @@
  */
 
 #include "PathFinderManager.h"
+#include <vector>
 #include "server/zone/objects/building/BuildingObject.h"
 #include "server/zone/objects/ship/PobShipObject.h"
 #include "server/zone/objects/cell/CellObject.h"
@@ -167,18 +168,44 @@ bool pointInSphere(const Vector3 &point, const Sphere& sphere) {
 
 static AtomicLong totalTime;
 
-void PathFinderManager::getNavMeshCollisions(SortedVector<NavCollision*> *collisions,
-											 const SortedVector<ManagedReference<NavArea*>> *areas,
-											 const Vector3& start, const Vector3& end) {
+namespace {
+// One world-path request only. Keep the area alive and check the current center
+// and zone on each candidate. Boundary intersections use their own floor probes.
+struct MeshFloor {
+	Reference<NavArea*> area;
+	Zone* zone;
+	Vector3 center;
+};
+
+float getMeshFloor(NavArea* area, Zone* zone, const Vector3& center, std::vector<MeshFloor>* floors) {
+	if (floors != nullptr) {
+		for (const auto& floor : *floors) {
+			if (floor.area.get() == area && floor.zone == zone &&
+				floor.center.getX() == center.getX() && floor.center.getY() == center.getY())
+				return floor.center.getZ();
+		}
+	}
+
+	const float height = CollisionManager::getWorldFloorCollision(center.getX(), center.getY(), zone, false);
+	if (floors != nullptr)
+		floors->push_back({area, zone, Vector3(center.getX(), center.getY(), height)});
+
+	return height;
+}
+
+// A null result vector requests only the first hit, without allocating any NavCollision objects.
+bool collectNavMeshCollisions(PathFinderManager& manager, SortedVector<NavCollision*>* collisions,
+		const SortedVector<ManagedReference<NavArea*>>& areas, const Vector3& start, const Vector3& end,
+		std::vector<MeshFloor>* floors) {
 	Vector3 dir = (end-start);
 	float maxT = dir.normalize();
 
-	for (const ManagedReference<NavArea*>& area : *areas) {
+	for (const ManagedReference<NavArea*>& area : areas) {
 		Zone* zone = area->getZone();
 
 		if (zone == nullptr) {
 			String name = area->getMeshName();
-			error() << "Null zone on navmesh area " << name << " in getNavMeshCollisions";
+			manager.error() << "Null zone on navmesh area " << name << " in getNavMeshCollisions";
 			continue;
 		}
 
@@ -186,7 +213,7 @@ void PathFinderManager::getNavMeshCollisions(SortedVector<NavCollision*> *collis
 
 		const Vector3& bPos = bounds->center();
 		Vector3 sPos(bPos.getX(), bPos.getZ(), 0);
-		sPos.setZ(CollisionManager::getWorldFloorCollision(sPos.getX(), sPos.getY(), zone, false));
+		sPos.setZ(getMeshFloor(area, zone, sPos, floors));
 		const float radius = bounds->extents()[bounds->longestAxis()] * .975f;
 		float radiusSq = radius*radius;
 
@@ -200,12 +227,32 @@ void PathFinderManager::getNavMeshCollisions(SortedVector<NavCollision*> *collis
 		float t1 = tca - thc;
 		float t2 = tca + thc;
 
-		if (fabs(t1 - t2) > 0.1f && t1 > 0 && t1 < maxT)
+		const bool hit1 = fabs(t1 - t2) > 0.1f && t1 > 0 && t1 < maxT;
+		const bool hit2 = t2 > 0 && t2 < maxT;
+		if (!hit1 && !hit2)
+			continue;
+		if (collisions == nullptr)
+			return true;
+
+		if (hit1)
 			collisions->put(new NavCollision(start + (dir * t1), t1, area));
 
-		if (t2 > 0 && t2 < maxT)
+		if (hit2)
 			collisions->put(new NavCollision(start + (dir * t2), t2, area));
 	}
+
+	return collisions != nullptr && !collisions->isEmpty();
+}
+} // namespace
+
+bool PathFinderManager::hasNavMeshCollision(const SortedVector<ManagedReference<NavArea*>>& areas, const Vector3& start, const Vector3& end) {
+	return collectNavMeshCollisions(*this, nullptr, areas, start, end, nullptr);
+}
+
+void PathFinderManager::getNavMeshCollisions(SortedVector<NavCollision*> *collisions,
+											 const SortedVector<ManagedReference<NavArea*>> *areas,
+											 const Vector3& start, const Vector3& end) {
+	collectNavMeshCollisions(*this, collisions, *areas, start, end, nullptr);
 }
 
 dtNavMeshQuery* PathFinderManager::getNavQuery() {
@@ -320,15 +367,24 @@ bool PathFinderManager::getRecastPath(const Vector3& start, const Vector3& end, 
 }
 
 Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToWorld(const WorldCoordinates& pointA, const Vector<WorldCoordinates>& endPoints, Zone* zone, bool allowPartial) {
-	Vector<WorldCoordinates>* finalpath = new Vector<WorldCoordinates>();
+	return findWorldPath(pointA, endPoints.begin(), endPoints.size(), zone, allowPartial);
+}
+
+Vector<WorldCoordinates>* PathFinderManager::findWorldPath(const WorldCoordinates& pointA, const WorldCoordinates* endPoints, int count, Zone* zone, bool allowPartial) {
+	if (count == 0)
+		return nullptr;
+
+	Vector<WorldCoordinates>* finalpath = nullptr;
 	float finalLengthSq = FLT_MAX;
+	std::vector<MeshFloor> floors;
 
 #ifdef PROFILE_PATHING
 	Timer t;
 	t.start();
 #endif
 
-	for (const WorldCoordinates& pointB : endPoints) {
+	for (int target = 0; target < count; ++target) {
+		const WorldCoordinates& pointB = endPoints[target];
 		const Vector3& startTemp = pointA.getPoint();
 		const Vector3& targetTemp = pointB.getPoint();
 
@@ -338,9 +394,14 @@ Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToWorld(const Worl
 
 		zone->getInRangeNavMeshes(mid.getX(), mid.getY(), &areas, true);
 
+		// A candidate with no mesh cannot beat a Detour route. If none succeed
+		// we still fall back to the first requested destination below.
+		if (areas.isEmpty())
+			continue;
+
 		SortedVector<NavCollision*> collisions;
 
-		getNavMeshCollisions(&collisions, &areas, pointA.getWorldPosition(), pointB.getWorldPosition());
+		collectNavMeshCollisions(*this, &collisions, areas, pointA.getWorldPosition(), pointB.getWorldPosition(), count > 1 ? &floors : nullptr);
 
 		// Collisions are sorted by distance from the start of the line. This is done so that we can chain our path from
 		// one navmesh to another if a path spans multiple meshes.
@@ -383,7 +444,7 @@ Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToWorld(const Worl
 					finalpath = path;
 					path = nullptr;
 				}
-			} else if (collisionSize == 0) { // we're already inside a navmesh (or there are no navmeshes around)
+			} else if (collisionSize == 0) { // we're already inside a navmesh
 				for (int i = 0; i < areas.size(); i++) {
 					if (!getRecastPath(startTemp, targetTemp, areas.get(i), path, len, allowPartial)) {
 						continue;
@@ -456,10 +517,14 @@ Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToWorld(const Worl
 			delete path;
 	}
 
-	if (finalpath && finalpath->size() < 2) { // path could not be evaluated, just return the start/end position
-		finalpath->removeAll();
+	if (finalpath == nullptr || finalpath->size() < 2) {
+		if (finalpath == nullptr)
+			finalpath = new Vector<WorldCoordinates>(2, 2);
+		else
+			finalpath->removeAll();
+
 		finalpath->add(pointA);
-		finalpath->add(endPoints.get(0));
+		finalpath->add(endPoints[0]);
 	}
 
 #ifdef PROFILE_PATHING
@@ -471,9 +536,7 @@ Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToWorld(const Worl
 }
 
 Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToWorld(const WorldCoordinates& pointA, const WorldCoordinates& pointB, Zone* zone) {
-	Vector<WorldCoordinates> temp;
-	temp.add(pointB);
-	return findPathFromWorldToWorld(pointA, temp, zone, true);
+	return findWorldPath(pointA, &pointB, 1, zone, true);
 }
 
 Vector<WorldCoordinates>* PathFinderManager::findPathFromWorldToCell(const WorldCoordinates& pointA, const WorldCoordinates& pointB, Zone *zone) {

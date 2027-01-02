@@ -233,10 +233,7 @@ bool CollisionManager::checkMovementCollision(CreatureObject* player, CloseObjec
 		if (areas.size() > 0) {
 			auto pathFinderMan = PathFinderManager::instance();
 
-			SortedVector<NavCollision*> collisions;
-			pathFinderMan->getNavMeshCollisions(&collisions, &areas, rayStart, rayEnd);
-
-			if (collisions.size() == 0) {
+			if (!pathFinderMan->hasNavMeshCollision(areas, rayStart, rayEnd)) {
 				Vector<WorldCoordinates>* path = new Vector<WorldCoordinates>();
 
 				for (int i = 0; i < areas.size(); i++) {

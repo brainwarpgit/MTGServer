@@ -199,9 +199,9 @@ public:
 
 	float calculateWeaponAttackSpeed(CreatureObject* attacker, WeaponObject* weapon, float skillSpeedRatio) const;
 
-	void broadcastCombatAction(CreatureObject * attacker, WeaponObject* weapon, SortedVector<DefenderHitList*> targetDefenders, const CreatureAttackData & data) const;
+	void broadcastCombatAction(CreatureObject * attacker, WeaponObject* weapon, const SortedVector<DefenderHitList*>& targetDefenders, const CreatureAttackData & data) const;
 
-	void finalCombatSpam(TangibleObject* attacker, WeaponObject* item, SortedVector<DefenderHitList*> targetDefenders, const CreatureAttackData & data) const;
+	void finalCombatSpam(TangibleObject* attacker, WeaponObject* item, const SortedVector<DefenderHitList*>& targetDefenders, const CreatureAttackData & data) const;
 	void broadcastCombatSpam(TangibleObject* attacker, TangibleObject* defender, TangibleObject* item, int damage, const String& file, const String& stringName, byte color) const;
 	void sendMitigationCombatSpam(CreatureObject* defender, TangibleObject* item, uint32 damage, int type) const;
 
