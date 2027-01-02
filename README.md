@@ -12,6 +12,14 @@ The SWGEmu project is not only a nostalgic journey for passionate players but al
 
 If you have any questions, need support, or want to contribute to the SWGEmu project, please refer to the documentation and resources provided in this repository.
 
+## Working with Engine3
+
+Core3 and Engine3 share this repository. A normal clone includes the engine source, IDL compiler and license under `MMOCoreORB/utils/engine3`. CMake builds the local `engine3` target as a dependency of `core3`.
+
+Run Git from the repository root to review, commit and push changes to both components together.
+
+For older checkouts that still use the Engine3 submodule, save any local engine edits and files you want to keep outside the checkout first. Then either clone the updated branch into a new directory or run `git submodule deinit -- MMOCoreORB/utils/engine3` from the repository root **before** pulling the update. Skip this step if Engine3 is already part of Core3.
+
 ## Docker Build
 
 If you have docker (i.e. Linux docker daemon, Windows/MacOS [Docker Desktop](https://www.docker.com/products/docker-desktop/)) you can run the entire development environment and server in a container.

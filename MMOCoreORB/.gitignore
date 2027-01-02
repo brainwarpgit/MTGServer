@@ -23,6 +23,7 @@ bin/*.xml
 bin/*sh
 bin/*out
 *test*
+!utils/engine3/MMOEngine/src/**
 *.sh
 build_temp
 *_includes

@@ -41,9 +41,9 @@
 # which carries forward this exception.
 
 
-IDLC = ../MMOEngine/bin/idlc
-
-IDL_CLASSPATH = ../MMOEngine/include
+ENGINE3_DIR = utils/engine3/MMOEngine
+IDLC = $(ENGINE3_DIR)/bin/idlc
+IDL_CLASSPATH = $(ENGINE3_DIR)/src
 
 #IDL_DIRECTIVES = -noprelocks -outdir autogen -cp $(IDL_CLASSPATH)
 IDL_DIRECTIVES = -outdir autogen -cp $(IDL_CLASSPATH)
@@ -91,7 +91,6 @@ config:
 	automake --add-missing
 	autoreconf --force --install
 	cd $(BUILD_PATH) && ../../configure
-	#cd ../MMOEngine/external/ptmalloc3 && make
 
 clean: clean-cmake
 	#cd $(BUILD_PATH) && ${MAKE} clean
@@ -100,13 +99,10 @@ clean: clean-cmake
 	#cd $(BUILD_PATH)/src/.deps && rm *
 
 cleanidl:
-	$(IDLC) -rebuild $(IDL_DIRECTIVES) -sd src anyadEclipse
+	$(IDLC) -rb $(IDL_DIRECTIVES) -sd src anyadEclipse
 
 cleardb:
 	cd bin/databases && rm -rf *.*
-
-update-engine3:
-	cd $(BUILD_PATH) && ${MAKE} update-engine3
 
 build-cmake: idl
 	mkdir -p $(BUILD_PATH)

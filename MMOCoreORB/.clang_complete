@@ -2,8 +2,7 @@
 -Isrc
 -I/usr/local/include
 -I/usr/local/include/mysql
--I../MMOEngine/include
--I../MMOEngine/src
+-Iutils/engine3/MMOEngine/src
 -Iutils
 -I/usr/include/lua5.1
 -I/usr/include/mysql

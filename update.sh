@@ -1,11 +1,11 @@
 #!/bin/bash
 
-cd ~/workspace/mtgserver
-git submodule update --init --recursive
-git pull --recurse-submodules
+set -e
+cd "$(dirname "$0")"
+git pull
 
-cd ~/workspace/mtgserver/MMOCoreORB
+cd MMOCoreORB
 make -j8
 
-cd ~/workspace/mtgserver/MMOCoreORB/bin
-  ./core3
+cd bin
+exec ./core3

@@ -94,9 +94,13 @@ include_directories(${DB_INCLUDE_DIR})
 
 find_package(Java 1.5 COMPONENTS Runtime REQUIRED)
 
-# Find engine3 includes and libraries
-find_package(Engine3 REQUIRED)
-include_directories(${ENGINE3_INCLUDE_DIR})
+# Build the engine and generate IDL from the same checkout as Core3.
+set(ENGINE3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/utils/engine3/MMOEngine")
+add_subdirectory(utils/engine3/MMOEngine)
+include_directories("${ENGINE3_DIR}/src")
+set(IDL_DIRECTIVES -outdir autogen -cp "${ENGINE3_DIR}/src")
+set(IDLC_JAVA_ARGS -XX:TieredStopAtLevel=1 -client -Xmx128M
+    -cp "${ENGINE3_DIR}/lib/idlc.jar" org.sr.idlc.compiler.Compiler)
 
 find_package(OpenSSL REQUIRED)
 include_directories(${OPENSSL_INCLUDE_DIR})
@@ -348,10 +352,6 @@ add_custom_target(compdb
 	COMMAND compdb -p ${CMAKE_BINARY_DIR} list > compile_commands.json
 	WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
-add_custom_target(update-engine3
-	COMMAND ${GIT_EXECUTABLE} submodule update --recursive --remote
-	WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-
 set_property(TARGET core3 PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/bin")
 
 message(STATUS "Build type: " ${CMAKE_BUILD_TYPE})
@@ -366,7 +366,7 @@ elseif (${CMAKE_BUILD_TYPE} STREQUAL "Debug")
 endif ()
 #message(STATUS "Compiler cxx min size flags:" ${CMAKE_CXX_FLAGS_MINSIZEREL})
 message(STATUS "Compiler extra cxx flags:" ${CMAKE_CXX_FLAGS})
-message(STATUS "Available targets: tags compdb update-engine3 core3 odb3 idl rebuild-idl")
+message(STATUS "Available targets: tags compdb engine3 core3 odb3 idl rebuild-idl")
 
 if (DUMP_ALL_CMAKE_VARIABLES)
 	get_cmake_property(_variableNames VARIABLES)

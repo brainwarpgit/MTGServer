@@ -46,4 +46,4 @@ add_custom_command(
 	TARGET testsuite3 POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy
 	$<TARGET_FILE:testsuite3>
-	${CMAKE_SOURCE_DIR}/bin/)
+	${PROJECT_SOURCE_DIR}/bin/)
