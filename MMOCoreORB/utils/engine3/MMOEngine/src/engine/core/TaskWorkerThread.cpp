@@ -6,6 +6,7 @@
 #include "engine/stm/TransactionalMemoryManager.h"
 
 #include "TaskWorkerThread.h"
+#include "TaskQueue.h"
 
 #include "MetricsManager.h"
 
@@ -171,9 +172,10 @@ void TaskWorkerThread::run() {
 	TaskManagerNs::checkForDBHandle(initializeDBHandles);
 
 	TaskManagerNs::TaskDiagnostics diagnostics;
+	TaskQueue::Consumer consumer(*queue);
 
 	while (doRun) {
-		auto task = queue->pop();
+		auto task = consumer.next();
 
 		blockMutex.lock();
 
@@ -280,11 +282,12 @@ void TaskWorkerThread::run() {
 
 		task = nullptr;
 
-		while (pauseWorker) {
-			Thread::sleep(1);
-			Thread::yield();
-
-			continue;
+		if (pauseWorker) {
+			consumer.finish();
+			while (pauseWorker) {
+				Thread::sleep(1);
+				Thread::yield();
+			}
 		}
 	}
 }

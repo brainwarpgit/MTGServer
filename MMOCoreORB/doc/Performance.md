@@ -5,7 +5,7 @@
 Configure Core3 with `COMPILE_TESTS=ON`. CMake builds Engine3 from `MMOCoreORB/utils/engine3/MMOEngine` in the same checkout. Regenerate IDL and reconfigure CMake after pulling new test files or updating the engine headers. Rebuild Core3 and Engine3 together. Run the commands from the test server's `MMOCoreORB/bin` directory.
 
 ```sh
-./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*'
+./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*:ReceiverPerformance.*:CombatMessaging.*:OrderedMemory.*:WorkerQueue.*'
 ./core3 runUnitTests --gtest_also_run_disabled_tests --gtest_filter='ServerBenchmarks.*:MovementInventory.DISABLED_BenchmarkCount'
 ```
 
@@ -13,7 +13,7 @@ The first command checks that a burst of 1,000 queued tasks runs in order, repea
 
 The regression suite also checks concurrent ordered submissions, nested transfers, inventory exclusions, world-area cache invalidation, packet order, cumulative ACKs across sequence wrap and cleanup.
 
-The second command runs the opt-in benchmarks. Most individual benchmarks report the median of 11 samples. The commit wait test uses five samples and the garbage collection test runs one sequence per process. The planet test prints each paired trial. Use identical compiler settings, allocator, CPU placement and configuration for comparisons. Keep the machine idle and alternate the order of builds. Run the benchmark command separately from the regression tests to avoid interference from other fixtures.
+The second command runs the opt-in benchmarks. Most individual benchmarks report the median of 11 samples. The commit wait test uses five samples and the garbage collection test runs one sequence per process. The planet test prints each paired trial. The post-burst worker test reports percentiles over 128 trials. Use identical compiler settings, allocator, CPU placement and configuration for comparisons. Keep the machine idle and alternate the order of builds. Run the benchmark command separately from the regression tests to avoid interference from other fixtures.
 
 | Output | What one operation measures |
 |---|---|
@@ -26,6 +26,11 @@ The second command runs the opt-in benchmarks. Most individual benchmarks report
 | World spawn | Look up the first matching area in sorted order or confirm a cached miss. The hit is at index `count / 2`. |
 | Ordered burst | Submit 4,096 prebuilt tasks behind a gated first task, then run them on one worker. The total includes submission and handoff through a final completion task. |
 | Planet workers | Compare one and two workers on named Engine3 queues with the same movement and target search workload. |
+| Receiver registration | Query 512 neighbors, repeat a registration or remove and reinsert a neighbor. |
+| Combat broadcast | Build and deliver messages to a test audience with different proportions of players in range. |
+| Named timer map lifetime | Create a pending task map, add a named timer, remove it and destroy the map. |
+| Task queue | Time enqueue and dequeue at fixed depths, batch delivery and waiting for work to finish. Count empty returns after a burst. |
+| Engine worker follow-up | Time the first dispatch after a named worker finishes a burst of 128 callbacks. |
 
 These timings isolate individual operations, including waiting time where indicated. Validate player impact under a repeatable workload by comparing p95 and p99 movement receipt-to-send time, task queue delays, AI lateness, memory and CPU per completed action. Include quiet periods and bursts above the usual queue depth.
 
@@ -254,3 +259,102 @@ The simulated wait test compares the previous polling loop with the production w
 4. Compare the logged task-manager stop wait, pause through release, scan and dispatch, per-worker copying, worker commit wait, master commit and checkpoint. Copying can overlap dispatch. Correlate the pause with movement p99 under the same load.
 
 The Linux recovery test writes serialized managed objects to a private Berkeley DB directory. It verifies a committed update, a modify-then-delete and an aborted update after reopening. Three separate process-interruption runs also recovered the last committed state after flushing an uncommitted write. An additional Engine3 integration check saved 100 objects, submitted eight copies of the same records, then ran delete-only and empty batches. A fresh process found the correct 65 updated objects and confirmed all 35 deletions. These checks bypass the live broker, SQL character store and production databases. They do not establish recovery from every storage failure or measure live save pauses.
+
+## Phase 4 measurements
+
+Phase 4 covers work that repeats as nearby objects move, combat messages fan out and worker queues fill and empty. The baseline was `0cb5932cee` on `Core-rewrite`. The tests used the in-tree Engine3 and Core3 together on Linux x86-64, Clang 23, jemalloc, C++14 and `-O1 -DNDEBUG -march=native`. The intermediate columns show successive changes. Each timing is the median of process medians, with build order reversed between runs. Absolute times varied on the shared host. Compare results within the same experiment.
+
+### Ground visibility and receiver lists
+
+| Operation | Phase 3 | Search by pointer | Track registered flags | Lock the list directly |
+|---|---:|---:|---:|---:|
+| Visibility query, mixed receivers | 212.52 µs | 183.70 µs | 118.83 µs | 113.90 µs |
+| Visibility query, untyped neighbors | 141.20 µs | 118.28 µs | 117.06 µs | 112.42 µs |
+| Repeat registration, mixed receivers | 241 ns | 176 ns | 74 ns | 71 ns |
+| Repeat registration, player | 320 ns | 267 ns | 87 ns | 80 ns |
+| Remove and reinsert | 786 ns | 709 ns | 769 ns | 775 ns |
+
+The mixed query took **46.4% less time**. When registration flags stay the same, the receiver lists need no further work. Existing neighbors still receive position notifications. Changed flags update only the affected lists. Removing a neighbor uses its previous registration, even if the object's flags have already changed. Removal and reinsertion time was essentially unchanged.
+
+An empty lock owner and an unregistered native thread can both have a null Engine3 thread pointer. The receiver list now takes its private lock directly to avoid treating these as the same owner. The change is local to receiver lists. The list grew from 280 to 304 bytes inline. A list with typed neighbors uses another byte per allocated flag slot. An entirely untyped list needs no flag allocation.
+
+CPU 18 ran six processes per build with 11 samples each. Each sample used 96 queries over 512 entries at radius 192, 65,536 repeated registrations or 4,096 remove and reinsert pairs. The mixed case used equal shares of player and creature, creature only, collision only and untyped entries.
+
+### Combat messages
+
+| Players in range / candidates | Phase 3 | Remove redundant reservation | Serialize shared fields once |
+|---|---:|---:|---:|
+| 1 / 1 | 0.866 µs | 0.857 µs | 0.876 µs |
+| 4 / 4 | 3.04 µs | 3.04 µs | 1.86 µs |
+| 32 / 32 | 23.03 µs | 23.38 µs | 10.94 µs |
+| 128 / 128 | 94.85 µs | 95.17 µs | 44.68 µs |
+| 1 / 32 | 6.21 µs | 6.27 µs | 6.30 µs |
+| 1 / 128 | 22.77 µs | 23.06 µs | 22.95 µs |
+
+With 32 recipients, broadcast time fell **52.5%** and allocator traffic fell from 12,288 to 8,560 bytes per broadcast. Single-recipient and sparse results overlapped. Only the message body is reused within one broadcast. Each recipient has its own packet and identifier, and eligibility is checked immediately before sending. Tests compare complete packet bytes, ownership, ordering and a range change during delivery.
+
+CPU 21 ran six processes per build with 11 samples of `max(100, 12000 / candidates)` broadcasts. This measures audience lookup, range checks, packet creation and a test delivery callback. It excludes damage calculations and network I/O. A separate allocation probe counted 1,000 broadcasts after 100 warmups.
+
+### Per-owner ordered tasks
+
+| Per pending task map | Phase 3 | Phase 4 |
+|---|---:|---:|
+| Inline storage | 288 B | 224 B |
+| Heap when new or after one waiting task | 608 B | 0 B |
+| Heap with two waiting tasks | 608 B | 656 B |
+| Heap with 32 named timers | 1,600 B | 1,024 B |
+| Heap after a 1,000-task backlog drains | 864 B | 912 B |
+| Idle construction and destruction | 129.89 ns | 83.80 ns |
+| One named timer over the map lifetime | 250.37 ns | 211.35 ns |
+| One waiting task over the map lifetime | 202.56 ns | 161.74 ns |
+| One task on an already warm map | 74.90 ns | 77.03 ns |
+
+A new session or scene object with an idle map saves **672 bytes** including the inline storage. The first waiting task fits in the map. A second allocates the overflow deque, which stays allocated for reuse. Later arrivals stay behind queued work, including tasks posted by the current callback. Named timers grow separately from zero. The initial implementation allocated 2,048 bytes for 32 timers. Restoring geometric growth reduced this to 1,024 bytes.
+
+Six processes on CPU 19 timed 11 samples of prebuilt tasks with a checked FIFO drain. Separate isolated Engine3 runs on CPUs 19 and 20 compared 4,096-task bursts across 30 process pairs. Submission through execution measured 1.595 µs per task before and 1.642 µs after. The ranges overlapped substantially. The measured benefit is concentrated in lightly used maps. The 1,000-task construct, fill and drain case cost 66.98 µs versus 64.90 µs before.
+
+### Shared Engine3 worker queues
+
+| Enqueue and dequeue per task | Phase 3 | Deque | Signal waiting workers | Track completion | Skip redundant scheduler exchange |
+|---|---:|---:|---:|---:|---:|
+| Depth 1 | 114.19 ns | 97.74 ns | 96.34 ns | 94.32 ns | 87.35 ns |
+| Depth 64 | 110.05 ns | 92.99 ns | 90.97 ns | 93.70 ns | 85.89 ns |
+| Depth 1,024 | 119.32 ns | 93.33 ns | 91.64 ns | 93.30 ns | 84.91 ns |
+| Batch of 256 | 90.53 ns | 56.52 ns | 56.30 ns | 58.11 ns | 50.00 ns |
+
+CPUs 22 and 23 ran eight processes per stage, 11 samples per process and 65,536 operations per sample with prebuilt tasks. Direct queue timings include task references, synchronization and FIFO removal. At depth 1,024, the time fell **28.8%**. The batch caller transfers one acquired reference per task. Rejection during shutdown releases those references. A queue also accepts priority and random insertion when empty.
+
+A shared worker queue costs 1,080 bytes idle versus 360 bytes before, counting inline and heap storage. This is per queue, separate from each owner's pending task map. At 4,096 tasks, total storage fell from 65,896 to 35,064 bytes. The deque retained 1,792 heap bytes after that burst. Allocated bytes per enqueue and dequeue pair fell from 16 to 8 in the jemalloc probe.
+
+The earlier queue recorded signals even when all workers were busy. After 128 queued tasks had drained, the test saw four empty pops during a short idle interval. Signaling only waiting workers reduced that count to zero. Explicit wakeups for pauses, database initialization and shutdown remain available. The isolated drain test with a 1 ms delayed consumer fell from 5.09 ms to 1.16 ms. Named workers now count claimed tasks through completion. Call `waitForQueueToFinish` from outside the queue being drained.
+
+### Integrated worker and planet workloads
+
+Eight pairs of processes on CPUs 16–19 compared the complete Phase 4 build with Phase 3. Each pair used the same tests and reversed the build order from the previous pair.
+
+| Named worker workload | Phase 3 | Phase 4 | Time saved |
+|---|---:|---:|---:|
+| First task after a burst, p50 | 612.71 µs | 70.30 µs | 88.5% |
+| First task after a burst, p95 | 1,058.26 µs | 107.09 µs | 89.9% |
+| First task after a burst, p99 | 1,113.28 µs | 118.31 µs | 89.4% |
+| Movement completion p99, one worker | 18.06 ms | 13.52 ms | 25.2% |
+| Movement completion p99, two workers | 12.22 ms | 9.09 ms | 25.6% |
+| Full planet burst, one worker | 18.45 ms | 13.90 ms | 24.7% |
+| Full planet burst, two workers | 12.52 ms | 9.44 ms | 24.6% |
+
+The first test uses a single Engine3 worker. It checks delivery of 128 callbacks in order, waits 2–3 ms and measures the time from submitting the next task until its callback starts. Each process reports percentiles over 128 trials after warmup. This workload exposes delays from leftover wakeups. It does not predict latency for a continuously busy queue.
+
+The planet test mixes 384 ordered visibility updates across 16 sessions with 288 target searches in a quadtree of 128 objects. It checks session order, worker participation and visibility. Movement times include both queueing and processing. Each process takes the median of ten bursts at each worker count after warmup. Movement p99 fell in all eight pairs at both worker counts. Worker settings on the server were unchanged.
+
+A second comparison on CPUs 16–19 ran 12 alternating pairs using the existing Phase 3 benchmarks and both complete builds. Each process reported the median of 11 samples.
+
+| Workload | Phase 3 | Phase 4 | Pairs with lower time |
+|---|---:|---:|---:|
+| Submit one task in a 4,096-task burst | 50.48 ns | 51.36 ns | 3 of 12 |
+| Submit and execute, per ordered task | 841.38 ns | 609.55 ns | 11 of 12 |
+| Visibility query, 512 untyped entries | 144.65 µs | 110.97 µs | 11 of 12 |
+| Construct and destroy an idle task map | 123.42 ns | 82.64 ns | 12 of 12 |
+
+The submission-only ranges overlapped. With the shared queue changes included, the whole ordered burst took 27.6% less time per task. The isolated map experiment above kept the original shared queue and used a different CPU allocation, so its absolute timings are separate.
+
+The integrated build passed 290 selected tests across 39 suites. The 57 focused tests passed ten consecutive runs, and all 24 opt-in benchmarks passed. These measurements cover server code in an isolated test environment. They exclude live players, client rendering, network transit and production database load.

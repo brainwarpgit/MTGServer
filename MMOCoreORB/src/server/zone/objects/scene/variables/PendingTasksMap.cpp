@@ -13,7 +13,7 @@
 using namespace server::zone::objects::scene::variables;
 using namespace server::zone::objects::scene;
 
-PendingTasksMap::PendingTasksMap() : taskMap(1, 1) {
+PendingTasksMap::PendingTasksMap() : taskMap(0, 0) {
 	taskMap.setNoDuplicateInsertPlan();
 	taskMap.setNullValue(nullptr);
 }
@@ -46,12 +46,15 @@ Reference<Task*> PendingTasksMap::get(const String& name) const {
 
 Reference<Task*> PendingTasksMap::finishOrdered() {
 	std::lock_guard<std::mutex> guard(orderedMutex);
-	if (pendingTasks.empty()) {
+	if (firstQueued)
+		return std::move(firstQueued);
+
+	if (!pendingTasks || pendingTasks->empty()) {
 		orderedActive = false;
 		return nullptr;
 	}
 
-	auto next = std::move(pendingTasks.front());
-	pendingTasks.pop_front();
+	auto next = std::move(pendingTasks->front());
+	pendingTasks->pop_front();
 	return next;
 }

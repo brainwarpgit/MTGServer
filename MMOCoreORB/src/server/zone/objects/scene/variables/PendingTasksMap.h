@@ -12,6 +12,7 @@
 
 #include <deque>
 #include <exception>
+#include <memory>
 #include <mutex>
 
 namespace server {
@@ -40,8 +41,11 @@ private:
 	template <class Owner>
 	friend class server::zone::objects::scene::variables::OrderedTaskExecutioner;
 
+	using OrderedQueue = std::deque<Reference<Task*>>;
+
 	std::mutex orderedMutex;
-	std::deque<Reference<Task*>> pendingTasks;
+	std::unique_ptr<OrderedQueue> pendingTasks;
+	Reference<Task*> firstQueued;
 	bool orderedActive = false;
 
 	Reference<Task*> finishOrdered();
@@ -90,7 +94,16 @@ public:
 			// lock. Never call the scheduler or run user code while holding it.
 			std::lock_guard<std::mutex> guard(orderedMutex);
 			if (orderedActive) {
-				pendingTasks.emplace_back(std::move(next));
+				if (!pendingTasks) {
+					// Use the inline slot for a single waiting task. Once a
+					// backlog needs the deque, all later arrivals go there.
+					if (!firstQueued) {
+						firstQueued = std::move(next);
+						return;
+					}
+					pendingTasks = std::make_unique<OrderedQueue>();
+				}
+				pendingTasks->emplace_back(std::move(next));
 				return;
 			}
 			orderedActive = true;

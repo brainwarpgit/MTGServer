@@ -40,6 +40,13 @@ public:
 		insertInt(0); //unicode string to display in combat spam.
 	}
 
+	void setReceiver(CreatureObject* receiver) {
+		// StandaloneObjectControllerMessage starts with the operand count,
+		// CRC and two controller headers, followed by the recipient ID.
+		constexpr int receiverOffset = sizeof(uint16) + 3 * sizeof(uint32);
+		insertLong(receiverOffset, receiver->getObjectID());
+	}
+
 	//For custom combat spam messages.
 	CombatSpam(CreatureObject* receiver, const UnicodeString& uniString, byte color)
 			: StandaloneObjectControllerMessage(receiver->getObjectID(), 0x1B, 0x134) {

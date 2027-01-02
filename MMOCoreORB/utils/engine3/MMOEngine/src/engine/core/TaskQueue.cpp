@@ -6,187 +6,179 @@
 #include "TaskQueue.h"
 #include "Task.h"
 
-TaskQueue::TaskQueue(const char* name) : Condition(), Logger("TaskQueue") {
-	blocked = false;
+#include <mutex>
 
-	if (name != nullptr)
-		this->name = name;
-
-	condMutex = new Mutex("TaskQueue");
+TaskQueue::TaskQueue(const char* queueName) : Logger("TaskQueue"), condMutex("TaskQueue") {
+	if (queueName != nullptr)
+		name = queueName;
 
 	setLogging(false);
 }
 
 TaskQueue::~TaskQueue() {
-	delete condMutex;
-	condMutex = nullptr;
+	if (!pending.empty())
+		flush();
 }
 
 void TaskQueue::pushRandom(Task* task) {
-	condMutex->lock();
-
-	if (blocked) {
-		condMutex->unlock();
-		return;
-	}
-
-	int size = LinkedList<Task*>::size();
-
-	int position = size > 0 ? System::random(size - 1) : 0;
-
-	LinkedList<Task*>::add(position, task);
-
-	task->acquire();
-
-#ifdef TRACE_TASKS
-	info() << size() << " tasks in queue";
-#endif
-
-	signal(condMutex);
-
-	condMutex->unlock();
+	enqueue(task, Position::Random);
 }
 
 void TaskQueue::wake() {
-	condMutex->lock();
-
-	broadcast(condMutex);
-
-	condMutex->unlock();
+	std::lock_guard<Mutex> guard(condMutex);
+	broadcast(&condMutex);
 }
 
 void TaskQueue::pushFront(Task* task) {
-	condMutex->lock();
+	enqueue(task, Position::Front);
+}
 
-	if (blocked) {
-		condMutex->unlock();
+void TaskQueue::push(Task* task) {
+	enqueue(task, Position::Back);
+}
+
+void TaskQueue::enqueue(Task* task, Position position) {
+	std::lock_guard<Mutex> guard(condMutex);
+	if (blocked)
 		return;
-	}
 
-	LinkedList<Task*>::add(0, task);
+	if (position == Position::Back || pending.empty())
+		pending.push_back(task);
+	else if (position == Position::Front)
+		pending.push_front(task);
+	else
+		pending.insert(pending.begin() + System::random(static_cast<int>(pending.size()) - 1), task);
 
 	task->acquire();
+	depth.store(pending.size(), std::memory_order_relaxed);
 
 #ifdef TRACE_TASKS
 	info() << size() << " tasks in queue";
 #endif
 
-	signal(condMutex);
-
-	condMutex->unlock();
-}
-
-void TaskQueue::push(Task* task) {
-	condMutex->lock();
-
-	if (blocked) {
-		condMutex->unlock();
-		return;
-	}
-
-	task->acquire();
-
-	LinkedList<Task*>::add(task);
-
-	#ifdef TRACE_TASKS
-		info() << size() << " tasks in queue";
-	#endif
-
-	signal(condMutex);
-
-	condMutex->unlock();
+	// Condition remembers signals sent without a waiter. A queued task is
+	// already the predicate, so those signals would outlive the work and
+	// make an idle worker repeatedly return nullptr and sleep.
+	if (waitingWorkers)
+		signal(&condMutex);
 }
 
 void TaskQueue::pushAll(const Vector<Task*>& tasks) {
-	condMutex->lock();
+	if (tasks.isEmpty())
+		return;
 
+	std::unique_lock<Mutex> guard(condMutex);
 	if (blocked) {
-		condMutex->unlock();
+		guard.unlock();
+		for (auto task : tasks)
+			task->release();
 		return;
 	}
 
-	for (int i = 0; i < tasks.size(); ++i) {
-		LinkedList<Task*>::add(tasks.getUnsafe(i));
+	pending.insert(pending.end(), tasks.begin(), tasks.end());
+	depth.store(pending.size(), std::memory_order_relaxed);
+
+#ifdef TRACE_TASKS
+	info() << size() << " tasks in queue";
+#endif
+
+	if (waitingWorkers) {
+		if (tasks.size() > 1)
+			broadcast(&condMutex);
+		else
+			signal(&condMutex);
+	}
+}
+
+void TaskQueue::notifyDrained() {
+	if (drainWaiters && pending.empty() && running == 0)
+		drained.broadcast(&condMutex);
+}
+
+Task* TaskQueue::Consumer::next() {
+	std::lock_guard<Mutex> guard(queue.condMutex);
+	if (runningTask) {
+		--queue.running;
+		runningTask = false;
+		queue.notifyDrained();
 	}
 
-	#ifdef TRACE_TASKS
-		info() << size() << " tasks in queue";
-	#endif
+	auto task = queue.popLocked(true);
+	runningTask = task != nullptr;
+	return task;
+}
 
-	if (tasks.size() > 1)
-		broadcast(condMutex);
-	else
-		signal(condMutex);
+void TaskQueue::Consumer::finish() {
+	if (!runningTask)
+		return;
 
-	condMutex->unlock();
+	std::lock_guard<Mutex> guard(queue.condMutex);
+	--queue.running;
+	runningTask = false;
+	queue.notifyDrained();
 }
 
 Task* TaskQueue::pop() {
-	condMutex->lock();
+	std::lock_guard<Mutex> guard(condMutex);
+	return popLocked(false);
+}
 
-	#ifdef TRACE_TASKS
-		info("waiting tasks");
-	#endif
-
-	if (isEmpty()) {
-		if (blocked) {
-			condMutex->unlock();
-			return nullptr;
-		}
-
-		wait(condMutex);
+Task* TaskQueue::popLocked(bool worker) {
+	if (pending.empty() && !blocked) {
+		// Explicit wake() calls must still let workers return to their
+		// pause, shutdown and database-handle checks without a task.
+		++waitingWorkers;
+		wait(&condMutex);
+		--waitingWorkers;
 	}
 
-	if (isEmpty()) {
-		condMutex->unlock();
-
+	if (pending.empty())
 		return nullptr;
-	}
 
-	Task* task = remove(0);
-	task->setTaskScheduler(nullptr);
+	// TimedTaskQueue already detached this execution. A new scheduler
+	// association belongs to a subsequent run of the same task.
+	Task* task = pending.front();
+	pending.pop_front();
+	depth.store(pending.size(), std::memory_order_relaxed);
+	if (worker)
+		++running;
+	else
+		notifyDrained();
 
-	#ifdef TRACE_TASKS
-		info() << size() << " tasks remained in queue";
-	#endif
-
-	condMutex->unlock();
+#ifdef TRACE_TASKS
+	info() << size() << " tasks remained in queue";
+#endif
 
 	return task;
 }
 
 void TaskQueue::flush() {
-	condMutex->lock();
+	std::deque<Task*> discarded;
+	{
+		std::lock_guard<Mutex> guard(condMutex);
+		blocked = true;
+		pending.swap(discarded);
+		depth.store(0, std::memory_order_relaxed);
+		broadcast(&condMutex);
+		notifyDrained();
+	}
 
-	blocked = true;
-
-	broadcast(condMutex);
-
-	while (!isEmpty()) {
-		Task* task = remove(0);
+	// Releasing the last reference can run arbitrary task destructors.
+	for (auto task : discarded) {
 		task->clearTaskScheduler();
 		task->release();
 	}
-
-	condMutex->unlock();
 }
 
+// Call from outside this queue. A worker cannot wait for its own completion.
 void TaskQueue::waitToFinish() {
-	while (!isEmpty()) {
-		Thread::sleep(5);
-
-		Locker locker(condMutex);
-
-		signal(condMutex);
-	}
+	std::lock_guard<Mutex> guard(condMutex);
+	++drainWaiters;
+	while (!pending.empty() || running != 0)
+		drained.wait(&condMutex);
+	--drainWaiters;
 }
 
 int TaskQueue::size() const {
-	//condMutex->lock();
-
-	int size = LinkedList<Task*>::size();
-
-	//condMutex->unlock();
-
-	return size;
+	return depth.load(std::memory_order_relaxed);
 }

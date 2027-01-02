@@ -3,21 +3,36 @@
 //
 
 #include "CloseObjectsVector.h"
+#include <algorithm>
+#include <functional>
+#include <mutex>
 
 #include "server/zone/TreeEntry.h"
+
+namespace {
+// This mutex is private and all locking entry points are nonrecursive.
+// Acquire it even on a native thread with no Engine3 Thread identity.
+// An empty owner and an unregistered caller both appear as nullptr.
+class ReceiverReadLock {
+	ReadWriteLock& mutex;
+public:
+	explicit ReceiverReadLock(ReadWriteLock& lock) : mutex(lock) { mutex.rlock(); }
+	~ReceiverReadLock() { mutex.runlock(); }
+	ReceiverReadLock(const ReceiverReadLock&) = delete;
+	ReceiverReadLock& operator=(const ReceiverReadLock&) = delete;
+};
+} // namespace
 
 CloseObjectsVector::CloseObjectsVector() : messageReceivers() {
 	objects.setNoDuplicateInsertPlan();
 
 	messageReceivers.setNoDuplicateInsertPlan();
-
-	count = 0;
 }
 
 void CloseObjectsVector::safeCopyTo(Vector<ManagedReference<TreeEntry*> >& vec) const {
 	vec.removeAll(size(), size() / 2);
 
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	//vec.addAll(*this);
 	for (int i = 0; i < objects.size(); ++i) {
@@ -29,7 +44,7 @@ void CloseObjectsVector::safeCopyTo(Vector<ManagedReference<TreeEntry*> >& vec) 
 
 void CloseObjectsVector::safeCopyTo(HashSet<TreeEntry*>& set) const {
 	set.removeAll();
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	for (int i = 0; i < objects.size(); ++i) {
 		const auto& obj = objects.getUnsafe(i);
@@ -42,7 +57,7 @@ void CloseObjectsVector::safeCopyTo(HashSet<TreeEntry*>& set) const {
 
 void CloseObjectsVector::safeCopyTo(HashSet<ManagedReference<TreeEntry*>>& set) const {
 	set.removeAll();
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	for (int i = 0; i < objects.size(); ++i) {
 		const auto& obj = objects.getUnsafe(i);
@@ -54,7 +69,7 @@ void CloseObjectsVector::safeCopyTo(HashSet<ManagedReference<TreeEntry*>>& set) 
 }
 
 SortedVector<ManagedReference<TreeEntry*> > CloseObjectsVector::getSafeCopy() const {
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	SortedVector<ManagedReference<TreeEntry*> > copy;
 
@@ -70,7 +85,7 @@ SortedVector<ManagedReference<TreeEntry*> > CloseObjectsVector::getSafeCopy() co
 void CloseObjectsVector::safeCopyTo(Vector<TreeEntry*>& vec) const {
 	vec.removeAll(size(), size() / 2);
 
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	for (int i = 0; i < objects.size(); ++i) {
 		vec.add(objects.getUnsafe(i).get());
@@ -78,7 +93,7 @@ void CloseObjectsVector::safeCopyTo(Vector<TreeEntry*>& vec) const {
 }
 
 bool CloseObjectsVector::contains(const Reference<TreeEntry*>& o) const {
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	bool ret = objects.find(o) != -1;
 
@@ -86,18 +101,21 @@ bool CloseObjectsVector::contains(const Reference<TreeEntry*>& o) const {
 }
 
 void CloseObjectsVector::removeAll(int newSize, int newIncrement) {
-	Locker locker(&mutex);
+	// Last-reference destruction can call back into the world. Retire the
+	// references after the receiver lists are cleared and the lock is free.
+	SortedVector<Reference<TreeEntry*>> removed;
+	std::lock_guard<ReadWriteLock> locker(mutex);
 
+	removed = std::move(objects);
 	objects.removeAll(newSize, newIncrement);
 
 	messageReceivers.removeAll(newSize, newIncrement);
 
-	count = 0;
+	receiverMasks.clear();
+	count.store(0, std::memory_order_relaxed);
 }
 
-void CloseObjectsVector::dropReceiver(TreeEntry* entry) {
-	uint32 receiverTypes = entry->registerToCloseObjectsReceivers();
-
+void CloseObjectsVector::dropReceiver(TreeEntry* entry, uint32 receiverTypes) {
 	if (receiverTypes && messageReceivers.size()) {
 		for (int i = 0; i < CloseObjectsVector::Types::SIZE; ++i) {
 			uint32 type = 1 << i;
@@ -115,34 +133,38 @@ void CloseObjectsVector::dropReceiver(TreeEntry* entry) {
 	}
 }
 
-Reference<TreeEntry*> CloseObjectsVector::remove(int index) {
-	Locker locker(&mutex);
-
+Reference<TreeEntry*> CloseObjectsVector::removeLocked(int index) {
+	// Use the registered mask even if the object has changed flags since
+	// insertion. Never leave a raw receiver behind when its reference goes.
 	const auto& ref = objects.get(index);
-
-	dropReceiver(ref);
+	if (!receiverMasks.empty()) {
+		dropReceiver(ref, receiverMasks[index]);
+		receiverMasks.erase(receiverMasks.begin() + index);
+	}
 
 	auto obj = objects.remove(index);
-
-	count = objects.size();
-
+	count.store(objects.size(), std::memory_order_relaxed);
 	return obj;
 }
 
+Reference<TreeEntry*> CloseObjectsVector::remove(int index) {
+	std::lock_guard<ReadWriteLock> locker(mutex);
+	return removeLocked(index);
+}
+
 bool CloseObjectsVector::drop(const Reference<TreeEntry*>& o) {
-	Locker locker(&mutex);
+	Reference<TreeEntry*> removed;
+	std::lock_guard<ReadWriteLock> locker(mutex);
+	const int index = objects.find(o);
+	if (index == -1)
+		return false;
 
-	dropReceiver(o);
-
-	auto res = objects.drop(o);
-
-	count = objects.size();
-
-	return res;
+	removed = removeLocked(index);
+	return true;
 }
 
 void CloseObjectsVector::safeCopyReceiversTo(Vector<TreeEntry*>& vec, uint32 receiverType) const {
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	int i = messageReceivers.find(receiverType);
 
@@ -156,7 +178,7 @@ void CloseObjectsVector::safeCopyReceiversTo(Vector<TreeEntry*>& vec, uint32 rec
 }
 
 void CloseObjectsVector::safeRunForEach(const Function<void(TreeEntry* const&)>& lambda, uint32 receiverType) const {
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	int i = messageReceivers.find(receiverType);
 
@@ -168,13 +190,15 @@ void CloseObjectsVector::safeRunForEach(const Function<void(TreeEntry* const&)>&
 }
 
 void CloseObjectsVector::safeCopyReceiversTo(Vector<ManagedReference<TreeEntry*> >& vec, uint32 receiverType) const {
-	ReadLocker locker(&mutex);
+	Vector<ManagedReference<TreeEntry*>> previous;
+	ReceiverReadLock locker(mutex);
 
 	int i = messageReceivers.find(receiverType);
 
 	if (i != -1) {
 		const auto& receivers = messageReceivers.elementAt(i).getValue();
 
+		previous = std::move(vec);
 		vec.removeAll(receivers.size(), receivers.size() / 2);
 
 		for (int i = 0; i < receivers.size(); ++i)
@@ -183,7 +207,7 @@ void CloseObjectsVector::safeCopyReceiversTo(Vector<ManagedReference<TreeEntry*>
 }
 
 void CloseObjectsVector::safeAppendReceiversTo(Vector<TreeEntry*>& vec, uint32 receiverType) const {
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	int i = messageReceivers.find(receiverType);
 
@@ -194,7 +218,7 @@ void CloseObjectsVector::safeAppendReceiversTo(Vector<TreeEntry*>& vec, uint32 r
 }
 
 void CloseObjectsVector::safeAppendReceiversTo(Vector<ManagedReference<TreeEntry*> >& vec, uint32 receiverType) const {
-	ReadLocker locker(&mutex);
+	ReceiverReadLock locker(mutex);
 
 	int i = messageReceivers.find(receiverType);
 
@@ -234,29 +258,49 @@ void CloseObjectsVector::putReceiver(TreeEntry* entry, uint32 receiverTypes) {
 	}
 }
 
+int CloseObjectsVector::putEntry(TreeEntry* entry, Reference<TreeEntry*>* movable) {
+	static_assert(Types::SIZE <= 8, "Receiver flags must fit in one byte");
+	const uint8 flags = entry->registerToCloseObjectsReceivers() & ((1u << Types::SIZE) - 1);
+	std::lock_guard<ReadWriteLock> locker(mutex);
+
+	// Match Reference<TreeEntry*>::compareTo. Use one search for both
+	// duplicate detection and the insertion point in the parallel arrays.
+	int index = 0;
+	if (!objects.isEmpty()) {
+		auto pos = std::lower_bound(objects.begin(), objects.end(), entry, [](const Reference<TreeEntry*>& ref, TreeEntry* target) {
+			return std::less<Object*>()(ref.get(), target);
+		});
+		index = pos - objects.begin();
+	}
+
+	if (flags && receiverMasks.empty() && objects.size())
+		receiverMasks.resize(objects.size());
+
+	if (index < objects.size() && objects.getUnsafe(index).get() == entry) {
+		if (!receiverMasks.empty() && receiverMasks[index] != flags) {
+			const uint8 oldFlags = receiverMasks[index];
+			dropReceiver(entry, oldFlags & ~flags);
+			putReceiver(entry, flags & ~oldFlags);
+			receiverMasks[index] = flags;
+		}
+		return -1;
+	}
+
+	if (flags || !receiverMasks.empty())
+		receiverMasks.insert(receiverMasks.begin() + index, flags);
+	if (movable)
+		objects.add(index, std::move(*movable));
+	else
+		objects.add(index, Reference<TreeEntry*>(entry));
+	putReceiver(entry, flags);
+	count.store(objects.size(), std::memory_order_relaxed);
+	return index;
+}
+
 int CloseObjectsVector::put(const Reference<TreeEntry*>& o) {
-	uint32 receiverTypes = o->registerToCloseObjectsReceivers();
-
-	Locker locker(&mutex);
-
-	putReceiver(o.get(), receiverTypes);
-
-	auto res = objects.put(o);
-
-	count = objects.size();
-
-	return res;
+	return putEntry(o.get(), nullptr);
 }
 
 int CloseObjectsVector::put(Reference<TreeEntry*>&& o) {
-	uint32 receiverTypes = o->registerToCloseObjectsReceivers();
-
-	Locker locker(&mutex);
-	putReceiver(o.get(), receiverTypes);
-
-	auto res = objects.put(std::move(o));
-
-	count = objects.size();
-
-	return res;
+	return putEntry(o.get(), &o);
 }

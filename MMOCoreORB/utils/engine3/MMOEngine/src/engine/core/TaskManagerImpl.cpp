@@ -216,15 +216,9 @@ void TaskManagerImpl::waitForQueueToFinish(const String& queueName) {
 	int val = customQueues.elementAt(queueIdx).getValue();
 	auto queue = taskQueues.get(val);
 
-	queue->waitToFinish(); //wait for task queue to empty
-
-	for (auto worker : workers) { //wait for last tasks in the workers to complete
-		if (worker->getTaskQueue() != queue) {
-			continue;
-		}
-
-		Locker lock(worker->getBlockMutex());
-	}
+	// Dequeue and claiming an in-flight task are now atomic with respect
+	// to the wait. No gap before the worker acquires its block mutex.
+	queue->waitToFinish();
 }
 
 void TaskManagerImpl::setLogLevel(int level) {
@@ -466,8 +460,12 @@ void TaskManagerImpl::executeTaskRandom(Task* task) {
 }
 
 void TaskManagerImpl::executeTasks(const Vector<Task*>& taskList) {
-	if (shuttingDown)
+	if (shuttingDown) {
+		// LocalTaskManager transfers already acquired references.
+		for (auto task : taskList)
+			task->release();
 		return;
+	}
 
 	taskQueues.get(currentTaskQueue.increment() % DEFAULT_WORKER_QUEUES)->pushAll(taskList);
 }

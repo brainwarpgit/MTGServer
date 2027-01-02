@@ -6,6 +6,7 @@
  */
 
 #include "CombatManager.h"
+#include <memory>
 #include "AreaCombat.h"
 #include "CreatureAttackData.h"
 #include "DefenderHitList.h"
@@ -821,7 +822,6 @@ void CombatManager::broadcastCombatSpam(TangibleObject* attacker, TangibleObject
 	SortedVector<TreeEntry*> closeObjects;
 
 	if (vec != nullptr) {
-		closeObjects.removeAll(vec->size(), 10);
 		vec->safeCopyReceiversTo(closeObjects, CloseObjectsVector::PLAYERTYPE);
 	} else {
 #ifdef COV_DEBUG
@@ -830,13 +830,20 @@ void CombatManager::broadcastCombatSpam(TangibleObject* attacker, TangibleObject
 		zone->getInRangeObjects(attacker->getWorldPositionX(), attacker->getWorldPositionZ(), attacker->getWorldPositionY(), COMBAT_SPAM_RANGE, &closeObjects, true);
 	}
 
+	// The payload is fixed only for this broadcast. Keep eligibility checks
+	// and delivery in the original order and give each recipient its own packet.
+	std::unique_ptr<CombatSpam> message;
 	for (int i = 0; i < closeObjects.size(); ++i) {
 		SceneObject* object = static_cast<SceneObject*>(closeObjects.get(i));
 
 		if (object->isPlayerCreature() && attacker->isInRange(object, COMBAT_SPAM_RANGE)) {
-			CreatureObject* receiver = static_cast<CreatureObject*>(object);
-			CombatSpam* spam = new CombatSpam(attacker, defender, receiver, item, damage, file, stringName, color);
-			receiver->sendMessage(spam);
+			auto receiver = static_cast<CreatureObject*>(object);
+			if (!message)
+				message = std::make_unique<CombatSpam>(attacker, defender, receiver, item, damage, file, stringName, color);
+			else
+				message->setReceiver(receiver);
+
+			receiver->sendMessage(i + 1 == closeObjects.size() ? message.release() : message->clone());
 		}
 	}
 }

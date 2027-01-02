@@ -8,6 +8,8 @@
 #ifndef ZONECLOSEOBJECTSVECTOR_H_
 #define ZONECLOSEOBJECTSVECTOR_H_
 
+#include <atomic>
+#include <vector>
 #include "system/util/SortedVector.h"
 #include "system/lang/ref/Reference.h"
 #include "system/thread/ReadWriteLock.h"
@@ -23,14 +25,20 @@ class CloseObjectsVector : public Object {
 
 	VectorMap<uint32, SortedVector<server::zone::TreeEntry*> > messageReceivers;
 
-	uint32 count;
+	std::atomic<uint32> count{0};
+
+	// Parallel to objects, in pointer order. An empty mask vector means
+	// every entry is untyped. All mutations share the object-list lock.
+	std::vector<uint8> receiverMasks;
+	Reference<TreeEntry*> removeLocked(int index);
+	int putEntry(TreeEntry* entry, Reference<TreeEntry*>* movable);
 
 #if defined(CXX11_COMPILER) && !defined(TRACE_REFERENCES)
 	static_assert(sizeof(server::zone::TreeEntry*) == sizeof(Reference<server::zone::TreeEntry*>), "Reference<> size is not the size of a pointer");
 #endif
 
 protected:
-	void dropReceiver(server::zone::TreeEntry* entry);
+	void dropReceiver(server::zone::TreeEntry* entry, uint32 receiverTypes);
 	void putReceiver(server::zone::TreeEntry* entry, uint32 receiverTypes);
 public:
 	enum Types : uint32 {
@@ -76,7 +84,7 @@ public:
 	void safeRunForEach(const Function<void(TreeEntry* const&)>& lambda, uint32 receiverType) const;
 
 	int size() const NO_THREAD_SAFETY_ANALYSIS {
-		return count;
+		return count.load(std::memory_order_relaxed);
 	}
 
 	void setNoDuplicateInsertPlan() {
