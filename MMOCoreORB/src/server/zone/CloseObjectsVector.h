@@ -78,6 +78,12 @@ public:
 
 	const Reference<server::zone::TreeEntry*>& get(int idx) const;
 
+	// The caller holds the entry through registration. Acquire a new
+	// reference only when adding it to the owning list.
+	int put(TreeEntry* entry) {
+		return putEntry(entry, nullptr);
+	}
+
 	int put(const Reference<server::zone::TreeEntry*>& o);
 	int put(Reference<server::zone::TreeEntry*>&& o);
 

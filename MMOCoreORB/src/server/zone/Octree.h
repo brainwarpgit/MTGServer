@@ -77,11 +77,9 @@ namespace server {
 		int _inRange(const Reference<TreeNode*>& node, float x, float y, float z, SortedVector<ManagedReference<TreeEntry*> >& objects) const;
 		int _inRange(const Reference<TreeNode*>& node, float x, float y, float z, SortedVector<TreeEntry*>& objects) const;
 
-		void copyObjects(const Reference<TreeNode*>& node, float x, float y, float z, float range, SortedVector<ManagedReference<TreeEntry*> >& objects);
-		void copyObjects(const Reference<TreeNode*>& node, float x, float y, float z, float range, SortedVector<TreeEntry*>& objects);
-
-		void safeCopyObjects(const Reference<TreeNode*>& node, SortedVector<ManagedReference<TreeEntry*>>& objects) const;
-		void safeCopyObjects(const Reference<TreeNode*>& node, SortedVector<TreeEntry*>& objects) const;
+		struct VisibilitySnapshot;
+		void copyObjects(const Reference<TreeNode*>& node, float x, float y, float z, float range, VisibilitySnapshot& objects);
+		void safeCopyObjects(const Reference<TreeNode*>& node, VisibilitySnapshot& objects) const;
 
 	public:
 		static void setLogging(bool doLog) {

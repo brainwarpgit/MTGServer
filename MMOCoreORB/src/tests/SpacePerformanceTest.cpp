@@ -2,11 +2,14 @@
 #include "server/zone/Octree.h"
 #include "server/zone/objects/creature/CreatureObject.h"
 #include "server/zone/objects/ship/ShipObject.h"
+#include "server/zone/packets/creature/CreatureObjectDeltaMessage4.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
+#include <memory>
 #include <vector>
 
 namespace {
@@ -207,6 +210,158 @@ TEST(SpacePerformance, LongRangeHonorsBothDirections) {
 	EXPECT_TRUE(ordinary->getCloseObjects()->contains(player.ship.get()));
 }
 
+TEST(SpacePerformance, KnownNeighborsAreMatchedByPointerAcrossRepeatedScans) {
+	SpaceGrid grid(1);
+	auto mover = grid.entries.front().get();
+	mover->setCloseObjects(new CloseObjectsVector());
+
+	for (int i = 0; i < 96; ++i) {
+		auto entry = grid.add(10 + i, 20, 30);
+		entry->setCloseObjects(new CloseObjectsVector());
+		// Distinct objects may have the same numeric ID. Alternate known
+		// and newly arrived entries so an ID lookup would skip half.
+		entry->_setObjectID(100 + i / 2);
+		if (i % 2 == 0) {
+			mover->addInRangeObject(entry, false);
+			entry->addInRangeObject(mover, false);
+		}
+	}
+
+	for (float distance : {2048.f, 32768.f}) {
+		grid.tree.safeInRange(mover, distance);
+		ASSERT_EQ(int(grid.entries.size()), mover->getCloseObjects()->size());
+		for (auto& entry : grid.entries) {
+			EXPECT_TRUE(mover->getCloseObjects()->contains(entry));
+			EXPECT_TRUE(entry->getCloseObjects()->contains(mover));
+		}
+	}
+}
+
+TEST(SpacePerformance, CallbackCanRemoveCurrentAndUpcomingEntries) {
+	class Observer : public TreeEntry {
+	public:
+		Observer() : TreeEntry(DummyConstructorParameter::instance()) {}
+	};
+
+	class RemovingListener : public server::zone::TreeEntryImplementation {
+		Octree& tree;
+		TreeEntry* one;
+		TreeEntry* two;
+	public:
+		using TreeEntryImplementation::_setStub;
+		int calls = 0;
+		int activeRefs = 0;
+		int upcomingRefs = 0;
+
+		RemovingListener(Octree& tree, TreeEntry* one, TreeEntry* two)
+			: tree(tree), one(one), two(two) {
+			_initializeImplementation();
+		}
+
+		void notifyInsert(TreeEntry* entry) override {
+			removeInRangeObject(entry, false);
+			if (++calls == 1) {
+				auto later = entry == one ? two : one;
+				tree.remove(entry);
+				tree.remove(later);
+				activeRefs = entry->getReferenceCount();
+				upcomingRefs = later->getReferenceCount();
+			}
+		}
+	};
+
+	SpaceGrid grid(1);
+	auto one = grid.entries.front().get();
+	auto two = grid.add(10, 10, 10);
+	for (auto entry : {one, two})
+		entry->setCloseObjects(new CloseObjectsVector());
+
+	Reference<TreeEntry*> mover = new Observer();
+	auto listener = new RemovingListener(grid.tree, one, two);
+	mover->_setImplementation(listener);
+	listener->_setStub(mover);
+	mover->_setObjectID(10001);
+	mover->initializePosition(0, 0, 0);
+	mover->setCloseObjects(new CloseObjectsVector());
+
+	grid.tree.safeInRange(mover, 2048.f);
+	EXPECT_EQ(2, listener->calls);
+	for (auto target : {one, two}) {
+		EXPECT_EQ(nullptr, target->getNode());
+		EXPECT_GT(listener->activeRefs, target->getReferenceCount());
+		EXPECT_GT(listener->upcomingRefs, target->getReferenceCount());
+		EXPECT_TRUE(target->getCloseObjects()->contains(mover));
+	}
+}
+
+TEST(SpacePerformance, MissionRangeTracksUnsortedTargetsOwnersAndCleanup) {
+	PilotShip player;
+	auto pilot = player.pilot.get();
+	pilot->addSpaceMissionObject(3, 900, false);
+	pilot->addSpaceMissionObject(4, 300, false);
+	pilot->addSpaceMissionObject(1, 600, false);
+	for (auto id : {300, 600, 900}) {
+		EXPECT_TRUE(pilot->isMissionRangeObject(id));
+		EXPECT_FLOAT_EQ(32768.f, pilot->getOutOfRangeDistance(id));
+	}
+	EXPECT_FALSE(pilot->isMissionRangeObject(0));
+	pilot->removeSpaceMissionObject(2, 600, false);
+	EXPECT_TRUE(pilot->isMissionRangeObject(600));
+
+	pilot->addSpaceMissionObject(2, 600, false);
+	pilot->removeSpaceMissionObject(1, 600, false);
+	EXPECT_TRUE(pilot->isMissionRangeObject(600));
+	pilot->removeSpaceMissionObject(2, 600, false);
+	EXPECT_FALSE(pilot->isMissionRangeObject(600));
+
+	pilot->removeAllSpaceMissionObjects(false);
+	EXPECT_FALSE(pilot->isMissionRangeObject(300));
+	EXPECT_FALSE(pilot->isMissionRangeObject(900));
+	EXPECT_FLOAT_EQ(2048.f, player.ship->getOutOfRangeDistance(900));
+}
+
+TEST(SpacePerformance, MissionCleanupSendsOneClearWhenRequested) {
+	class PilotStub : public CreatureObject {
+	public:
+		PilotStub() : CreatureObject(DummyConstructorParameter::instance()) {}
+	};
+	class Capture : public CreatureObjectImplementation {
+	public:
+		using CreatureObjectImplementation::_setStub;
+		int sends = 0;
+		std::unique_ptr<BasePacket> sent;
+		void sendMessage(BasePacket* message) override {
+			++sends;
+			sent.reset(message);
+			EXPECT_FALSE(isMissionRangeObject(123));
+		}
+	};
+
+	Reference<CreatureObject*> pilot = new PilotStub();
+	auto capture = new Capture();
+	pilot->_setImplementation(capture);
+	capture->_setStub(pilot);
+	pilot->_setObjectID(50001);
+	pilot->initializeContainerObjectsMap();
+	pilot->addSpaceMissionObject(1, 123, false);
+	pilot->removeAllSpaceMissionObjects(false);
+	EXPECT_EQ(0, capture->sends);
+
+	pilot->addSpaceMissionObject(1, 123, false);
+	auto counter = pilot->getSpaceMissionObjects()->getUpdateCounter();
+	pilot->removeAllSpaceMissionObjects(true);
+	ASSERT_EQ(1, capture->sends);
+	ASSERT_NE(nullptr, capture->sent.get());
+	EXPECT_EQ(0, pilot->getSpaceMissionObjects()->size());
+	CreatureObjectDeltaMessage4 expected(pilot);
+	expected.startUpdate(0x0D);
+	expected.startList(1, counter + 1);
+	expected.insertByte(2);
+	expected.close();
+	ASSERT_EQ(expected.size(), capture->sent->size());
+	EXPECT_EQ(0, std::memcmp(expected.getBuffer(), capture->sent->getBuffer(), expected.size()));
+}
+
 template<typename Operation>
 void timeSpaceQueries(const char* name, int count, Operation query) {
 	using Clock = std::chrono::steady_clock;
@@ -263,5 +418,53 @@ TEST(ServerBenchmarks, DISABLED_SpaceQueries) {
 		SortedVector<TreeEntry*> matches;
 		return grid.tree.inRange(entry->getPositionX(), entry->getPositionY(), entry->getPositionZ(), 2048.f, matches);
 	});
+}
+
+TEST(ServerBenchmarks, DISABLED_SpaceNeighbors) {
+	for (int n : {8, 64, 512}) {
+		SpaceGrid grid(1);
+		auto mover = grid.entries.front().get();
+		mover->setCloseObjects(new CloseObjectsVector());
+		for (int i = 1; i < n; ++i)
+			grid.add(32 + i % 16, 32 + i / 16, 32);
+		grid.tree.safeInRange(mover, 2048.f);
+		ASSERT_EQ(n, mover->getCloseObjects()->size());
+		timeSpaceQueries(n == 8 ? "warm-8" : n == 64 ? "warm-64" : "warm-512", 65536 / n, [&](int) {
+			grid.tree.safeInRange(mover, 2048.f);
+			return mover->getCloseObjects()->size();
+		});
+	}
+
+	SpaceGrid grid(16);
+	PilotShip player;
+	player.ship->setCloseObjects(new CloseObjectsVector());
+	for (const auto& entry : grid.entries)
+		if (entry->isInRange(0, 0, 0, 2048.f))
+			player.ship->getCloseObjects()->put(entry.get());
+	ASSERT_EQ(32, player.ship->getCloseObjects()->size());
+	timeSpaceQueries("warm-local", 512, [&](int) {
+		grid.tree.safeInRange(player.ship, 2048.f);
+		return player.ship->getCloseObjects()->size();
+	});
+	timeSpaceQueries("warm-full", 16, [&](int) {
+		grid.tree.safeInRange(player.ship, 32768.f);
+		return player.ship->getCloseObjects()->size();
+	});
+}
+
+TEST(ServerBenchmarks, DISABLED_SpaceMissionLookup) {
+	PilotShip player;
+	for (const int count : {0, 9, 64}) {
+		for (int i = 0; i < count; ++i)
+			player.pilot->addSpaceMissionObject(i + 1, i * 503 + 1, false);
+		timeSpaceQueries(count == 0 ? "missions-0" : count == 9 ? "missions-9" : "missions-64", 65536, [&](int i) {
+			return player.pilot->isMissionRangeObject((i * 79) % 32768 + 1) ? 1 : 0;
+		});
+		for (int i = 0; i < count; ++i)
+			player.pilot->removeSpaceMissionObject(i + 1, i * 503 + 1, false);
+		ASSERT_EQ(0, player.pilot->getSpaceMissionObjects()->size());
+		for (int i = 0; i < count; ++i)
+			ASSERT_FALSE(player.pilot->isMissionRangeObject(i * 503 + 1));
+	}
 }
 }

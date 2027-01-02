@@ -139,13 +139,16 @@ namespace server {
 		bool _update(const Reference<TreeNode*>& node, TreeEntry *obj);
 
 		void _inRange(const Reference<TreeNode*>& node, TreeEntry *obj, float range);
-		int _inRange(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<ManagedReference<TreeEntry*> >& objects) const;
-		int _inRange(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<TreeEntry* >& objects) const;
 		int _inRange(const Reference<TreeNode*>& node, float x, float y, SortedVector<ManagedReference<TreeEntry*> >& objects) const;
 		int _inRange(const Reference<TreeNode*>& node, float x, float y, SortedVector<TreeEntry*>& objects) const;
 
-		void copyObjects(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<ManagedReference<TreeEntry*> >& objects);
-		void copyObjects(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<TreeEntry*>& objects);
+		void copyObjects(const Reference<TreeNode*>& node, float x, float y, float range, Vector<Reference<TreeEntry*>>& objects);
+
+		template<class Output>
+		int queryRadius(float x, float y, float range, Output& objects) const;
+
+		template<class Visitor>
+		int visitRadius(const Reference<TreeNode*>& node, float x, float y, float range, Visitor& visit) const;
 
 	public:
 		static void setLogging(bool doLog) {

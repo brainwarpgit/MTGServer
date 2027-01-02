@@ -24,15 +24,16 @@ Distribution of this file for usage outside of Core3 is prohibited.
    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#include <algorithm>
+#include <boost/container/small_vector.hpp>
 #include <math.h>
+#include <typeinfo>
 
 #include "server/zone/TreeEntry.h"
 #include "engine/log/Logger.h"
 
 #include "QuadTree.h"
 #include "server/zone/objects/scene/SceneObject.h"
-
-#define NO_ENTRY_REF_COUNTING
 
 using namespace server::zone;
 
@@ -159,9 +160,12 @@ void QuadTree::inRange(TreeEntry *obj, float range) {
 
 	try {
 		if (closeObjects != nullptr) {
-			for (int i = 0; i < closeObjects->size(); i++) {
-				TreeEntry* o = closeObjects->get(i);
-				ManagedReference<TreeEntry*> objectToRemove = o;
+			// Removing a neighbor shrinks the live vector. Snapshot it once
+			// to visit adjacent departures and retain both sides during callbacks.
+			Vector<ManagedReference<TreeEntry*>> previous;
+			closeObjects->safeCopyTo(previous);
+			for (const auto& objectToRemove : previous) {
+				TreeEntry* o = objectToRemove.get();
 				ManagedReference<TreeEntry*> rootParent = o->getRootParent();
 
 				if (rootParent != nullptr)
@@ -212,7 +216,7 @@ int QuadTree::inRange(float x, float y, float range, SortedVector<ManagedReferen
 	ReadLocker locker(&mutex);
 
 	try {
-		return _inRange(root, x, y, range, objects);
+		return queryRadius(x, y, range, objects);
 	} catch (Exception& e) {
 		Logger::console.info(true) << "[QuadTree] " << e.getMessage() << "\n";
 		e.printStackTrace();
@@ -225,7 +229,7 @@ int QuadTree::inRange(float x, float y, float range, SortedVector<TreeEntry*>& o
 	ReadLocker locker(&mutex);
 
 	try {
-		return _inRange(root, x, y, range, objects);
+		return queryRadius(x, y, range, objects);
 	} catch (Exception& e) {
 		Logger::console.info(true) << "[QuadTree] " << e.getMessage() << "\n";
 		e.printStackTrace();
@@ -449,16 +453,16 @@ bool QuadTree::_update(const Reference<TreeNode*>& node, TreeEntry *obj) {
 }
 
 void QuadTree::safeInRange(TreeEntry* obj, float range) {
+	// A callback can also remove the mover. Keep it alive until unlock.
+	Reference<TreeEntry*> mover = obj;
 	Locker objLocker(obj);
 
 	float x = obj->getPositionX();
 	float y = obj->getPositionY();
 
-#ifdef NO_ENTRY_REF_COUNTING
-	SortedVector<TreeEntry*> inRangeObjects(500, 250);
-#else
-	SortedVector<ManagedReference<TreeEntry*> > inRangeObjects(500, 250);
-#endif
+	// Notifications may remove entries after the tree lock is released.
+	// Keep every candidate alive until the last callback has returned.
+	Vector<Reference<TreeEntry*>> inRangeObjects(512, 0);
 
 	ReadLocker locker(&mutex);
 
@@ -466,6 +470,7 @@ void QuadTree::safeInRange(TreeEntry* obj, float range) {
 
 	locker.release();
 
+	const float baseRangeSqr = range >= 0.f ? range * range : -1.f;
 	for (int i = 0; i < inRangeObjects.size(); ++i) {
 		TreeEntry *o = inRangeObjects.getUnsafe(i);
 
@@ -474,9 +479,9 @@ void QuadTree::safeInRange(TreeEntry* obj, float range) {
 			float deltaY = y - o->getPositionY();
 
 			try {
-				float outOfRangeSqr = Math::sqr(Math::max(range, o->getOutOfRangeDistance()));
-
-				if (deltaX * deltaX + deltaY * deltaY <= outOfRangeSqr) {
+				// Only more distant candidates need an object-specific range.
+				const float distanceSqr = deltaX * deltaX + deltaY * deltaY;
+				if (distanceSqr <= baseRangeSqr || distanceSqr <= Math::sqr(Math::max(range, o->getOutOfRangeDistance()))) {
 					CloseObjectsVector* objCloseObjects = obj->getCloseObjects();
 
 					if (objCloseObjects != nullptr)
@@ -499,34 +504,8 @@ void QuadTree::safeInRange(TreeEntry* obj, float range) {
 
 }
 
-void QuadTree::copyObjects(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<ManagedReference<server::zone::TreeEntry*> >& objects) {
-	//	ReadLocker locker(&mutex);
-
-	//objects.addAll(node->objects);
-	for (int i = 0; i < node->objects.size(); ++i) {
-		objects.add(node->objects.getUnsafe(i).get());
-	}
-
-	if (node->hasSubNodes()) {
-		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, range))
-			copyObjects(node->nwNode, x, y, range, objects);
-		if (node->neNode != nullptr && node->neNode->testInRange(x, y, range))
-			copyObjects(node->neNode, x, y, range, objects);
-		if (node->swNode != nullptr && node->swNode->testInRange(x, y, range))
-			copyObjects(node->swNode, x, y, range, objects);
-		if (node->seNode != nullptr && node->seNode->testInRange(x, y, range))
-			copyObjects(node->seNode, x, y, range, objects);
-	}
-}
-
-void QuadTree::copyObjects(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<server::zone::TreeEntry*>& objects) {
-	//	ReadLocker locker(&mutex);
-
-	//objects.addAll(node->objects);
-
-	for (int i = 0; i < node->objects.size(); ++i) {
-		objects.add(node->objects.getUnsafe(i).get());
-	}
+void QuadTree::copyObjects(const Reference<TreeNode*>& node, float x, float y, float range, Vector<Reference<TreeEntry*>>& objects) {
+	objects.addAll(node->objects);
 
 	if (node->hasSubNodes()) {
 		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, range))
@@ -699,61 +678,79 @@ int QuadTree::_inRange(const Reference<TreeNode*>& node, float x, float y,
 	return count;
 }
 
-int QuadTree::_inRange(const Reference<TreeNode*>& node, float x, float y, float range,
-		SortedVector<ManagedReference<TreeEntry*> >& objects) const {
+template<class Visitor>
+int QuadTree::visitRadius(const Reference<TreeNode*>& node, float x, float y, float range, Visitor& visit) const {
 	int count = 0;
-
-	for (int i = 0; i < node->objects.size(); i++) {
-		TreeEntry *o = node->objects.get(i);
-
-		if (o->isInRange(x, y, range)) {
+	for (const auto& ref : node->objects) {
+		auto entry = ref.get();
+		if (entry->isInRange(x, y, range)) {
+			visit(entry);
 			++count;
-			objects.put(o);
 		}
 	}
 
 	if (QuadTree::doLog())
-		Logger::console.info(true) << " QuadTree::_inRange4";
+		Logger::console.info(true) << " QuadTree::visitRadius";
 
 	if (node->hasSubNodes()) {
 		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, range))
-			count += _inRange(node->nwNode, x, y, range, objects);
+			count += visitRadius(node->nwNode, x, y, range, visit);
 		if (node->neNode != nullptr && node->neNode->testInRange(x, y, range))
-			count += _inRange(node->neNode, x, y, range, objects);
+			count += visitRadius(node->neNode, x, y, range, visit);
 		if (node->swNode != nullptr && node->swNode->testInRange(x, y, range))
-			count += _inRange(node->swNode, x, y, range, objects);
+			count += visitRadius(node->swNode, x, y, range, visit);
 		if (node->seNode != nullptr && node->seNode->testInRange(x, y, range))
-			count += _inRange(node->seNode, x, y, range, objects);
+			count += visitRadius(node->seNode, x, y, range, visit);
 	}
 
 	return count;
 }
 
-int QuadTree::_inRange(const Reference<TreeNode*>& node, float x, float y, float range, SortedVector<TreeEntry* >& objects) const {
-	int count = 0;
+template<class Output>
+int QuadTree::queryRadius(float x, float y, float range, Output& objects) const {
+	// A subclass may override put or compare. Existing contents also need
+	// the normal insertion path to merge results with the caller's entries.
+	auto insert = [&](TreeEntry* entry) { objects.put(entry); };
+	if (!objects.isEmpty() || typeid(objects) != typeid(Output))
+		return visitRadius(root, x, y, range, insert);
 
-	for (int i = 0; i < node->objects.size(); i++) {
-		TreeEntry *o = node->objects.getUnsafe(i);
-
-		if (o->isInRange(x, y, range)) {
-			++count;
-			objects.put(o);
-		}
+	// Both TreeEntry and ManagedReference order by object ID. The tree
+	// read lock keeps entries alive while we sort, so each managed result
+	// only needs to acquire its reference once, in its final position.
+	struct Hit {
+		uint64 id;
+		TreeEntry* entry;
+		int order;
+	};
+	boost::container::small_vector<Hit, 32> hits;
+	auto collect = [&](TreeEntry* entry) {
+		hits.push_back({entry->_getObjectID(), entry, static_cast<int>(hits.size())});
+	};
+	try {
+		visitRadius(root, x, y, range, collect);
+	} catch (...) {
+		// Keep partial results just as incremental insertion did.
+		for (const auto& hit : hits)
+			insert(hit.entry);
+		throw;
 	}
 
-	if (QuadTree::doLog())
-		Logger::console.info(true) << " QuadTree::_inRange5";
-
-	if (node->hasSubNodes()) {
-		if (node->nwNode != nullptr && node->nwNode->testInRange(x, y, range))
-			count += _inRange(node->nwNode, x, y, range, objects);
-		if (node->neNode != nullptr && node->neNode->testInRange(x, y, range))
-			count += _inRange(node->neNode, x, y, range, objects);
-		if (node->swNode != nullptr && node->swNode->testInRange(x, y, range))
-			count += _inRange(node->swNode, x, y, range, objects);
-		if (node->seNode != nullptr && node->seNode->testInRange(x, y, range))
-			count += _inRange(node->seNode, x, y, range, objects);
+	std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.id < b.id; });
+	auto sameID = [](const Hit& a, const Hit& b) { return a.id == b.id; };
+	if (std::adjacent_find(hits.begin(), hits.end(), sameID) != hits.end()) {
+		// IDs can coincide, for example before deployment. Replay traversal
+		// order to preserve all three insertion policies and the hit count.
+		std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& b) { return a.order < b.order; });
+		for (const auto& hit : hits)
+			insert(hit.entry);
+	} else {
+		// We know the exact number of results. Reuse caller capacity
+		// where possible and avoid growing a managed vector repeatedly.
+		if (objects.capacity() < static_cast<int>(hits.size()))
+			objects.removeAll(static_cast<int>(hits.size()), 0);
+		for (const auto& hit : hits)
+			objects.emplace(hit.entry);
 	}
 
-	return count;
+	return static_cast<int>(hits.size());
 }

@@ -5,13 +5,15 @@
 Configure Core3 with `COMPILE_TESTS=ON`. CMake builds Engine3 from `MMOCoreORB/utils/engine3/MMOEngine` in the same checkout. Regenerate IDL and reconfigure CMake after pulling new test files or updating the engine headers. Rebuild Core3 and Engine3 together. Run the commands from the test server's `MMOCoreORB/bin` directory.
 
 ```sh
-./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*:ReceiverPerformance.*:CombatMessaging.*:OrderedMemory.*:WorkerQueue.*'
+./core3 runUnitTests --gtest_filter='ServerPerformance.*:MovementInventory.*:WorldSpawnArea.*:PacketQueue.*:PathPerformance.*:AreaCombatTest.*:SpacePerformance.*:SavePerformance.*:SaveRecovery.*:ReceiverPerformance.*:CombatMessaging.*:OrderedMemory.*:WorkerQueue.*:GroundSearch.*:VisibilityCleanup.*:PacketAssembly.*'
 ./core3 runUnitTests --gtest_also_run_disabled_tests --gtest_filter='ServerBenchmarks.*:MovementInventory.DISABLED_BenchmarkCount'
 ```
 
 The first command checks that a burst of 1,000 queued tasks runs in order, repeated ground visibility queries preserve both sides of the relationship, changes in transaction logging leave records complete, and one worker honors changes to its lock timing interval. The lock timing test applies to builds with `TRACE_BLOCK_TIME`.
 
 The regression suite also checks concurrent ordered submissions, nested transfers, inventory exclusions, world-area cache invalidation, packet order, cumulative ACKs across sequence wrap and cleanup.
+
+Ground search and cleanup tests cover result ordering, lifetime during notifications, both sides of a departure and extended visibility distances. The packet assembly tests check payloads, fragmentation, clones and cleanup of unsent messages.
 
 The second command runs the opt-in benchmarks. Most individual benchmarks report the median of 11 samples. The commit wait test uses five samples and the garbage collection test runs one sequence per process. The planet test prints each paired trial. The post-burst worker test reports percentiles over 128 trials. Use identical compiler settings, allocator, CPU placement and configuration for comparisons. Keep the machine idle and alternate the order of builds. Run the benchmark command separately from the regression tests to avoid interference from other fixtures.
 
@@ -31,6 +33,12 @@ The second command runs the opt-in benchmarks. Most individual benchmarks report
 | Named timer map lifetime | Create a pending task map, add a named timer, remove it and destroy the map. |
 | Task queue | Time enqueue and dequeue at fixed depths, batch delivery and waiting for work to finish. Count empty returns after a burst. |
 | Engine worker follow-up | Time the first dispatch after a named worker finishes a burst of 128 callbacks. |
+| Ground search | Run a radius query, populate an empty sorted result vector, then release raw pointers or managed references. |
+| Visibility cleanup | Check a creature's existing neighbors for departures. |
+| Indoor waypoint | Choose the nearest reachable waypoint on a connected or divided test floor. |
+| Detour route | Build a path over two or 32 navigation mesh crossings. |
+| Space neighbors and missions | Refresh an existing neighborhood and check pilot mission visibility. |
+| Packet assembly | Batch messages, clone and close a packet or split and close fragments. |
 
 These timings isolate individual operations, including waiting time where indicated. Validate player impact under a repeatable workload by comparing p95 and p99 movement receipt-to-send time, task queue delays, AI lateness, memory and CPU per completed action. Include quiet periods and bursts above the usual queue depth.
 
@@ -358,3 +366,126 @@ A second comparison on CPUs 16–19 ran 12 alternating pairs using the existing 
 The submission-only ranges overlapped. With the shared queue changes included, the whole ordered burst took 27.6% less time per task. The isolated map experiment above kept the original shared queue and used a different CPU allocation, so its absolute timings are separate.
 
 The integrated build passed 290 selected tests across 39 suites. The 57 focused tests passed ten consecutive runs, and all 24 opt-in benchmarks passed. These measurements cover server code in an isolated test environment. They exclude live players, client rendering, network transit and production database load.
+
+## Phase 5 measurements
+
+The baseline was Phase 4 at `7440a4def6` on `Core-rewrite`. Core3 and its bundled Engine3 ran in a separate Linux x86-64 test directory with Clang 23, jemalloc, C++14 and `-O1 -DNDEBUG -march=native`. The stages below isolate one subsystem at a time. Each row uses the median of process medians from alternating builds, normally eight pairs and 11 samples per process. The machine was shared. Compare values within each experiment. The integrated workloads below measure interactions between changes.
+
+### Ground searches and visibility
+
+| Radius query | Phase 4 | Collect and sort once | Also size the output once |
+|---|---:|---:|---:|
+| 8 managed results | 0.830 µs | 0.732 µs | 0.577 µs |
+| 128 managed results | 12.27 µs | 7.70 µs | 7.22 µs |
+| 512 managed results | 98.67 µs | 39.27 µs | 37.44 µs |
+| 1,024 managed results | 272.74 µs | 95.75 µs | 91.58 µs |
+| 128 raw results | 9.31 µs | 4.98 µs | 4.52 µs |
+| 512 raw results | 77.61 µs | 24.92 µs | 23.77 µs |
+| 1,024 raw results | 201.52 µs | 62.70 µs | 59.90 µs |
+
+An empty standard vector now receives results in object ID order. The tree read lock protects candidates while sorting. A short list fits in 32 inline records. Larger queries spend temporary memory on the records to avoid shifting partially filled result vectors. Existing entries and custom vector classes still use ordinary insertion. If IDs coincide, the results replay in traversal order so duplicate, overwrite and first-match policies keep their original behavior.
+
+CPU 18 ran `max(24, 12288 / count)` queries per sample at radius 192. The grid has permuted 64-bit IDs, and every object is inside the radius. Tests also exercise empty results, exact boundaries and custom ordering.
+
+| Ground visibility cleanup | Phase 4 | Skip nearby mission checks | Also retain the snapshot |
+|---|---:|---:|---:|
+| 8 nearby creatures | 1.81 µs | 1.04 µs | 1.11 µs |
+| 128 nearby creatures | 27.14 µs | 13.74 µs | 15.28 µs |
+| 512 nearby creatures | 111.09 µs | 56.60 µs | 61.71 µs |
+
+Creature cleanup no longer checks both mission lists for neighbors strictly inside the minimum visibility range. At or beyond the threshold it still checks both extended ranges. Each sample ran `16384 / count` complete scans with no departures. Tests separately check exact departures, a large object, a distant mission object and a height difference on the ground.
+
+Repeated player registration fell from 80.06 to 66.49 ns after removing a temporary reference on duplicate inserts. Holding the whole candidate list alive through callbacks put the mixed 512-entry visibility update at 111.73 µs versus 113.30 µs before. A separate run measured 101.26 µs with the mover retained through unlock and 100.19 µs after checking base distance first. This last difference was small. Two new tests reproduced a missing target reference during notification and skipped consecutive departures on Phase 4. Both now pass.
+
+### Indoor waypoints and Detour paths
+
+| Nearest reachable waypoint | Phase 4 | Prune by distance | Nearest first | One reachability search |
+|---|---:|---:|---:|---:|
+| Connected floor, 32 nodes | 157.53 µs | 55.54 µs | 4.93 µs | 2.58 µs |
+| Split floor, 32 nodes | 102.85 µs | 50.76 µs | 45.12 µs | 4.07 µs |
+
+The original lookup built a route to every waypoint and discarded the routes. A single search now follows outgoing triangle edges until it reaches the nearest waypoint. If that waypoint is disconnected, the search uses the set of reachable triangles to select the nearest accessible alternative. The original 16,000 squared-distance cutoff and first-node tie break still apply. No state survives the query.
+
+CPU 19 ran `4096 / count` lookups per sample, rotating targets along a parsed, synthetic corridor with two triangles per square. Tests include a one-way connection and disconnected rooms. The result applies to waypoint selection only. A large branching floor could visit more triangles than a single goal-directed route search.
+
+Detour routes with 32 crossings took 12.25 µs before, 11.01 µs after constructing points in place and 10.53 µs after sizing empty output buffers once. Paths with a prefix keep that prefix. Deferring another buffer allocation made no clear difference and was dropped. The fixture ran `16000 / crossings` full path requests per sample over a sloping mesh. Tests checked all 34 points on the longer route, both with and without a prefix.
+
+A separate comparison with both path changes enabled measured 156.36 → 2.57 µs for the connected 32-waypoint floor, 103.16 → 4.05 µs on the split floor and 13.43 → 11.11 µs on the 32-crossing Detour route.
+
+### Space visibility and missions
+
+| Space visibility operation | Phase 4 | Phase 5 | Change in time |
+|---|---:|---:|---:|
+| 8 known entries | 591 ns | 323 ns | −45.4% |
+| 64 known entries | 2.99 µs | 0.69 µs | −76.9% |
+| 512 known entries | 26.83 µs | 2.73 µs | −89.8% |
+| Local scan, no close list | 15.90 µs | 18.06 µs | +13.6% |
+| Full scan, no close list | 445.78 µs | 492.72 µs | +10.5% |
+| Local scan, 32 listed | 45.16 µs | 47.49 µs | +5.2% |
+| Full scan, 32 listed | 402.80 µs | 477.89 µs | +18.6% |
+| Lookup among 64 mission targets | 62.5 ns | 45.7 ns | −26.9% |
+| Add and remove a mission target, 64 targets | 191.70 ns | 213.35 ns | +11.3% |
+
+The mover's existing neighbors and each node's contents share the same pointer ordering. Walking those lists together skips known neighbors without building a hash set. The tree now retains the remaining candidates before releasing its lock. A notification can remove the current candidate or a later one. Holding only the active pair left the later entries unprotected.
+
+In six-pair trials, replacing the hash set with a sorted snapshot reduced the 512-known scan from 26.76 to 15.22 µs. Retaining every entry took 22.33 µs. Merging lists and retaining only new entries took 2.78 µs in a separate comparison. The cost shows up when most entries are new. The full scans above visit all 4,096 objects. No scan frequency, range or mission eligibility rules were changed.
+
+Mission IDs stay sorted on insertion. Removing the wrong owner's target leaves visibility intact. Clearing missions removes the range entries and sends the update when requested. A direct mutex guard protects reads and writes even on native threads without an Engine3 thread identity. Binary search lowered the 64-target lookup from 60.9 to 44.95 ns in the isolated comparison.
+
+CPU 21 ran six alternating pairs per stage and eight for the final comparison. Each sample used `65536 / count` repeated neighbor scans, 512 local or 16 full scans, or 65,536 mission lookups. The 4,096-object grid used a pilot with nine mission targets and no close list, or a pilot at the center with 32 listed entries and no mission targets. The update probe added and removed targets for distinct owners without notifications.
+
+### Engine3 packet assembly
+
+| Operation | Phase 4 | Phase 5 | Change in time |
+|---|---:|---:|---:|
+| Two 24-byte payloads | 956 ns | 756 ns | −20.9% |
+| Eight 24-byte payloads | 2.90 µs | 2.63 µs | −9.1% |
+| Clone and close a 128-byte payload | 239 ns | 155 ns | −35.0% |
+| Split and close a 4 KiB payload | 4.06 µs | 2.31 µs | −43.1% |
+| Split and close a 32 KiB payload | 29.78 µs | 15.41 µs | −48.2% |
+
+| Successive stages on CPU 20 | Two messages | Clone 128 B | Fragment 4 KiB |
+|---|---:|---:|---:|
+| Phase 4 | 894 ns | 233 ns | 3.82 µs |
+| Reserve a buffer when the second message arrives | 710 ns | 230 ns | 3.87 µs |
+| Size each fragment to include the trailer | 710 ns | 225 ns | 2.30 µs |
+| Allow room for the trailer in cloned datagrams | 708 ns | 161 ns | 2.30 µs |
+| Write the three trailer bytes together | 695 ns | 144 ns | 2.16 µs |
+| Transfer or release each pending message once | 692 ns | 145 ns | 2.18 µs |
+
+The final paired run above includes the empty-clone boundary check. A single message still passes through directly and showed no clear speedup. Disconnects release a pending batch even on error. A rejected message remains with its caller. Tests cover singleton ownership, exact size boundaries, the end offset, clone flags and fragment reassembly. A separate comparison of 103,554 bytes of framed output matched in three runs.
+
+The samples ran `16000 / messages` batches, 16,000 clones or `4096000 / payloadBytes` fragmentations. The clone source was prepared before timing. The other tests include creating and freeing inputs. A separate jemalloc probe ran 1,000 operations after 100 warmups, three processes per version. Allocated bytes per clone fell from 640 to 320 for the 128-byte payload. Allocated bytes per 4 KiB fragmentation fell from 19,752 to 11,056. The measurements exclude compression processing, encryption and socket I/O.
+
+The default build uses the normal client buffers. The optional lock-free client buffer configuration passed a syntax check only. Forcing `WITH_STM` on either revision produced the same existing `MemoryManager` declaration errors in `Object.h`. Neither optional configuration received runtime coverage.
+
+### Integrated comparison
+
+The final comparison used an isolated Phase 4 executable linked with the same benchmark fixtures and a fresh Phase 5 build. Each pair ran 14 opt-in benchmarks on CPUs 16–19. Eight pairs alternated build order. The fixtures exercise search, visibility cleanup, pathfinding, packets, combat broadcasts and the same one-worker and two-worker planet workloads used for Phase 4. Planet movement p99 is the time from submission through completion of a visibility update. For each worker count, each process takes the median of ten burst percentiles after warmup.
+
+| Workload | Phase 4 | Phase 5 | Change in time | Faster pairs |
+|---|---:|---:|---:|---:|
+| Movement p99, one worker | 13.71 ms | 11.82 ms | −13.8% | 7/8 |
+| Movement p99, two workers | 9.58 ms | 8.24 ms | −13.9% | 8/8 |
+| Wide target search queue wait p99, two workers | 2.34 ms | 1.64 ms | −29.8% | 8/8 |
+| Complete burst, two workers | 9.995 ms | 8.700 ms | −12.9% | 8/8 |
+| Ground search, 512 managed results | 101.76 µs | 37.63 µs | −63.0% | 8/8 |
+| Cleanup, 512 nearby creatures | 106.33 µs | 63.63 µs | −40.2% | 8/8 |
+| Mixed ground visibility, 512 entries | 113.13 µs | 107.37 µs | −5.1% | 8/8 |
+| Indoor waypoint, 32 connected nodes | 158.36 µs | 2.69 µs | −98.3% | 8/8 |
+| Indoor waypoint, 32 nodes on a split floor | 104.53 µs | 4.14 µs | −96.0% | 8/8 |
+| Detour route, 32 crossings | 12.82 µs | 11.02 µs | −14.0% | 8/8 |
+| Sloped world path, one target | 12.14 µs | 7.35 µs | −39.5% | 8/8 |
+| Sloped world path, eight targets | 31.40 µs | 24.77 µs | −21.1% | 8/8 |
+| Two 24-byte messages | 930 ns | 731 ns | −21.3% | 8/8 |
+| Clone and close a 128-byte payload | 242 ns | 151 ns | −37.5% | 8/8 |
+| Fragment and close a 4 KiB payload | 4.02 µs | 2.20 µs | −45.3% | 8/8 |
+| Space scan, 512 already known | 26.18 µs | 2.81 µs | −89.3% | 8/8 |
+| Space local scan, no close list | 16.51 µs | 18.59 µs | +12.6% | 0/8 |
+| Space full scan, no close list | 459.75 µs | 505.34 µs | +9.9% | 0/8 |
+| Space local scan, 32 of 4,096 listed | 44.91 µs | 48.40 µs | +7.8% | 0/8 |
+| Space full scan, 32 of 4,096 listed | 414.49 µs | 487.20 µs | +17.5% | 0/8 |
+
+The gains on ground searches carry over into sloped world paths and the planet workload. Open world paths and sparse combat broadcasts showed little change. The space results depend on how many candidates are already known. Profile full scans separately from neighborhood refreshes on a populated zone before estimating overall space performance.
+
+The final build passed 312 selected tests across 42 suites, all 79 focused tests in ten consecutive runs and all 31 opt-in benchmarks. The tests used isolated server processes. They do not measure connected players, live databases, network latency or rendering. No server configuration or worker counts changed.

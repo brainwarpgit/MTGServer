@@ -82,10 +82,9 @@ void TransactionalBaseClientManager::execute() {
 		try {
 			if (pack->doSequencing()) {
 				if (pack->size() >= 490) {
-					if (baseClient->getRawBufferedPacket() != nullptr) {
-						baseClient->sendSequenced(baseClient->getRawBufferedPacket()->getPacket());
+					if (auto batch = baseClient->getRawBufferedPacket()) {
 						baseClient->setNullBufferedPacket();
-						//bufferedPacket = nullptr;
+						baseClient->sendSequenced(batch->getPacket());
 					}
 
 					baseClient->sendFragmented(pack);

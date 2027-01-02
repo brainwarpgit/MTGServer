@@ -522,7 +522,9 @@ void TangibleObjectImplementation::removeOutOfRangeObjects() {
 	info(true) << "TangibleObjectImplementation::removeOutOfRangeObjects() called -- by: " << getDisplayedName() << " ID: " << getObjectID() << " Using Parent or Root Object: " << rangeCheckObject->getDisplayedName() << " Parent/Rooot ID: " << rangeCheckObject->getObjectID();
 #endif // DEBUG_COV
 
-	SortedVector<TreeEntry*> closeObjects;
+	// Pin the snapshot while the neighbor list is locked. A removal
+	// callback can otherwise retire another entry before we visit it.
+	Vector<ManagedReference<TreeEntry*>> closeObjects;
 
 	// Using this Tangible objects COV
 	auto closeObjectsVector = getCloseObjects();
@@ -545,7 +547,7 @@ void TangibleObjectImplementation::removeOutOfRangeObjects() {
 	uint64 rangeCheckObjectId = rangeCheckObject->getObjectID();
 
 	for (int i = closeObjects.size() - 1; i >= 0; i--) {
-		ManagedReference<SceneObject*> covObject = static_cast<SceneObject*>(closeObjects.getUnsafe(i));
+		auto covObject = static_cast<SceneObject*>(closeObjects.getUnsafe(i).get());
 
 		if (covObject == nullptr) {
 			continue;
@@ -579,8 +581,6 @@ void TangibleObjectImplementation::removeOutOfRangeObjects() {
 		float deltaX = ourX - objectWorldPos.getX();
 		float deltaY = ourY - objectWorldPos.getY();
 
-		float outOfRangeDistance = Math::max(covObject->getOutOfRangeDistance(thisObjectID), rangeCheckObject->getOutOfRangeDistance(covObject->getObjectID()));
-		float outOfRangeSqr = Math::sqr(outOfRangeDistance);
 		float deltaDistance = 0.f;
 
 		// This range calculation is used for everything in GroundZone
@@ -593,6 +593,14 @@ void TangibleObjectImplementation::removeOutOfRangeObjects() {
 		}
 
 		// Check for out of range, if using root parent ship, 3d range calc is used
+		// CLOSEOBJECTRANGE is the minimum for ordinary objects. Large
+		// objects, ships and missions can only extend that range. Nearby
+		// pairs need no per-object mission lookup or associated locks.
+		if (deltaDistance < Math::sqr(ZoneServer::CLOSEOBJECTRANGE))
+			continue;
+
+		float outOfRangeDistance = Math::max(covObject->getOutOfRangeDistance(thisObjectID), rangeCheckObject->getOutOfRangeDistance(covObjectID));
+		float outOfRangeSqr = Math::sqr(outOfRangeDistance);
 		if (deltaDistance < outOfRangeSqr) {
 			continue;
 		}

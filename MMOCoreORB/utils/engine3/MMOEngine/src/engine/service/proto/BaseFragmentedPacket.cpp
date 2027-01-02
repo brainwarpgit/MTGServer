@@ -28,8 +28,12 @@ BaseFragmentedPacket::BaseFragmentedPacket(BasePacket* pack) : BasePacket() {
 }
 
 BaseFragmentedPacket::~BaseFragmentedPacket() {
-	if (singlePacket != nullptr)
-		delete singlePacket;
+	if (singlePacket) {
+		if (singlePacket->getReferenceCount())
+			singlePacket->release();
+		else
+			delete singlePacket;
+	}
 }
 
 bool BaseFragmentedPacket::addFragment(Packet* pack) {
@@ -65,27 +69,26 @@ bool BaseFragmentedPacket::addFragment(Packet* pack) {
 }
 
 BasePacket* BaseFragmentedPacket::getFragment() {
-	BasePacket* frag = new BasePacket();
-	frag->setCompression(true);
+	const bool first = totalSize == 0;
+	const int header = first ? 8 : 4;
+	const int trailer = 3;
+	const int pos = first ? 4 : totalSize;
+	if (pos > singlePacket->size())
+		throw PacketIndexOutOfBoundsException(singlePacket, pos);
 
+	const int fragsize = Math::min(Packet::RAW_MAX_SIZE - header - trailer, singlePacket->size() - pos);
+
+	// Include the trailer written by close() so each fragment needs just
+	// one buffer, even for a short final payload.
+	auto frag = new BasePacket(header + fragsize + trailer);
+	frag->setCompression(true);
 	frag->insertShort(0x0D00);
 	frag->insertShort(0x0000);
-
-	int fragsize;
-
-	if (totalSize == 0) {
+	if (first)
 		frag->insertIntNet(singlePacket->size() - 4);
 
-		totalSize = 4;
-		fragsize = 496 - 8 - 3;
-	} else {
-		fragsize = Math::min(496 - 4 - 3, singlePacket->size() - totalSize);
-	}
-
-	frag->insertStream(singlePacket->getBuffer() + totalSize, fragsize);
-	totalSize += fragsize;
-
-	//System::out << "fragged packet: " << frag->toString() << "\n";
+	frag->insertStream(singlePacket->getBuffer() + pos, fragsize);
+	totalSize = pos + fragsize;
 
 	return frag;
 }

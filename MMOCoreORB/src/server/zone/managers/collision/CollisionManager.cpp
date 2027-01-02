@@ -6,6 +6,8 @@
  */
 
 #include "CollisionManager.h"
+#include <unordered_set>
+#include <vector>
 #include "server/zone/Zone.h"
 #include "server/zone/SpaceZone.h"
 #include "server/zone/objects/building/BuildingObject.h"
@@ -884,41 +886,46 @@ bool CollisionManager::checkShipWeaponCollision(ShipObject* obj, const Vector3 s
 }
 
 const PathNode* CollisionManager::findNearestPathNode(const TriangleNode* triangle, const FloorMesh* floor, const Vector3& finalTarget) {
-	// this is overkill TODO: find something faster
 	const PathGraph* graph = floor->getPathGraph();
-
-	if (graph == nullptr)
+	if (!graph || !triangle)
 		return nullptr;
 
-	const Vector<PathNode*>* pathNodes = graph->getPathNodes();
+	// Preserve the squared distance cutoff and the first node in a tie.
+	const PathNode* nearest = graph->findNearestNode(finalTarget);
+	float bestDistance = 16000.f;
+	if (!nearest || !(nearest->getPosition().squaredDistanceTo(finalTarget) < bestDistance))
+		return nullptr;
 
-	PathNode* returnNode = nullptr;
-	float distance = 16000;
-	Vector3 trianglePos(triangle->getBarycenter());
-	//trianglePos.set(trianglePos.getX(), trianglePos.getY(), trianglePos.getZ());*/
+	const auto* target = getTriangle(nearest->getPosition(), floor);
+	if (target == triangle)
+		return nearest;
 
-	for (int i = 0; i < pathNodes->size(); ++i) {
-		PathNode* node = pathNodes->get(i);
-
-		const TriangleNode* triangleOfPathNode = getTriangle(node->getPosition(), floor);
-
-		Vector<const Triangle*>* path = TriangulationAStarAlgorithm::search(trianglePos, triangleOfPathNode->getBarycenter(), triangle, triangleOfPathNode);
-
-		if (path == nullptr)
-			continue;
-		else {
-			delete path;
-
-			float sqrDistance = node->getPosition().squaredDistanceTo(finalTarget);
-
-			if (sqrDistance < distance) {
-				distance = sqrDistance;
-				returnNode = node;
+	// Only reachability matters here. Follow the same outgoing edges as
+	// triangle A* once, stopping as soon as the nearest node is reachable.
+	std::unordered_set<const TriangleNode*> visited{triangle};
+	std::vector<const TriangleNode*> pending{triangle};
+	for (size_t i = 0; i < pending.size(); ++i) {
+		for (const auto* neighbor : *pending[i]->getNeighbors()) {
+			if (neighbor && visited.insert(neighbor).second) {
+				if (neighbor == target)
+					return nearest;
+				pending.push_back(neighbor);
 			}
 		}
 	}
 
-	return returnNode;
+	// The nearest waypoint lies in another component. Reuse the complete
+	// set of reachable triangles to find the closest accessible waypoint.
+	const PathNode* best = nullptr;
+	for (const auto* node : *graph->getPathNodes()) {
+		const auto position = node->getPosition();
+		const float distance = position.squaredDistanceTo(finalTarget);
+		if (distance < bestDistance && visited.count(getTriangle(position, floor))) {
+			bestDistance = distance;
+			best = node;
+		}
+	}
+	return best;
 }
 
 bool CollisionManager::checkLineOfSightInParentCell(SceneObject* object, Vector3& endPoint) {

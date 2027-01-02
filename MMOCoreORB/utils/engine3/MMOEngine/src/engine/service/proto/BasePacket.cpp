@@ -15,7 +15,9 @@ BasePacket::BasePacket() : Message() {
 	outOfOrderCount = 0;
 }
 
-BasePacket::BasePacket(int size) : Message(size) {
+// Stream is a virtual base. Only the most-derived constructor supplies
+// its initial capacity, so Packet(size) alone cannot reserve this buffer.
+BasePacket::BasePacket(int size) : Stream(size > 0 ? size : 0, 0), Message(size) {
 	if (size < 0)
 		throw PacketIndexOutOfBoundsException(this, size);
 
@@ -40,8 +42,15 @@ BasePacket::BasePacket(const Packet* pack, uint32 seq) : Message(pack->size()) {
 }
 
 BasePacket* BasePacket::clone(int startoffs) {
-	BasePacket* pack = new BasePacket(elementCount - startoffs);
-	copy(pack, startoffs);
+	if (startoffs < 0 || startoffs > elementCount)
+		throw PacketIndexOutOfBoundsException(this, startoffs);
+
+	// Leave room for close() on datagrams. Larger messages get their
+	// trailers when their individual fragments are built.
+	const int length = elementCount - startoffs;
+	auto pack = new BasePacket(length <= Packet::RAW_MAX_SIZE - 3 ? length + 3 : length);
+	if (length)
+		copy(pack, startoffs);
 
 	pack->doSeq = doSeq;
 	pack->doEncr = doEncr;
@@ -62,10 +71,8 @@ int BasePacket::compareTo(BasePacket* pack) {
 
 void BasePacket::close() {
 	if (size() < 100)
-		insertByte(doComp = false);
-	else
-		insertByte(doComp);
+		doComp = false;
 
-	insertByte(0x00);
-	insertByte(0x00);
+	const uint8 trailer[] = {static_cast<uint8>(doComp), 0, 0};
+	writePrimitive(trailer);
 }

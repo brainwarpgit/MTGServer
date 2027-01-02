@@ -3,6 +3,9 @@
 		See file COPYING for copying conditions. */
 
 #include "server/zone/objects/creature/CreatureObject.h"
+#include <algorithm>
+#include <memory>
+#include <mutex>
 #include "server/zone/objects/creature/ai/AiAgent.h"
 #include "server/zone/objects/creature/ai/HelperDroidObject.h"
 #include "templates/params/creature/CreatureState.h"
@@ -3946,11 +3949,12 @@ void CreatureObjectImplementation::addSpaceMissionObject(uint64 missionOwnerID, 
 		}
 	}
 
-	Locker locker(&missionRangeObjectsMutex);
-
-	missionRangeObjects.add(missionObjectID);
-
-	locker.release();
+	{
+		std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
+		// A target can belong to several missions. Keep a sorted entry for
+		// each registration so binary searches and individual drops agree.
+		missionRangeObjects.put(missionObjectID);
+	}
 
 	if (!isGrouped() || !notifyGroup) {
 		return;
@@ -3969,14 +3973,9 @@ void CreatureObjectImplementation::addSpaceMissionObject(uint64 missionOwnerID, 
 }
 
 void CreatureObjectImplementation::removeSpaceMissionObject(uint64 missionOwnerID, uint64 missionObjectID, bool notifyClient, bool notifyGroup) {
-	if (missionObjectID <= 0 || !spaceMissionObjects.containsValue(missionObjectID)) {
+	if (missionObjectID == 0 || !spaceMissionObjects.dropByValue(missionOwnerID, missionObjectID)) {
 		return;
 	}
-
-	// info(true) << "removeSpaceMissionObject - called missionOwnerID: " << missionOwnerID << " missionObjectID: " << missionObjectID;
-
-	// Remove Mission object from DeltaSet
-	spaceMissionObjects.dropByValue(missionOwnerID, missionObjectID);
 
 	if (notifyClient) {
 		CreatureObjectDeltaMessage4* delta4 = new CreatureObjectDeltaMessage4(asCreatureObject());
@@ -3994,11 +3993,10 @@ void CreatureObjectImplementation::removeSpaceMissionObject(uint64 missionOwnerI
 		}
 	}
 
-	Locker locker(&missionRangeObjectsMutex);
-
-	missionRangeObjects.drop(missionObjectID);
-
-	locker.release();
+	{
+		std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
+		missionRangeObjects.drop(missionObjectID);
+	}
 
 	if (!isGrouped() || !notifyGroup) {
 		return;
@@ -4017,18 +4015,21 @@ void CreatureObjectImplementation::removeSpaceMissionObject(uint64 missionOwnerI
 }
 
 void CreatureObjectImplementation::removeAllSpaceMissionObjects(bool notifyClient) {
+	std::unique_ptr<CreatureObjectDeltaMessage4> delta;
 	if (notifyClient) {
-		CreatureObjectDeltaMessage4* delta4 = new CreatureObjectDeltaMessage4(asCreatureObject());
+		delta = std::make_unique<CreatureObjectDeltaMessage4>(asCreatureObject());
+		delta->startUpdate(0x0D);
+	}
 
-		if (delta4 != nullptr) {
-			delta4->startUpdate(0x0D);
+	spaceMissionObjects.removeAll(delta.get());
+	{
+		std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
+		missionRangeObjects.removeAll();
+	}
 
-			spaceMissionObjects.removeAll(delta4);
-
-			delta4->close();
-		}
-	} else {
-		spaceMissionObjects.removeAll(nullptr);
+	if (delta) {
+		delta->close();
+		sendMessage(delta.release());
 	}
 }
 
@@ -4800,13 +4801,8 @@ uint64 CreatureObjectImplementation::getQueueCommandDeltaTime(const String& comm
 }
 
 float CreatureObjectImplementation::getOutOfRangeDistance(uint64 specialRangeID) {
-	if (specialRangeID > 0) {
-		Locker locker(&missionRangeObjectsMutex);
-
-		if (missionRangeObjects.contains(specialRangeID)) {
-			return ZoneServer::SPACESTATIONRANGE;
-		}
-	}
+	if (isMissionRangeObject(specialRangeID))
+		return ZoneServer::SPACESTATIONRANGE;
 
 	return TangibleObjectImplementation::getOutOfRangeDistance(specialRangeID);
 }
@@ -4816,8 +4812,9 @@ bool CreatureObjectImplementation::isMissionRangeObject(const uint64& objectID) 
 		return false;
 	}
 
-	Locker locker(&missionRangeObjectsMutex);
-	int index = missionRangeObjects.find(objectID);
-
-	return index != -1;
+	// The mission list has its own nonrecursive lock. Acquire it even
+	// for callers without an Engine3 thread identity.
+	std::lock_guard<Mutex> guard(missionRangeObjectsMutex);
+	return !missionRangeObjects.isEmpty() &&
+			std::binary_search(missionRangeObjects.begin(), missionRangeObjects.end(), objectID);
 }

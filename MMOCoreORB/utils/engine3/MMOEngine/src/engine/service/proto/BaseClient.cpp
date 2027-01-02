@@ -11,6 +11,7 @@
 #include "BaseClient.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "events/BaseClientNetStatusCheckupEvent.h"
 #include "events/BaseClientCleanupEvent.h"
@@ -286,6 +287,14 @@ void BaseClient::close() {
 	/*Reference<Task*> task = new BaseClientCleanupEvent(this);
 	task->scheduleInIoScheduler();*/
 
+	// Discard a partially filled batch on both clean and error shutdown.
+	if (auto batch = std::exchange(bufferedPacket, nullptr)) {
+		if (batch->getReferenceCount())
+			batch->release();
+		else
+			delete batch;
+	}
+
 	for (auto pack : sendBuffer) {
 		if (pack->getReferenceCount())
 			pack->release();
@@ -458,8 +467,7 @@ void BaseClient::sendPacket(BasePacket* pack, bool doLock) {
 		if (pack->doSequencing()) {
 			if (pack->size() >= 490) {
 				if (bufferedPacket != nullptr) {
-					sendSequenced(bufferedPacket->getPacket());
-					bufferedPacket = nullptr;
+					sendSequenced(std::exchange(bufferedPacket, nullptr)->getPacket());
 				}
 
 				sendFragmented(pack);
@@ -486,13 +494,11 @@ void BaseClient::bufferMultiPacket(BasePacket* pack) {
 	if (bufferedPacket != nullptr) {
 		if (pack->isDataChannelPacket() && !pack->isMultiPacket() && (pack->size() - 4 < 0xFF)) { // client is sending out of orders for our multi packets with size >= 0xFF
 			if (!bufferedPacket->add(pack)) {
-				sendSequenced(bufferedPacket->getPacket());
-
-				bufferedPacket = new BaseMultiPacket(pack);
+				auto full = std::exchange(bufferedPacket, new BaseMultiPacket(pack));
+				sendSequenced(full->getPacket());
 			}
 		} else {
-			sendSequenced(bufferedPacket->getPacket());
-			bufferedPacket = nullptr;
+			sendSequenced(std::exchange(bufferedPacket, nullptr)->getPacket());
 
 			sendSequenced(pack);
 		}
@@ -795,8 +801,7 @@ void BaseClient::run() {
 			} else {
 				if (pack->size() >= 490) {
 					if (bufferedPacket != nullptr) {
-						sendSequenced(bufferedPacket->getPacket());
-						bufferedPacket = nullptr;
+						sendSequenced(std::exchange(bufferedPacket, nullptr)->getPacket());
 					}
 
 					sendFragmented(pack);
@@ -897,10 +902,8 @@ BasePacket* BaseClient::getNextSequencedPacket() {
 		pack = sendBuffer.front();
 		sendBuffer.pop_front();
 	} else if (bufferedPacket != nullptr) {
-		pack = bufferedPacket->getPacket();
+		pack = std::exchange(bufferedPacket, nullptr)->getPacket();
 		pack->setTimeout(checkupEvent->getCheckupTime());
-
-		bufferedPacket = nullptr;
 	} else
 		return nullptr;
 
@@ -1597,13 +1600,6 @@ void BaseClient::disconnect(bool doLock) {
 		#endif
 
 		if (!hasError()) {
-			if (bufferedPacket != nullptr) {
-				if (bufferedPacket->getReferenceCount())
-					bufferedPacket->release();
-				else
-					delete bufferedPacket;
-			}
-
 			if (!clientDisconnected) {
 				info() << "Sending DisconnectMessage";
 				BasePacket* disc = new DisconnectMessage(this);

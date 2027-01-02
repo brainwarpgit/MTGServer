@@ -354,10 +354,14 @@ bool PathFinderManager::getRecastPath(const Vector3& start, const Vector3& end, 
 			info("number of points = " + String::valueOf(numPoints), true);
 #endif
 			if (numPoints > 0) {
+				// Detour already knows the final size. Only replace empty buffers,
+				// as routes entering a mesh have a prefix to preserve.
+				if (path->isEmpty() && path->capacity() < numPoints)
+					path->removeAll(numPoints, 0);
+
 				for (int i = 0; i < numPoints; i++) {
-					//info("PathFind Point : " + point.toString(), true);
 					len += pathPoints[i][0] * pathPoints[i][0] + pathPoints[i][2] * pathPoints[i][2];
-					path->add(WorldCoordinates(Vector3(pathPoints[i][0], -pathPoints[i][2], pathPoints[i][1]), nullptr));
+					path->emplace(Vector3(pathPoints[i][0], -pathPoints[i][2], pathPoints[i][1]), nullptr);
 				}
 			}
 		}
